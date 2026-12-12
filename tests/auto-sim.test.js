@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const Core = require('../extension/src/core.js');
 const Auto = require('../extension/src/auto-sim.js');
+const Stones = require('../extension/src/stone-market.js');
 const Protocol = require('../extension/src/global-market-protocol.js');
 const root = path.join(__dirname, '../extension/data');
 const model = JSON.parse(fs.readFileSync(path.join(root, 'model.json'), 'utf8'));
@@ -16,8 +17,8 @@ function store() {
     set: async patch => { Object.assign(values, structuredClone(patch)); writes++; },
     values, get writes() { return writes; } };
 }
-function engine(db = store(), options = {}) {
-  return Auto.createEngine({ Core, model, sales, storage: db,
+function engine(db = store(), options = {}, getStoneSales) {
+  return Auto.createEngine({ Core, model, sales, storage: db,getStoneSales,
     options: { participants: 1, resaleChance: 1, ...options } });
 }
 function pokemon(id, fields = { tmElemental: null }, price = 10000000, retained = Date.parse('2026-12-12T15:18:40Z')) {
@@ -66,10 +67,13 @@ test('automatic item ROI setting accepts 7% at 5% and refuses it at 10%; default
     observedState: 'aberto', stateExplicit: true }));
   const target = { listingId: 'target', kind: 'item', itemId: 2, itemName: 'Ancient Stone', currency: 'Coins',
     price: 78, quantity: 1, quantityKnown: true, observedState: 'aberto', stateExplicit: true, retainedUntil: now + 120000 };
-  const five = engine(undefined, { roiTarget: .05 }); await five.load(); await five.observe([...market, target], now);
+  const history=async()=>Stones.indexSales(Array.from({length:5},(_,i)=>({
+    at:now-(i+1)*60000,observedAt:now-1,kind:'item',currency:'Coins',itemName:'Ancient Stone',gross:100,quantity:1
+  })));
+  const five = engine(undefined, { roiTarget: .05 },history); await five.load(); await five.observe([...market, target], now);
   assert.equal(five.snapshot().candidates, 1);
   assert.equal(five.snapshot().options.roiTarget, .05);
-  const ten = engine(undefined, { roiTarget: .10 }); await ten.load(); await ten.observe([...market, target], now);
+  const ten = engine(undefined, { roiTarget: .10 },history); await ten.load(); await ten.observe([...market, target], now);
   assert.equal(ten.snapshot().candidates, 0);
   assert.equal(ten.snapshot().rejections['sem margem mínima de 10% após comissão'], 1);
   assert.equal(Auto.DEFAULTS.roiTarget, .15);
@@ -97,4 +101,34 @@ test('AUTO ROI persists across reload without changing the existing virtual wall
   const reloaded = engine(db); await reloaded.load();
   assert.equal(reloaded.snapshot().options.roiTarget, .20);
   assert.equal(reloaded.snapshot().wallet, wallet);
+});
+
+test('stones require prior sales and cap the simulated resale without changing unrelated items', async()=>{
+  const t=Date.now(), db=store();
+  let completed=[];
+  const sim=engine(db,{},async()=>Stones.indexSales(completed));
+  const market=Array.from({length:6},(_,i)=>({kind:'item',itemName:'Water Stone',itemId:142,listingId:'ask-'+i,
+    currency:'Coins',quantityKnown:true,quantity:10,price:450000+i,observedState:'aberto',stateExplicit:true}));
+  const target={...market[0],listingId:'cheap',price:124000,retainedUntil:t+120000};
+  await sim.load();
+  await sim.observe([...market,target],t);
+  assert.equal(sim.snapshot().reserved,0);
+  completed=market.map((r,i)=>({...r,gross:1192710,at:t-(i+1)*60000,observedAt:t-1}));
+  await sim.observe([target],t+1);
+  assert.equal(sim.snapshot().reserved,0);
+  await sim.observe([{...target,price:80000}],t+2);
+  assert.equal(sim.snapshot().reserved,80000);
+  await sim.tick(t+123000);
+  const held=sim.snapshot().positions[0];
+  assert.equal(held.resalePrice,119271);
+  assert.equal(held.projectedNet,21380);
+  const before=structuredClone(db.values);
+  const result=await sim.replayStones();
+  assert.equal(result.rows[0].pass,true);
+  assert.equal(result.rows[0].limit,88156);
+  assert.deepEqual(db.values,before);
+  const regular=engine();
+  await regular.load();
+  await regular.observe([...market,target].map(r=>({...r,itemName:'Boss Token',itemId:3})),t);
+  assert.equal(regular.snapshot().reserved,124000);
 });

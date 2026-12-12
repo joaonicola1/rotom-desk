@@ -1,6 +1,8 @@
 'use strict';
 
 const AutoSim = (() => {
+  const Stones = globalThis.__RotomStones ??
+    (typeof module !== 'undefined' ? require('./stone-market.js') : null);
   const KEY = 'feiraLab:auto-sim:v1', MAX_LEDGER = 5000, HOLD_MS = 120000, DRAW_MS = 3000, DAY = 86400000;
   const DEFAULTS = Object.freeze({ startingWallet: 90000000, participants: 5, resaleChance: .35, roiTarget: .15,
     resaleDelayMs: DAY, paidDays: 3, seed: 'feira-lab-2026' });
@@ -22,11 +24,13 @@ const AutoSim = (() => {
     candidates: {}, attempted: {}, comparables: {}, itemComparables: {}, itemCooldowns: {}, positions: {},
     itemsEnabled: true, ledger: [], rejections: {}, realizedProfit: 0, options: { ...cfg } });
 
-  function createEngine({ Core, model, sales, storage, options = {} } = {}) {
+  function createEngine({ Core, model, sales, storage, getStoneSales = async () => new Map(), options = {} } = {}) {
     if (!Core || !model || !Array.isArray(sales) || !storage?.get || !storage?.set)
       throw new TypeError('createEngine exige Core, model, sales e storage get/set.');
     let cfg = cleanOptions(options), state = freshState(cfg), loaded = false, dirty = false, queue = Promise.resolve();
     let ledgerIds = new Set();
+    let stoneSales = new Map();
+    const stoneChecks = new Map();
     const index = Core.buildIndex(sales);
     const serial = fn => { const result = queue.then(fn); queue = result.catch(() => {}); return result; };
     const save = async () => { if (!dirty) return; state.options = { ...cfg }; state.updatedAt = Date.now();
@@ -84,6 +88,7 @@ const AutoSim = (() => {
       if (!state.itemsEnabled) return reject('simulação de itens pausada');
       if (!Number.isSafeInteger(itemId) || itemId <= 0) return reject('ID de item inválido');
       if (row.currency !== 'Coins') return reject('itens fora de Coins');
+      if (!String(row.itemName || '').trim()) return reject('nome do item ausente');
       if (row.observedState !== 'aberto' || row.stateExplicit !== true)
         return reject('estado do anúncio não confirmado explicitamente como aberto');
       if (row.quantityKnown === false || !Number.isSafeInteger(Number(row.quantity)) || Number(row.quantity) <= 0)
@@ -100,7 +105,15 @@ const AutoSim = (() => {
         return reject(`só ${distinct.length} anúncios Coins válidos; mínimo ${cfg.minItemComparables}`);
       const asks = distinct.map(item => Number(item.price));
       const cheapest = Math.min(...asks), p25 = percentile(asks, .25);
-      const resale = floor(Math.min(cheapest, p25, old?.resale ?? Infinity));
+      let resale = floor(Math.min(cheapest, p25, old?.resale ?? Infinity));
+      let proof=null;
+      if (Stones.isStone(row.itemName)) {
+        if (!stoneChecks.has(itemId)) stoneChecks.set(itemId,Stones.evidence(stoneSales,row,now));
+        proof=Stones.evaluate(stoneChecks.get(itemId),Number(row.price),cfg.roiTarget,resale);
+        if (!proof.pass) return reject(proof.why || proof.p25<resale ? 'Pedras · '+proof.reason
+          : `sem margem mínima de ${Math.round(cfg.roiTarget * 100)}% após comissão`);
+        resale=proof.resale;
+      }
       const maxBuy = floor(.85 * resale / (1 + cfg.roiTarget));
       const unitCost = Number(row.price);
       if (unitCost > maxBuy || floor(.85 * resale) - unitCost < Math.ceil(unitCost * cfg.roiTarget))
@@ -125,7 +138,9 @@ const AutoSim = (() => {
         skipLottery: old?.retainedUntil === retained ? old.skipLottery : retained + DRAW_MS <= now,
         participants: old?.retainedUntil === retained ? old.participants : retained + DRAW_MS <= now ? 1 : cfg.participants,
         drawAt: old?.retainedUntil === retained ? old.drawAt : Math.max(now, retained + DRAW_MS), row: structuredClone(row),
-        reference: `P25 ${floor(p25)} Coins entre ${distinct.length} anúncios pedidos recentes; não vendas confirmadas` };
+        ...(proof ? {proof,askAtDecision:cheapest} : {}),
+        reference: proof ? `Pedras · ${proof.count} vendas em ${proof.minutes} minutos distintos · P25 ${proof.p25} · teto ${proof.limit} Coins`
+          : `P25 ${floor(p25)} Coins entre ${distinct.length} anúncios pedidos recentes; não vendas confirmadas` };
     }
     function observeItemsInner(rows, now) {
       if (!state.itemsEnabled || !rows.length) return;
@@ -163,6 +178,7 @@ const AutoSim = (() => {
         state.reserved += next.reserve; state.candidates[id] = next; dirty = true;
         record('item-reservation', { listingId: id, itemId: next.itemId, itemName: next.itemName,
           quantity: next.quantity, unitPrice: next.price, reserve: next.reserve,
+          ...(next.proof ? {proof:next.proof,askAtDecision:next.askAtDecision} : {}),
           reference: next.reference, partial: next.quantity < next.stock }, now);
       }
       if (Object.keys(state.itemComparables).length > 2500) {
@@ -207,6 +223,11 @@ const AutoSim = (() => {
         if (now < c.drawAt) continue;
         state.reserved = Math.max(0, state.reserved - c.reserve); delete state.candidates[id];
         if (c.kind === 'item') {
+          if (Stones.isStone(c.itemName) && !c.proof?.pass) {
+            record('item-reservation-cancelled',{listingId:id,itemId:c.itemId,
+              reason:'reserva anterior ao filtro de vendas de pedras'},c.drawAt);
+            continue;
+          }
           if (!c.skipLottery) {
             const won = random(`${c.seed}|${id}|${c.observedAt}|item-draw`) < 1 / c.participants;
             state.attempted[id] = { at: c.drawAt, outcome: won ? 'item-won' : 'item-lost', price: c.price };
@@ -232,7 +253,7 @@ const AutoSim = (() => {
           record('item-buy-virtual', { positionId, listingId: id, itemId: c.itemId,
             itemName: c.itemName, quantity: c.quantity, unitPrice: c.price, purchaseTotal: cost,
             resaleUnitPrice: c.resale, projectedNet: c.projectedNet, partial: c.partial,
-            reference: 'anúncios pedidos recentes; não vendas confirmadas' }, c.drawAt);
+            reference: c.reference || 'anúncios pedidos recentes; não vendas confirmadas' }, c.drawAt);
           continue;
         }
         const won = random(`${c.seed}|${id}|${c.observedAt}|draw`) < 1 / c.participants;
@@ -372,7 +393,22 @@ const AutoSim = (() => {
     return {
       key: KEY,
       load: () => serial(async () => { await hydrate(); tickInner(Date.now()); dirty = true; await save(); return snapshot(); }),
-      observe: (rows, now = Date.now()) => serial(async () => { await hydrate(); observeInner(rows, now); await save(); return snapshot(); }),
+      observe: (rows, now = Date.now()) => serial(async () => {
+        await hydrate();
+        stoneChecks.clear();
+        if (state.enabled && state.itemsEnabled && rows?.some(r=>r?.kind==='item' &&
+            r.currency==='Coins' && Stones.isStone(r.itemName))) {
+          try { stoneSales=await getStoneSales(); }
+          catch { stoneSales=new Map(); } // Never fall back to asking prices alone.
+        }
+        observeInner(rows,now);
+        await save();
+        return snapshot();
+      }),
+      replayStones: () => serial(async () => {
+        await hydrate();
+        return Stones.replay(state.ledger,Object.values(state.positions),await getStoneSales(),cfg.roiTarget);
+      }),
       tick: (now = Date.now()) => serial(async () => { await hydrate(); tickInner(now); await save(); return snapshot(); }),
       setEnabled: value => serial(async () => { await hydrate(); state.enabled = Boolean(value); dirty = true; await save(); return snapshot(); }),
       setItemsEnabled: value => serial(async () => {
