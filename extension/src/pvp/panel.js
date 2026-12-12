@@ -253,6 +253,11 @@
       +(tracker.loading?'Consultando…':tracker.error?'Indisponível. Nova tentativa às '+date(tracker.after)+'.':'');
   }
 
+  globalThis.RotomPvpSummary=name=>{
+    if(!name||name!==account?.name||name!==playerName())return null;
+    const now=Date.now(),d=calculate(history,now,seasonEnd(now));
+    return d.fresh&&account.month===monthOf(now)?{player:d.player.value,cutoff:d.cutoff.value}:null;
+  };
   function paint(now) {
     const end = seasonEnd(now), d = calculate(history,now,end);
     const values = {...d,player:d.player?.value,cutoff:d.cutoff?.value};

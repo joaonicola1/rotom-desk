@@ -16,9 +16,9 @@
   const saved = await db.get([PLAN,RULES,LOG]);
   let plan = saved[PLAN] || {pool:[],rivals:[]};
   let rules = saved[RULES] || [], log = saved[LOG] || {seen:[],hits:[]};
-  let data, names, tab = 'team', timer;
+  let data, names, tab = standalone?'team':'home', timer;
   const save = () => db.set({[PLAN]:plan}).catch(()=>notice('Não foi possível salvar este plano.'));
-  const buttons = {team:'Time',radar:'Radar',price:'Preços'};
+  const buttons = {...(standalone?{}:{home:'Início'}),team:'Time',price:'Preços',radar:'Alertas'};
   root.innerHTML = `
   <style>${PiTools.css}
     .standalone{position:static;width:100%;max-height:none}
@@ -39,7 +39,22 @@
     .board span{min-width:74px;color:#efbe99}
     details{margin:8px 0}summary{font-weight:bold;color:#ffe2a3}
     label{display:block;font-size:12px;color:#f4d7c5}
-    .tabs button{font-size:12px}
+    .tabs button{font-size:12px;padding:6px 2px}
+    .shortcuts{display:grid;gap:6px}
+    .shortcut{display:grid;grid-template-columns:30px 1fr 12px;align-items:center;gap:9px;text-align:left;padding:8px 10px}
+    .shortcut b{font-size:21px;color:var(--accent)}.shortcut small{display:block;font-size:11px;line-height:1.4;font-weight:500;color:#f0cebe;margin-top:2px}
+    .market-search label{display:flex;align-items:center;justify-content:space-between}
+    .market-search select{width:60%}
+    #trainer .number{margin:1px 0 3px}
+    .intro{margin:3px 0 10px;color:var(--muted);font-size:12px}
+    .types{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0}
+    .types span{border:1px solid #895865;border-radius:4px;background:#452639;color:#ffdaad;padding:3px 7px}
+    .board span{color:#f4ca9a;font-size:12px}
+    #roster[open]~#body{display:none}
+    #roster[open]{margin-top:0}
+    #roster .buttons{margin:10px 0}
+    .screen .number{font-size:19px}
+    @media(max-width:360px){.tabs button{font-size:11px}.shortcut{gap:5px;padding:7px}}
     .buttons{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
     .buttons button{flex:auto}
   </style>
@@ -68,7 +83,7 @@
     if(!open()) $('toggle').click(); else render();
   };
   function badge() {
-    if(!standalone) $('pi-mini').textContent=rules.length ? rules.length+(rules.length===1?' alerta':' alertas') : 'Time';
+    if(!standalone) $('pi-mini').textContent=rules.length ? rules.length+(rules.length===1?' alerta':' alertas') : 'Início';
   }
   if(!standalone) PiTools.mount(host,root,'guia','Guia','Rotom Desk · Guia do treinador');
   badge();
@@ -122,27 +137,80 @@
     for(const key of Object.keys(buttons)) $(key).setAttribute('aria-pressed',String(key===tab));
     $('view').replaceChildren();
     root.querySelector('.inside').scrollTop=0;
-    if(tab==='team'){roster();teamView();}
+    if(tab==='home')homeView();
+    if(tab==='team'){
+      roster();teamView();
+      if($('add-rivals'))$('add-rivals').onclick=()=>{$('roster').open=true;$('rivals').click();$('lookup').focus();};
+    }
     if(tab==='radar') radarView();
     if(tab==='price') priceView();
   }
+  function homeView(){
+    const links=[
+      ['team','guia','Montar time'],['price','coin','Consultar preços'],['radar','feira','Alertas de preço'],
+      ['bolas','ultra','Top Catch'],['feira','feira','Feira virtual'],['pvp','pvp','PvP mensal']
+    ];
+    $('view').innerHTML=`<div class="screen" id="trainer">
+      <small id="trainer-level"></small><div class="number" id="trainer-name"></div>
+      <small id="trainer-tip"></small></div>
+      <h3>Planejar</h3><div class="shortcuts"></div>
+      <h3>Acompanhar</h3><div class="shortcuts"></div>`;
+    const groups=root.querySelectorAll('.shortcuts');
+    for(const [i,[key,sprite,label]] of links.entries()){
+      const b=document.createElement('button');
+      b.className='shortcut';b.type='button';b.id='go-'+key;
+      b.innerHTML=PiTools.icon(sprite,28)+'<span>'+label+'<small id="info-'+key+'"></small></span><b aria-hidden="true">›</b>';
+      b.onclick=()=>{
+        if(buttons[key])return $(key).click();
+        if(!PiTools.openTool(key,key==='bolas'?'weekly-tab':null))
+          notice('Ative esse painel nos ajustes da Rotom para abrir o atalho.');
+      };
+      groups[i<3?0:1].append(b);
+    }
+    refreshHome();
+  }
+  function refreshHome(){
+    if(tab!=='home'||!open()||!$('trainer'))return;
+    const nick=document.querySelector('#tr-nick')?.textContent.trim();
+    const level=Number(document.querySelector('#tr-level')?.textContent.replace(/\D/g,''))||0;
+    const weekly=globalThis.RotomWeeklySummary?.(nick);
+    const market=globalThis.RotomMarketSummary?.();
+    const pvp=globalThis.RotomPvpSummary?.(nick);
+    const set=(id,text)=>{if($(id).textContent!==text)$(id).textContent=text;};
+    set('trainer-level',level?'TREINADOR · NV. '+fmt(level):'GUIA DO TREINADOR');
+    set('trainer-name',nick&&nick!=='—'?nick:'PokéIdle');
+    set('trainer-tip',!plan.pool.length?'Comece adicionando a equipe que aparece no jogo.':
+      weekly?.active?'Piloto em andamento. Acompanhe os lançamentos em Bolas.':
+      !rules.length?'Consulte um preço e crie um alerta para a próxima oferta.':
+      'Confira o time salvo e os resultados dos seus painéis.');
+    set('info-team',plan.pool.length?plan.pool.length+' no elenco · '+plan.rivals.length+' rivais':'Importar equipe ou buscar na Pokédex');
+    set('info-price','Ver vendas e calcular o lucro líquido');
+    set('info-radar',rules.length?rules.length+' de 30 alertas ativos':'Definir quanto você quer pagar');
+    set('info-bolas',(weekly?.score!=null?weekly.score+' / '+(weekly.goal??'—')+' espécies':'Simular rota')+
+      (weekly?.stock!=null?' · '+fmt(weekly.stock)+' Ultra':'')+(weekly?.practice?' · treino':''));
+    set('info-feira',market?(market.enabled?'':'Pausada · ')+'Resultado '+fmt(market.profit)+' Coins · '+market.inventory+' em estoque':'Abrir carteira simulada');
+    set('info-pvp',level&&level<150?'Disponível no nível 150':pvp?fmt(pvp.player)+' PR · corte em '+fmt(pvp.cutoff):'Conferir o corte do Top 2000');
+  }
+  if(!standalone)setInterval(refreshHome,3000);
+
   function roster(){
     const draft={pool:[...plan.pool],rivals:[...plan.rivals]};
     const limits={pool:12,rivals:5};
     let side='pool';
     $('view').innerHTML=`
     <details id="roster" ${plan.pool.length?'':'open'}>
-      <summary>Meu elenco · ${plan.pool.length} de 12</summary>
+      <summary>${plan.pool.length?'Editar elenco · '+plan.pool.length+' de 12':'Escolha seu elenco'}</summary>
+      <p class="intro">Escolha até 12 espécies. O Guia sugere até 5 para o time. Adicione rivais se quiser testar confrontos.</p>
       <div class="rd-sides"><button id="pool"></button><button id="rivals"></button></div>
       <div id="chips" class="rd-chips"></div>
       <div id="scope" class="rd-scope" ${standalone?'hidden':''}>
-        <label><input id="mine" type="checkbox"> Só os meus visíveis</label>
-        <button id="import-team">Adicionar equipe</button>
+        <label><input id="mine" type="checkbox"> Só os meus</label>
+        <button id="import-team">Importar equipe</button>
       </div>
       <label for="lookup">Buscar na Pokédex por nome ou tipo</label>
       <input type="search" id="lookup" placeholder="Ex. Magneton ou Elétrico" maxlength="80">
       <span id="selection-note" role="status" class="rd-note"></span>
-      <div class="buttons"><button id="apply" class="action">Salvar elenco</button><button id="example">Ver exemplo</button></div>
+      <div class="buttons"><button id="apply" class="action">Salvar e ver time</button><button id="example">Ver exemplo</button></div>
       <small>${standalone?'O elenco salvo também aparece no jogo.':'A Pokédex contém todas as espécies. O filtro pessoal lê a equipe e a página aberta do depósito, sem mudar seu time.'}</small>
     </details><div id="body"></div>`;
     function hint(text=''){ $('selection-note').textContent=text; }
@@ -181,7 +249,7 @@
       if(!team.length)return hint('Nenhuma espécie reconhecida. Expanda a Equipe no jogo e tente novamente.');
       const combined=[...new Set([...draft.pool,...team])];
       if(combined.length>limits.pool)return hint('Faltam vagas no elenco. Remova uma espécie e tente novamente.');
-      draft.pool=combined;paint();picker.repaint();hint('Equipe incluída. Clique em Salvar elenco para confirmar.');
+      draft.pool=combined;paint();picker.repaint();hint('Equipe incluída. Use Salvar e ver time para confirmar.');
     };
     $('example').onclick=()=>{
       draft.pool=['Venusaur','Magneton','Gyarados','Arcanine','Alakazam','Onix'];
@@ -201,16 +269,18 @@
     if(!pool.length) return;
     const {team,weak,attack,counters}=G.squad(pool,data.matrix,rivals);
     const result=G.duel(team,rivals,data.matrix);
-    const lines=['Frente','2ª fileira','3ª fileira','4ª fileira','Corredor'];
+    const lines=['Frente','2ª fileira','3ª fileira','Corredor'];
     const board=lines.map((line,i)=>{
-      const members=team.filter(p=>[0,0,1,2,4][G.range(p)]===i);
+      const members=team.filter(p=>G.range(p)===i+1);
+      if(!members.length)return '';
       return `<div><span>${line}</span>${esc(members.map(p=>p.name).join(' · '))||'—'}</div>`;
     }).join('');
-    $('body').innerHTML=`<h3>Formação sugerida</h3>
+    $('body').innerHTML=`<h3>Formação sugerida · ${team.length} de 5</h3>
       <div class="pair screen"><div><small>Tipos cobertos</small><b>${attack.length} / 18</b></div>
       <div><small>Rivais cobertos</small><b>${rivals.length?counters.length+' / '+rivals.length:'—'}</b></div></div>
       <div class="board">${board}</div>
-      <p>${weak.length?'Fraquezas sem resistência no time · '+weak.join(', '):'O time cobre as próprias fraquezas com resistências.'}</p>
+      ${weak.length?'<b>Falta resistência contra</b><div class="types">'+weak.map(t=>'<span>'+esc(t)+'</span>').join('')+'</div>':'<p>O time cobre as próprias fraquezas com resistências.</p>'}
+      <details><summary>Tipos que o time atinge com vantagem</summary><div class="types">${attack.map(t=>'<span>'+esc(t)+'</span>').join('')}</div></details>
       ${result?`<div class="result"><b>${result.wins} vitórias em ${result.rounds} duelos de treino</b><small> · ${result.draws} empates</small>
       <p>Modelo simplificado de espécies. Não prevê a chance real no ranqueado.</p></div>
       <h3>Confrontos por tipo</h3>
@@ -218,8 +288,8 @@
         const rank=p=>G.matchup(p,r,data.matrix)/Math.max(.1,G.matchup(r,p,data.matrix));
         const best=[...team].sort((a,b)=>rank(b)-rank(a))[0];
         return `<div class="line"><div>${esc(r.name)}<small>${esc(best.name)} · recebe ${factor(G.matchup(r,best,data.matrix))}</small></div><b>${factor(G.matchup(best,r,data.matrix))}</b></div>`;
-      }).join('')}`:'<p>Inclua os rivais no elenco para simular confrontos.</p>'}
-      <details><summary>Critérios da comparação</summary>
+      }).join('')}`:'<div class="buttons"><button id="add-rivals">Escolher rivais para o treino</button></div>'}
+      <details><summary>Como o Guia escolhe o time?</summary>
       <p>Entre as combinações do seu elenco, priorizamos cobertura, resistências e respostas aos rivais. Um rival coberto recebe dano super eficaz e não devolve vantagem. As fileiras seguem o alcance base de cada espécie.</p>
       <p>O treino usa o mesmo nível e força de golpe para ambos os lados. Velocidade e variação de dano mudam a ordem e o resultado. Alvos da frente caem primeiro. Não simula movimento, equipamentos, passivas, qualidade ou recargas.</p></details>`;
   }
@@ -228,9 +298,10 @@
     $('hits').innerHTML=log.hits.slice(0,8).map(h=>`
       <div class="line"><div>${esc(h.name)}<small>${time(h.at)}${h.retainedUntil> Date.now()?' · em retenção':''}</small></div>
       <b>${fmt(h.price)} ${esc(h.currency)}</b></div>`).join('')||'<p>Sem alertas registrados neste perfil.</p>';
+    $('rule-count').textContent='Meus alertas · '+rules.length+'/30';
     $('rules').innerHTML=rules.map((r,i)=>`
       <div class="line"><div>${esc(r.name)}${r.shiny?' ✨':''}${r.note?' · nota ≥ '+r.note:''}<small>Até ${fmt(r.limit)} ${esc(r.currency)} por unidade</small></div>
-      <button data-remove="${i}" aria-label="Excluir alerta">×</button></div>`).join('');
+      <button data-remove="${i}" aria-label="Excluir alerta de ${esc(r.name)}">Excluir</button></div>`).join('');
     root.querySelectorAll('[data-remove]').forEach(btn=>btn.onclick=()=>{
       rules.splice(Number(btn.dataset.remove),1);
       db.set({[RULES]:rules});renderHits();badge();
@@ -238,11 +309,12 @@
   }
   function filterFields(){
     return `<label>Espécie ou item<input id="name" maxlength="100" placeholder="Buscar Pokémon ou item"></label>
-    <div class="fields">
-      <label>Moeda<select id="currency"><option>Coins</option><option>Gemas</option></select></label>
+    <div class="market-search">
+      <label>Moeda<select id="currency"><option>Coins</option><option>Gemas</option></select></label></div>
+    <details id="extra-filters"><summary>Filtros de Pokémon</summary><div class="fields">
       <label>Nota mínima<input id="note" type="number" min="0" step="0.001" placeholder="Opcional"></label>
     </div>
-    <label><input id="shiny" type="checkbox"> Somente shiny</label>`;
+    <label><input id="shiny" type="checkbox"> Somente shiny</label></details>`;
   }
   function marketPicker(){
     const input=$('name');
@@ -259,12 +331,14 @@
     return {name:$('name').value.trim(),currency:$('currency').value,shiny:$('shiny').checked,note:$('note').valueAsNumber||0};
   }
   function radarView(){
-    $('view').innerHTML=`${filterFields()}
+    $('view').innerHTML=`<h3>Alerta de preço</h3>
+      <p class="intro">Receba um aviso quando o valor por unidade estiver dentro do seu limite. Nenhuma compra é feita.</p>
+      ${filterFields()}
       <div class="fields"><label>Teto por unidade<input id="limit" type="number" min="1" required placeholder="2000000"></label>
       <button class="action" id="watch">Criar alerta</button></div>
-      <p id="collection"></p><div id="rules"></div>
-      <h3>Últimos alertas</h3><div id="hits"></div>
-      <small>Avisos locais por preço observado no jogo. A oferta pode ter saído. O Radar não compra nem entra no sorteio.</small>`;
+      <p id="collection" class="intro"></p><h3 id="rule-count"></h3><div id="rules"></div>
+      <h3>Ofertas encontradas</h3><div id="hits"></div>
+      <small>O anúncio pode ter saído desde a última leitura.</small>`;
     marketPicker();
     db.get('feiraLab:global-enabled').then(d=>{
       if($('collection')) $('collection').textContent=d['feiraLab:global-enabled']?
@@ -299,18 +373,30 @@
       read('feira-lab:history:v1','sale',C.normalizeSale)]);
   }
   function priceView(){
-    $('view').innerHTML=`${filterFields()}
-      <div class="buttons"><button id="check" class="action">Consultar histórico local</button></div>
+    $('view').innerHTML=`<h3>Quanto vale?</h3>
+      <p class="intro">Consulte as vendas dos últimos 14 dias e os anúncios vistos nas últimas 24 horas.</p>
+      ${filterFields()}
+      <div class="buttons"><button id="check" class="action">Consultar preços</button><button id="to-alert">Criar alerta</button></div>
       <div id="prices"></div>
-      <h3>Simular meu anúncio</h3>
+      <details id="calculator"><summary>Calcular lucro de uma venda</summary>
       <div class="fields">
         <label>Produto<select id="kind"><option>Pokémon</option><option>Item</option></select></label>
         <label>Dias de pensão<input id="days" type="number" min="1" max="30" value="1"></label>
         <label>Custo por unidade<input id="cost" type="number" min="0" value="0"></label>
         <label>Preço de venda<input id="ask" type="number" min="1"></label>
       </div><div id="net"></div>
-      <small>Valores por unidade na moeda selecionada. Comissão estimada com arredondamento conservador. Pensão de Pokémon sempre em Coins.</small>`;
+      <small>Valores por unidade na moeda selecionada. Comissão estimada com arredondamento conservador. Pensão de Pokémon sempre em Coins.</small></details>`;
     marketPicker();
+    $('to-alert').onclick=()=>{
+      const r=rule();
+      if(!$('note').checkValidity()){$('extra-filters').open=true;$('note').reportValidity();return;}
+      if(!r.name)return notice('Escolha uma espécie ou um item.');
+      $('radar').click();
+      $('name').value=r.name;$('currency').value=r.currency;
+      $('note').value=r.note||'';$('shiny').checked=r.shiny;
+      $('extra-filters').open=!!r.note||r.shiny;
+      $('limit').focus();
+    };
     let last=null;
     function net(){
       const pokemon=$('kind').selectedIndex===0, currency=$('currency').value;
@@ -343,7 +429,7 @@
         last=stats.count>=5 ? stats.median : null;
         const peak=Math.max(...stats.daily,1);
         $('prices').innerHTML=`
-        <h3>Vendas em 14 dias</h3>
+        <h3>${esc(r.name)} · vendas em 14 dias</h3>
         ${stats.count?`<div class="pair screen"><div><small>Vendas</small><b>${fmt(stats.count)}</b></div>
           <div><small>Mediana · Coins</small><b>${fmt(stats.median)}</b></div></div>
           <div class="chart" role="img" aria-label="Medianas em 14 intervalos de 24 horas">
@@ -351,7 +437,7 @@
           <small>Da mais antiga até agora · dias sem amostra em marrom.</small>
           <p>Mediana bruta, sem ajuste por IV, nível, potência ou extras. ${last?'':'Menos de 5 vendas.'}</p>`:
           '<p>'+(r.currency==='Gemas'?'Vendas concluídas disponíveis apenas em Coins.':'Nenhuma venda nesse filtro. Confira Feira → Coleta.')+'</p>'}
-        <h3>Menores anúncios vistos em 24 h</h3>
+        <h3>Menores preços anunciados · 24 h</h3>
         ${offers.map(o=>`<div class="line"><small>${time(o.lastSeenAt)}${o.pokemon?.shiny?' ✨':''}</small><b>${fmt(o.lastPrice)} ${r.currency}</b></div>`).join('')||'<p>Nenhum anúncio recente neste filtro.</p>'}
         <small>A última observação não garante disponibilidade.</small>`;
         if(offers.length || stats.count) $('kind').selectedIndex=(offers[0]||sales.find(s=>G.matches(s,r)))?.kind==='item'?1:0;

@@ -267,5 +267,5 @@ globalThis.PiTools = (() => {
    bar.append(host);
    return host;
  }
- return {css,mount,openTool,pilotStrip};
+ return {css,icon,mount,openTool,pilotStrip};
 })();

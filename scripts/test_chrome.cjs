@@ -66,7 +66,7 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{
   assert.equal(await popup.locator('input[type=checkbox]:checked').count(),4);
   await popup.locator('#beast-alert').fill('12');
   await popup.locator('#beast-alert').dispatchEvent('change');
-  await popup.waitForFunction(async()=> (await chrome.storage.local.get('cfg')).cfg.alertaBeast===12);
+  await popup.waitForFunction(async()=> (await chrome.storage.local.get('cfg')).cfg?.alertaBeast===12);
   await popup.evaluate(async()=>{
     const now=Date.now(),stock={Ultra:950,Beast:8};
     await chrome.storage.local.set({'shiny-swap-meter:v2:teste':{startedAt:now-3600000,lastAt:now,lastStock:stock,
@@ -116,6 +116,14 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{
   await popup.locator('#guia').check();
   await page.locator('[data-rotom-tool=guia]').waitFor({state:'visible',timeout:3000});
   await guide('#toggle');
+  await until(()=>run('!!tool("guia","#go-team")'));
+  assert.match(await guide('#info-team','textContent'),/Importar equipe/);
+  for(const width of [320,375,1280]){
+    await page.setViewportSize({width,height:740});
+    await pause(120);
+    assert.ok(await run('tool("guia",".inside").scrollWidth<=tool("guia",".inside").clientWidth+1'));
+  }
+  await guide('#go-team');
   await until(()=>run('!!tool("guia","#example")'));
   await guide('#import-team');
   assert.match(await guide('#chips','textContent'),/Venusaur.*Magneton/);
@@ -246,6 +254,13 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{
   await guide('#toast');
   await guide('#price');await fill('name','Magneton');await guide('#check');
   await until(async()=> (await guide('#prices','textContent')).includes('1.250.000'));
+  await guide('#extra-filters summary');
+  await fill('note','3.5');await guide('#shiny');
+  await guide('#to-alert');
+  assert.equal(await guide('#note','value'),'3.5');
+  assert.equal(await guide('#shiny','checked'),true);
+  assert.equal(await guide('#name','value'),'Magneton');
+  assert.equal(await guide('#radar','getAttribute("aria-pressed")'),'true');
   const before=frames.length;
   const weekly=(selector,prop)=>call('bolas',selector,prop);
   game.send(JSON.stringify({t:'welcome',catalogoBolas:[{nome:'Ultra Ball',catchRate:5}],
@@ -256,8 +271,13 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{
   await weekly('#weekly-tab');
   await until(async()=>!await weekly('#tc-target','disabled'));
   assert.equal(await weekly('#tc-target','value'),'10');
-  await weekly('#tc-target','value=""');await weekly('#tc-target','dispatchEvent(new Event("change"))');
+  await weekly('#tc-practice');
   await weekly('#tc-start');
+  await until(async()=>await weekly('#tc-goal','textContent')==='10');
+  assert.match(await weekly('#tc-budget','textContent'),/Treino/);
+  if(await run('!!tool("bolas","#pilot-start")'))assert.equal(await weekly('#pilot-start','disabled'),true);
+  await weekly('#tc-practice');
+  await weekly('#tc-target','value=""');await weekly('#tc-target','dispatchEvent(new Event("change"))');
   await until(async()=>await weekly('#tc-cut','textContent')==='3');
   assert.equal(await weekly('#tc-goal','textContent'),'6');
   assert.match(await weekly('#tc-route','textContent'),/Charmander/);
@@ -267,6 +287,9 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{
   await until(async()=>await weekly('#tc-me','textContent')==='2');
   assert.doesNotMatch(await weekly('#tc-route','textContent'),/Charmander/);
   assert.match(await weekly('#tc-route','textContent'),/Squirtle/);
+  await weekly('#tc-start');
+  await weekly('#tc-start');
+  assert.match(await weekly('#tc-time','textContent'),/Próxima consulta/);
   await weekly('#tc-start');
   assert.deepEqual(frames.slice(before),[{t:'topcatch.pedir'},{t:'ranking.pedir',aba:'capturas'}]);
   console.log('Top Catch opt-in, live cut, point deduplication, budget and read-only routing OK');

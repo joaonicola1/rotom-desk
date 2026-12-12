@@ -208,6 +208,7 @@ const WeeklyPanel=(()=>{
       text('gap',plan?.gap!=null?(plan.gap?'Faltam '+plan.gap+' espécies':'Meta atingida')+
         (valid&&rank.position?' · '+rank.position+'º no ranking':''):'Semana até sábado · 23h59 BRT');
       text('time',rank?'Ranking lido há '+Math.max(0,Math.floor((now-rank.at)/1000))+' s'+(valid?'':' · conferir atualização'):
+        run&&lastRead&&!list?'Próxima consulta em até '+Math.max(0,Math.ceil((lastRead+61000-now)/1000))+' s':
         'Leitura opcional · nenhuma bola será lançada');
       text('start',run?'Pausar simulação':session?'Retomar simulação':'Simular rota');
       $('tc-start').disabled=!run&&(loading||!key||(!config.practice&&stock===null));
