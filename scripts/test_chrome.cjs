@@ -12,7 +12,7 @@ async function until(fn,ms=4500){
   do {if(await fn()) return;await pause(90);}while(Date.now()<end);
   throw Error('Timeout: '+fn.toString().slice(0,130));
 }
-const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{background:#251a23;margin:24px}.dir{width:368px;margin-left:auto}</style><main id="app"><span id="tr-nick">Teste</span><div id="time"><div class="pl-nome">✨ Venusaur <span class="tm-selo">GRASS</span> <span class="tm-selo aoe">AoE</span> <span class="pl-lv">Nv 100</span></div><div class="pl-nome">Magneton</div></div><div id="centro-depot-modal"><div id="depot-guardados"><div class="pl-nome">Onix</div></div></div><aside class="col dir"></aside></main><script>window.gameSocket=new WebSocket("wss://pokeidle.io/mock")</script></html>';
+const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{background:#251a23;margin:24px}.dir{width:368px;margin-left:auto}</style><main id="app"><span id="tr-nick">Teste</span><div id="time"><div class="pl-nome">✨ Venusaur <span class="tm-selo">GRASS</span> <span class="tm-selo aoe">AoE</span> <span class="pl-lv">Nv 100</span></div><div class="pl-nome">Magneton</div></div><div id="centro-depot-modal"><div id="depot-guardados"><div class="pl-nome">Onix</div></div></div><div id="auto-ball-opts"><button class="auto-chip" title="Ultra Ball"><span class="q">950</span></button><button class="auto-chip" title="Beast Ball"><span class="q">8</span></button></div><aside class="col dir"></aside></main><script>window.gameSocket=new WebSocket("wss://pokeidle.io/mock")</script></html>';
 (async()=>{
  const metrics=require('../extension/src/pvp/metrics');
  const testMonth=metrics.monthOf(Date.now());
@@ -58,6 +58,15 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{
   await popup.waitForSelector('fieldset:enabled');
   assert.equal(await popup.locator('#coffee').isVisible(),!!process.env.ROTOM_SUPPORT);
   assert.equal(await popup.locator('input[type=checkbox]:checked').count(),4);
+  await popup.locator('#beast-alert').fill('12');
+  await popup.locator('#beast-alert').dispatchEvent('change');
+  await popup.waitForFunction(async()=> (await chrome.storage.local.get('cfg')).cfg.alertaBeast===12);
+  await popup.evaluate(async()=>{
+    const now=Date.now(),stock={Ultra:950,Beast:8};
+    await chrome.storage.local.set({'shiny-swap-meter:v2:teste':{startedAt:now-3600000,lastAt:now,lastStock:stock,
+      initial:{Ultra:1150,Beast:8},consumed:{Ultra:200,Beast:0},replenished:{Ultra:0,Beast:0},
+      unattributedNet:{Ultra:0,Beast:0},activeMs:3600000,paused:false,visible:true,gaps:0}});
+  });
   await popup.locator('#guia').uncheck();
   await popup.waitForFunction(async()=> (await chrome.storage.local.get('rotomDesk:views'))['rotomDesk:views']?.guia===false);
   console.log('Popup and local preferences OK');
@@ -125,6 +134,22 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{
     const box=await guide('#guide','getBoundingClientRect().toJSON()');
     assert.ok(box.x>=0 && box.right<=width && box.bottom<=740,JSON.stringify(box));
   }
+  await call('bolas','#toggle');
+  assert.match(await call('bolas','#alert-line','textContent'),/Beast/);
+  assert.equal(await call('bolas','#ultra','textContent'),'950');
+  assert.match(await call('bolas','#facts','textContent'),/Repor para 8 h\+\d+/);
+  await call('bolas','#hours','value="4"');
+  await call('bolas','#hours','dispatchEvent(new Event("change"))');
+  assert.match(await call('bolas','#facts','textContent'),/Repor para 4 hOK/);
+  await call('bolas','#pause');
+  await page.locator('#auto-ball-opts .q').first().evaluate(el=>el.textContent='925');
+  await until(async()=> (await call('bolas','#ultra','textContent'))==='925');
+  assert.match(await call('bolas','#totals','textContent'),/Fora da medição-25/);
+  await call('bolas','#pause');
+  await call('bolas','#window','value="15"');
+  await call('bolas','#window','dispatchEvent(new Event("change"))');
+  assert.match(await call('bolas','#basis','textContent'),/3 min/);
+  console.log('Ball alerts, legacy stock, supply planner, pause and recent rates OK');
   await call('pvp','#toggle');
   assert.equal(await guide('#toggle','getAttribute("aria-expanded")'),'false');
   await pause(300);assert.equal(requests.length,0);
@@ -161,7 +186,6 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{
   console.log('Background opt-in, reuse of last page, suspended projections and opt-out OK');
   console.log('Monthly prize slot, pagination, PR gap, Tracker results and preferences OK');
   frames.length=0;
-  await call('bolas','#toggle');
   await call('feira','#toggle');
   await call('feira','[data-tab=data]');
   assert.equal(await call('feira','#continuous','checked'),false);

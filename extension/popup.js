@@ -12,12 +12,14 @@ async function load(){
   if(data.cfg?.selo===false)byId('bolas').checked=false;
   if(data['feiraLab:config']?.enabled===false)byId('feira').checked=false;
   byId('alert').value=data.cfg?.alertaEstoque??300;
+  byId('beast-alert').value=data.cfg?.alertaBeast??10;
   fieldset.disabled=false;
   message('Perfil local · Somente simulação');
 }
 fieldset.addEventListener('change',async event=>{
   const alert=byId('alert').valueAsNumber;
-  if(!Number.isInteger(alert)||alert<0||alert>999999){
+  const beast=byId('beast-alert').valueAsNumber;
+  if([alert,beast].some(v=>!Number.isInteger(v)||v<0||v>999999)){
     message('Informe um limite de 0 a 999.999.');return;
   }
   fieldset.disabled=true;
@@ -25,8 +27,8 @@ fieldset.addEventListener('change',async event=>{
     const views=Object.fromEntries(tabs.map(k=>[k,byId(k).checked]));
     const saved=await api.get(['cfg','feiraLab:config']);
     const patch={[viewsKey]:views};
-    if(event.target.id==='alert'||(views.bolas && saved.cfg?.selo===false))
-      patch.cfg={...saved.cfg,alertaEstoque:alert,...(views.bolas?{selo:true}:{})};
+    if(['alert','beast-alert'].includes(event.target.id)||(views.bolas && saved.cfg?.selo===false))
+      patch.cfg={...saved.cfg,alertaEstoque:alert,alertaBeast:beast,...(views.bolas?{selo:true}:{})};
     if(views.feira&&saved['feiraLab:config']?.enabled===false)
       patch['feiraLab:config']={...saved['feiraLab:config'],enabled:true};
     await api.set(patch);

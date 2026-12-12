@@ -1,12 +1,12 @@
 # Privacidade
 
-Versão 1.1.2 · 12 de dezembro de 2026
+Versão 1.1.3 · 12 de dezembro de 2026
 
 Rotom Desk é um painel independente para analisar sua progressão no PokéIdle. A extensão atua em `https://pokeidle.io/app*`. O código e a avaliação de preços rodam no dispositivo, sem servidor do desenvolvedor, anúncios ou telemetria.
 
 ## Dados usados pelo painel
 
-- O painel lê dados do jogo visíveis na página, como apelido, ranking, partidas, saldos de bolas e anúncios. O apelido separa as medições de PvP e estoque por treinador no perfil local. A busca do Guia identifica localmente as espécies na equipe e na página visível do depósito. O Guia salva os elencos, medições e alertas que você cria.
+- O painel lê dados do jogo visíveis na página, como apelido, ranking, partidas, saldos de bolas e anúncios. O apelido separa as medições de PvP e estoque por treinador no perfil local. A medição de bolas guarda os totais da sessão e até 60 registros de consumo, um por minuto, além da janela e duração escolhidas. A busca do Guia identifica localmente as espécies na equipe e na página visível do depósito. O Guia salva os elencos, medições e alertas que você cria.
 
 - O PvP lê as respostas do ranking mensal do PokéIdle. Ao abrir o painel, ele consulta o ranking pela conexão do jogo a cada cinco minutos. Guarda PR, vaga, elegibilidade, partidas válidas e corte no perfil. Ao expandir as partidas, envia o apelido ao Tracker do PokéIdle a cada minuto para obter resultados públicos. Por padrão, as consultas param ao fechar o painel ou ocultar a página. A opção “Monitorar com o painel fechado” permite as duas consultas em segundo plano para esse treinador. Desmarque a opção e feche o painel para interrompê-las.
 

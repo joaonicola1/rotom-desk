@@ -34,7 +34,7 @@ O [motor de simulação](../extension/src/auto-sim.js) usa uma carteira fictíci
 
 ## Bolas e PvP
 
-O [monitor de estoque](../extension/src/capture/page.js) observa a quantidade de Ultra e Beast Balls na interface. As [métricas](../extension/src/capture/metrics.js) separam consumo, reposição e intervalos sem observação confiável.
+O [monitor de estoque](../extension/src/capture/page.js) observa a quantidade de Ultra e Beast Balls na interface. As [métricas](../extension/src/capture/metrics.js) separam consumo, reposição e intervalos sem observação confiável. O painel guarda até 60 registros, um por minuto, com tempo ativo e gasto por tipo de bola para as janelas de 15 e 60 minutos. A previsão usa o mesmo período para gasto e tempo. As preferências de duração e janela acompanham a sessão.
 
 O [painel de PvP](../extension/src/pvp/panel.js) consulta o ranking pela mensagem fixa `pvp.mensal` no WebSocket do jogo. A ponte descarta os nomes e separa posição bruta de vaga premiada. A busca aproveita a página anterior e limita cada ciclo a oito páginas, com pelo menos sete segundos de intervalo entre consultas de PvP. O horário de coleta só avança quando uma resposta é recebida. O PR e o corte expiram para projeções após dez minutos.
 

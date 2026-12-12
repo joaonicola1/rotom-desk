@@ -61,6 +61,12 @@ Inicie uma medição quando as duas quantidades estiverem visíveis. Uma queda e
 
 A duração estimada divide o saldo pela taxa observada. Um traço indica que o ritmo ainda não permite estimar a autonomia. O monitor não seleciona nem arremessa bolas.
 
+Em **Ritmo de consumo**, escolha a sessão, os últimos 15 minutos ou a última hora. A previsão aparece após três minutos ativos na janela escolhida, se houver consumo. Sessões anteriores mantêm seus totais. As janelas recentes acumulam dados a partir desta atualização.
+
+Em **Planejar estoque**, escolha de 1 a 24 horas. A linha de reposição mostra quantas unidades faltam para o período escolhido, sem margem de segurança. A hora estimada usa Brasília. Com 950 Ultra Balls a 200 por hora, a autonomia é de 4 h 45 min e faltam 650 para completar 8 horas.
+
+O ícone da extensão permite ajustar os limites de Ultra e Beast separadamente. Abra **Totais da sessão** para conferir gastos, reposições e o saldo fora da medição. Encerrar apaga a sessão atual. Use **Pausar** para guardar os totais.
+
 ## PvP
 
 Abra **PvP** na Rotom Desk com a tabela mensal do jogo fechada. O painel busca seu PR mensal e a vaga premiada 2.000 a cada cinco minutos. Cada leitura tem um horário próprio. Use **Atualizar** para antecipar a consulta. Se você abrir a tabela do jogo, a busca automática pausa para respeitar sua navegação.
