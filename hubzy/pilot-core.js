@@ -47,8 +47,9 @@ const PilotCore=(()=>{
       return stop('Mudança de conta, semana ou catálogo.');
     const fault=valid(v);
     if(fault===stale&&v.status.at>0&&v.now>=v.status.at&&
-       v.now-v.status.at<=30000&&!s.pending&&!s.moving&&v.status.hunt===s.here&&
-       v.manual&&v.status.autoThrow===false&&v.stock===s.stock&&v.status.ultra===s.stock){
+       v.now-v.status.at<=90000&&[s.here,s.moving?.slug].includes(v.status.hunt)&&
+       v.manual&&v.status.autoThrow===false&&
+       [v.stock,v.status.ultra].every(n=>n===s.stock||(s.pending&&n===s.stock-1))){
       return wait('Leitura atrasada. Aguardando a próxima onda sem lançar bolas.');
     }
     if(fault)return stop(fault);
@@ -64,14 +65,28 @@ const PilotCore=(()=>{
     if(here!==s.here)return stop('Mudança manual de hunt.');
     if(s.pending){
       const p=s.pending;
-      if(now-p.at>12000)return stop('Lançamento sem confirmação completa. Não houve repetição.');
       if(stock<s.stock-1||status.ultra<s.stock-1||stock>s.stock||status.ultra>s.stock)
         return stop('O estoque mudou fora do piloto.');
-      if(p.ok===null||stock!==s.stock-1||status.ultra!==stock)
-        return wait('Confirmando lançamento e estoque.');
-      if(p.ok&&(!list.ids.includes(p.id)||list.score<=p.before))return wait('Captura feita. Aguardando ponto semanal.');
-      s.stock=stock;s.pending=null;
-      if(p.ok)s.target=null;
+      const point=list.ids.includes(p.id)&&list.score>p.before;
+      const debit=stock===s.stock-1&&status.ultra===stock;
+      const age=now-p.at;
+      const newBalance=status.ballsAt>=p.at+10000&&status.ballsAt<=now;
+      if(debit&&(p.ok===false||(p.ok===true&&point))){
+        s.stock=stock;s.pending=null;
+        if(p.ok)s.target=null;
+      }else if(age>=12000&&p.ok===null&&newBalance&&stock===s.stock&&status.ultra===stock&&
+          v.session?.kills?.['@'+here]?.at>p.at&&!list.ids.includes(p.id)){
+        // Only a real inventory snapshot counts. Keep the reservation and the
+        // slot's sent marker. A KO alone never proves the balance.
+        s.pending=null;
+        return wait('Sem débito confirmado. Aguardando outro alvo.');
+      }else if(age>=12000&&p.ok===null&&newBalance&&debit&&list.at>p.at&&point){
+        s.stock=stock;s.pending=null;s.target=null;
+        return wait('Ponto e débito confirmados pelo jogo.');
+      }else{
+        if(age>75000)return stop('Lançamento sem confirmação completa. Não houve repetição.');
+        return wait(p.ok?'Captura feita. Aguardando ponto e estoque.':'Confirmando lançamento e estoque.');
+      }
     }
     if(stock!==s.stock||status.ultra!==s.stock)return stop('Mudança externa no estoque de Ultra.');
     if(now<s.nextAt)return wait('Respeitando o intervalo do jogo.');

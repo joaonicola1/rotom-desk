@@ -192,6 +192,7 @@ globalThis.PiTools = (() => {
    const skin=document.createElement('style');
    skin.textContent=`
      #pi-tools-dock[data-rotom-desk] > div:not([data-rotom-tool]){display:none!important}
+     #pi-tools-dock[data-rotom-desk]:has([data-rotom-status]){flex-wrap:wrap}
      #pi-tools-dock[data-rotom-desk]{position:relative;background:linear-gradient(#ff8065 0 7px,#dc4851 7px 49%,#531e32 49% 53%,#edd5bd 53%)}
      body>#pi-tools-dock[data-rotom-desk]{position:fixed}
    `;
@@ -209,7 +210,7 @@ globalThis.PiTools = (() => {
    panel.style.maxHeight=Math.max(80,(above?r.top:below?h-r.bottom:h)-30)+'px';
   }
   const closeSelf=()=>{if(toggle.getAttribute('aria-expanded')==='true')close.click()};
-  modules.set(key,{host,close:closeSelf});applyViews();
+  modules.set(key,{host,root,toggle,close:closeSelf});applyViews();
   host.addEventListener('pi-collapse',closeSelf);
   toggle.addEventListener('click',()=>{
    if(toggle.getAttribute('aria-expanded')!=='true')return;
@@ -225,5 +226,46 @@ globalThis.PiTools = (() => {
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&toggle.getAttribute('aria-expanded')==='true'){closeSelf();toggle.focus()}},opts);
   new MutationObserver((_,obs)=>{if(!host.isConnected){ac.abort();layout.disconnect();obs.disconnect();if(modules.get(key)?.host===host)modules.delete(key);applyViews()}}).observe(bar,{childList:true});
  }
- return {css,mount};
+ function openTool(key,tab){
+   const entry=modules.get(key);
+   if(!entry?.host.isConnected||entry.host.style.display==='none')return false;
+   if(entry.toggle.getAttribute('aria-expanded')!=='true')entry.toggle.click();
+   if(tab)entry.root.getElementById(tab)?.click();
+   return true;
+ }
+ function pilotStrip(stop){
+   const bar=document.getElementById('pi-tools-dock');
+   if(!bar||bar.querySelector('[data-rotom-status]'))throw Error('Barra indisponível');
+   const host=document.createElement('section');
+   host.dataset.rotomStatus='pilot';
+   host.setAttribute('aria-label','Piloto do Top Catch');
+   const r=host.attachShadow({mode:'open'});
+   r.innerHTML=`<style>${css}
+    :host{order:9;flex:0 0 100%;min-width:0}
+    .strip{display:flex;align-items:stretch;gap:5px}
+    .readout.screen{display:flex;flex:1;align-items:center;text-align:left;gap:7px;min-width:0;padding:6px 9px;line-height:1.15}
+    .readout.screen svg{flex:none;width:27px;height:27px}
+    .copy{min-width:0;display:grid;gap:2px;flex:1}
+    .copy b,.copy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .copy b{font-size:13px}.copy small{font-size:11px;font-variant-numeric:tabular-nums}
+    #rotom-pilot-stop{display:flex;align-items:center;justify-content:center;gap:5px;padding:7px 10px;font-size:12px}
+    #rotom-pilot-stop i{background:#af3238;box-shadow:inset 0 1px #ff9585;border:1px solid #6d2227;border-radius:2px;width:11px;height:11px}
+    @container (max-width:280px){.readout.screen svg,#rotom-pilot-stop span{display:none}}
+    @container (max-width:160px){.readout.screen{display:none}#rotom-pilot-stop{width:100%;height:39px}}
+    :host-context(html.dir-min:not(.mobile)){flex:auto}
+   </style><div class="strip"><button type="button" class="readout screen" aria-label="Abrir Top Catch">${icon('ultra',28)}
+    <span class="copy"><b>Top Catch</b><small>Piloto ativo</small></span></button>
+    <button type="button" id="rotom-pilot-stop" class="action" aria-label="Parar piloto imediatamente" title="Parar piloto"><i aria-hidden="true"></i><span>Parar</span></button></div>`;
+   r.querySelector('.readout').onclick=()=>openTool('bolas','weekly-tab');
+   r.querySelector('#rotom-pilot-stop').onclick=stop;
+   host.update=(title,detail)=>{
+     const name=r.querySelector('b'),info=r.querySelector('small');
+     if(name.textContent!==title)name.textContent=title;
+     if(info.textContent!==detail)info.textContent=detail;
+     host.title=title+' · '+detail;
+   };
+   bar.append(host);
+   return host;
+ }
+ return {css,mount,openTool,pilotStrip};
 })();

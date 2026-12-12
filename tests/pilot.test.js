@@ -46,7 +46,8 @@ test('failed throw waits at least 1.3 seconds and never retries without evidence
   v.now+=1200;assert.equal(step().kind,'wait');
   v.now+=200;assert.equal(step().kind,'aim');
   P.sent(s,v.now,'3',1);
-  v.now+=13000;v.status.at=v.now;assert.equal(step().kind,'stop');
+  v.now+=13000;v.status.at=v.now;assert.equal(step().kind,'wait');
+  v.now+=63000;v.status.at=v.now;assert.equal(step().kind,'stop');
 });
 test('budget and reserve return home, species limit skips further spending on that species',()=>{
   for(const why of ['reserve','budget','species']){
@@ -89,7 +90,25 @@ test('a late wave pauses actions without ending the run and never clears an exit
   v.now+=501;
   assert.equal(step().kind,'travel');
   v.now+=31000;
-  assert.equal(step().kind,'stop');
+  assert.equal(step().kind,'wait');
+  v.now+=61000;assert.equal(step().kind,'stop');
+});
+test('pending survives late waves and needs independent proof to move on',()=>{
+  for(const mode of ['no-debit','debit','ack']){
+    const {s,v,ready,step}=setup();ready();
+    v.now+=14000;assert.equal(step().kind,'wait');
+    v.status.at=v.now;v.session={kills:{'@char':{at:v.now}}};
+    if(mode!=='no-debit'){v.stock--;v.status.ultra--;}
+    assert.equal(step().kind,'wait');assert.ok(s.pending);
+    v.status.ballsAt=v.now;
+    if(mode==='debit'){
+      assert.equal(step().kind,'wait');assert.ok(s.pending);
+      v.list.ids.push(4);v.list.score++;v.list.at=v.now;
+    }
+    if(mode==='ack')P.confirm(s,{id:3,slot:'2',ok:false});
+    step();assert.equal(s.pending,null);assert.equal(s.stock,v.stock);
+    assert.equal(s.spent,1);assert.equal(s.seen[4],1);
+  }
 });
 test('restart in an eligible hunt prioritizes the current target',()=>{
   const {v}=setup();

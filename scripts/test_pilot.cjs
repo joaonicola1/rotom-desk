@@ -5,13 +5,13 @@ const assert=require('node:assert/strict');
 const path=require('node:path');
 const dir=path.resolve(process.env.ROTOM_EXTENSION);
 const week=require('../extension/src/capture/top-catch').weekAt(Date.now());
-const html=`<!doctype html><style>.hidden,[hidden]{display:none!important}</style>
+const html=`<!doctype html><style>aside.dir{width:355px}.hidden,[hidden]{display:none!important}</style>
 <div id="tr-nick">Teste</div><aside class="col dir"></aside>
 <input type="checkbox" id="auto-ball-captura"><input type="checkbox" id="auto-ball-sem-parar">
 <div id="auto-ball-opts"><button class="auto-chip" title="Ultra Ball"><span class="q">304</span></button>
 <button class="auto-chip" title="Beast Ball"><span class="q">40</span></button></div>
-<div class="menu-topo"><button data-modal="mapa">Mapa</button></div>
-<div id="modal" class="modal hidden"><div id="mapa-principal"><div id="f-regiao">
+<div class="menu-topo"><button data-modal="mapa">Mapa</button><button data-modal="dex" onclick="document.querySelector('#modal').classList.remove('hidden')">Dex</button></div>
+<div id="modal" class="modal hidden"><button id="close" onclick="this.parentElement.classList.add('hidden')">Fechar</button><div id="mapa-principal"><div id="f-regiao">
 <button data-regiao="kanto" aria-selected="true">Kanto</button></div>
 <div id="mapa-mundi"><button class="marcador" data-slug="onix">Onix</button>
 <button class="marcador" data-slug="char">Charmander</button></div></div></div>
@@ -124,11 +124,23 @@ for(const el of document.querySelectorAll('.caido'))el.onclick=()=>{
   await page.mouse.click(...pt);
   await page.waitForSelector('#rotom-pilot-stop',{timeout:2000});
   await read('#toggle','click()');
+  await wait(()=>actions.length===1,16000);
+  await page.locator('[data-modal=dex]').click();
   await wait(async()=> (await read('#pilot-eta-mean')).includes('em média'),23500);
   assert.match(await read('#pilot-eta-odds'),/4 tentativa/);
   assert.match(await read('#pilot-eta-limit'),/Até o limite/);
-  assert.match(await page.locator('#rotom-pilot-stop').textContent(),/Charmander.*≈.*%/);
-  await wait(()=>actions.length>=5,14000);
+  const strip=page.locator('#pi-tools-dock [data-rotom-status]');
+  assert.match(await strip.locator('.readout').textContent(),/Charmander.*≈.*%/);
+  assert.equal(await strip.evaluate(el=>getComputedStyle(el).position),'static');
+  if(process.env.ROTOM_PREVIEW)await page.locator('#pi-tools-dock').screenshot({path:process.env.ROTOM_PREVIEW});
+  await strip.locator('.readout').click();
+  assert.equal(await read('#weekly','hidden'),false);
+  await read('#toggle','click()');
+  await wait(()=>throws.length===3,14000);
+  await wait(async()=> (await read('#pilot-state')).includes('Feche o menu'),5500);
+  assert.equal(actions.length,4);
+  await page.locator('#close').click();
+  await wait(()=>actions.length>=5,5500);
   await wait(async()=> (await read('#pilot-state')).includes('Meta atingida'),5500);
   assert.deepEqual(actions,[{mock:'travel',slug:'char'},{mock:'throw',ball:'Ultra Ball',slot:'old'},
     {mock:'throw',ball:'Ultra Ball',slot:'wild:3'},{mock:'throw',ball:'Ultra Ball',slot:'old'},{mock:'travel',slug:'onix'}]);

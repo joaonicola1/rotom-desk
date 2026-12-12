@@ -96,12 +96,12 @@ A ordem privilegia a chance por bola. Se cada alvo tiver pelo menos três interv
 
 ### Piloto automático do Hubzy
 
-Disponível no pacote **Hubzy 1.4.3**. A edição para a Chrome Web Store e a demonstração continuam em simulação.
+Disponível no pacote **Hubzy 1.4.4**. A edição para a Chrome Web Store e a demonstração continuam em simulação.
 
 1. Entre numa hunt comum de uma espécie, deixe o mapa sem filtros e desligue os dois lançamentos automáticos de bolas do jogo. Mantenha mais de 300 Ultra Balls.
 2. Abra **Bolas → Top Catch → Simular rota**. Aguarde a leitura do ranking, da lista semanal e do estoque. Simular não ativa o piloto.
 3. Expanda **Piloto automático · Hubzy**. O botão **Iniciar piloto com Ultra reais** autoriza uma sessão. A partir daí o piloto pode abrir o mapa, trocar de região, selecionar a Ultra e gastar bolas na conta. Pode recolher a Rotom. A página do jogo precisa permanecer conectada e ativa.
-4. Use **Parar piloto** no topo da tela para interromper imediatamente novos comandos. Uma ação que o jogo já recebeu pode ser concluída. A parada manual mantém a hunt atual. Para parar também as consultas, pause a simulação.
+4. Use **Parar** na barra da Rotom para interromper imediatamente novos comandos. Uma ação que o jogo já recebeu pode ser concluída. A parada manual mantém a hunt atual. Para parar também as consultas, pause a simulação.
 
 O piloto tem limites próprios fixos. A simulação usa os valores editáveis do painel. O piloto preserva 300 Ultra e limita cada ativação a 500 lançamentos e cada espécie a 50. O gasto máximo é o menor valor entre 500 e o estoque inicial acima de 300. Não compra bolas, não usa Beast e não restaura a seleção anterior da bola. O piloto só considera a primeira captura semanal de cada espécie, em hunts simples compatíveis de Kanto a Sinnoh. Nunca confirma penalidades ou força o encerramento da sessão.
 
@@ -112,6 +112,8 @@ O piloto acompanha a lista de captura e prioriza o alvo que desaparecerá primei
 **Alvos vistos** conta os alvos da espécie em foco identificados na lista de captura durante a ativação. **Ultra confirmadas** conta os resultados recebidos do jogo, incluindo tentativas sem sucesso. A diferença pode incluir alvos ainda disponíveis, expirados ou que desapareceram depois que outro deu o ponto. As contagens não representam todos os abates da hunt.
 
 O piloto espera o resultado e a baixa de estoque de cada Ultra. Quando ocorre uma captura, precisa confirmar o ponto antes de prosseguir. Ao atingir 50 tentativas sem capturar, pula a espécie. Ao chegar a cinco pontos acima do 100º, tenta voltar ao farm de origem e observa o corte. Se a margem diminuir, pode voltar a capturar dentro do mesmo orçamento. Ao atingir a reserva, o limite total ou esgotar os alvos, tenta voltar e encerra. O jogo pode bloquear uma troca e impedir o retorno.
+
+Abrir a Pokédex ou a Feira mantém a captura na mesma hunt. A viagem espera o menu fechar. Leituras atrasadas de combate pausam os comandos por até 90 segundos. Se faltar a resposta de uma bola, o piloto só segue após confirmar o débito e o ponto ou conferir um novo abate e o estoque intacto em uma atualização do jogo. Mantém a tentativa no limite e não repete o lançamento no mesmo alvo. Após 75 segundos de resultado ambíguo, interrompe a sessão.
 
 O piloto interrompe novas ações se houver intervenção manual nos controles acompanhados, mudança externa de saldo, dados divergentes, desconexão, troca de conta ou semana, falta de confirmação ou bloqueio persistente. Em uma interrupção de segurança, confira a hunt antes de reativar. Uma nova ativação inicia outro orçamento. O piloto não reinicia sozinho após recarregar. As últimas 40 decisões são armazenadas no perfil do treinador.
 

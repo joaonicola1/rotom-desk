@@ -7,7 +7,7 @@ globalThis.RotomPilot=(()=>{
   const all=s=>Array.from(document.querySelectorAll(s));
   const shown=el=>!!el?.isConnected&&!el.hidden&&!el.closest('.hidden,[hidden]')&&!el.disabled;
   const norm=name=>String(name||'').normalize('NFC').trim().toLowerCase();
-  const activeOverlay=()=>all('.modal:not(.hidden),dialog[open]').some(el=>el.id!=='modal'&&shown(el));
+  const activeOverlay=()=>all('.modal:not(.hidden),dialog[open],[role=alertdialog]:not([hidden])').some(el=>el.id!=='modal'&&shown(el));
   function inventory(){
     const chips=all('#auto-ball-opts button.auto-chip').filter(el=>/^Ultra Ball\b/i.test(el.title));
     if(chips.length!==1)return null;
@@ -100,7 +100,7 @@ globalThis.RotomPilot=(()=>{
       node('pilot-ready').textContent=fault||(!live?'Disponível agora · até '+available+' Ultra. Mantenha o mapa sem filtros.':'Em execução no Hubzy.');
       node('pilot-start').disabled=!!fault||busy;
       node('pilot-start').hidden=live;
-      node('pilot-stop').style.background='#982945';
+      node('pilot-stop').className='action';
       node('pilot-stop').hidden=!live;
       node('pilot-counts').hidden=!live;
       if(live)node('pilot-counts').textContent=counts();
@@ -119,9 +119,10 @@ globalThis.RotomPilot=(()=>{
         node('pilot-eta-limit').textContent=f.untilLimit>0?'Até o limite · ≈ '+duration(f.untilLimit):'';
         node('pilot-eta-info').textContent=f.mean===null?'Aguardando 3 intervalos de abate ou lançamento.':
           'Estimativa pelos '+f.source+' recentes, sem bônus. Pode acabar sem captura.';
-        compact=' · '+name+' · '+(f.mean>0?'≈ '+time:time)+' · '+odds;
+        compact=(f.mean>0?'≈ '+time:time)+' · '+odds;
       }
-      if(beacon)beacon.textContent='Parar piloto · '+state.spent+' Ultra'+compact;
+      if(beacon)beacon.update(state.target?.species||'Top Catch',
+        state.spent+' Ultra · '+(compact|| (state.moving?'Em trânsito':'Piloto ativo')));
       const panel=node('weekly');
       panel.lastElementChild.hidden=live;
       for(const id of ['tc-start','tc-options','tc-budget','tc-forecast','tc-route','tc-basis','tc-action']){
@@ -160,7 +161,7 @@ globalThis.RotomPilot=(()=>{
       const now=v.now;
       if(!map){
         const button=$('.menu-topo button[data-modal="mapa"]');
-        if(!shown(button)||shown($('#modal')))return stop('Libere o menu do mapa antes de continuar.');
+        if(!shown(button))return stop('Menu do mapa indisponível.');
         map={slug:dest.slug,at:now,region:false};
         notice=(back?'Voltando para ':'Procurando ')+dest.name;
         button.click();return;
@@ -206,7 +207,6 @@ globalThis.RotomPilot=(()=>{
       return {option:queue.scan(rows,v.now,kill),buttons,same};
     }
     function aim(dest,v,scan){
-      if(map||shown($('#modal')))return stop('Mapa aberto. Confira o destino.');
       const {option,buttons,same}=scan||inspect(dest,v);
       const target=option?.row.el;
       if(!waitingSince)waitingSince=v.now;
@@ -240,10 +240,18 @@ globalThis.RotomPilot=(()=>{
     function tick(){
       if(!state)return;
       try{
-        if(!chrome.runtime.id||!beacon?.isConnected||!card?.isConnected)return stop('Painel desconectado.');
-        if(activeOverlay())return stop('Outra tela do jogo foi aberta.');
+        if(!chrome.runtime.id||!beacon?.isConnected||!card?.isConnected||!beacon.getClientRects().length)return stop('Painel desconectado.');
         const v=view();
-        if(!v.ready||!v.session)return stop('Leitura interrompida. Confira a conta e o estoque.');
+        if(!v.run||!v.connected||!v.session||v.key!==state.account||v.account!==state.account||v.week!==state.week)
+          return stop('Leitura interrompida. Confira a conta e a semana.');
+        const overlay=activeOverlay()||shown($('#modal [role="alertdialog"]'));
+        const browsing=!map&&shown($('#modal'));
+        if(browsing)state.blockedSince=0;
+        if(overlay||!v.ready){
+          state.blockedSince=waitingSince=0;map=null;
+          notice=overlay?'Em pausa. Feche o diálogo para continuar.':'Aguardando leitura do estoque.';
+          paint();return;
+        }
         const model=TopCatch.plan({...v,config:PilotCore.limits,session:{...v.session,spent:0,byHunt:{}}});
         v.rows=model.rows;
         const last=state.pending,previous=state.here;
@@ -252,14 +260,21 @@ globalThis.RotomPilot=(()=>{
         if(last?.ok===false&&!state.pending)record('Ultra confirmada · escapou.');
         if(last?.ok&&!state.pending)record('Ponto confirmado · '+v.list.score+' espécies.');
         if(action.kind==='stop')return stop(action.message);
-        if(action.kind==='travel'){waitingSince=0;travel(action.dest,action.back,v);}
+        if(action.kind==='travel'){
+          waitingSince=0;
+          if(browsing){
+            state.blockedSince=0;
+            notice='Feche o menu para viajar até '+action.dest.name+'.';paint();return;
+          }
+          travel(action.dest,action.back,v);
+        }else if(map){map=null;return;}
         const current=state.target;
         const scan=current&&current.slug===v.status.hunt&&!state.moving&&v.now-v.status.at<=10000
           ?inspect(current,v):null;
         if(action.kind==='aim')aim(action.dest,v,scan);
         if(action.kind==='wait'){
           if(state.nextAt>v.now)wake(state.nextAt-v.now);
-          if(action.message.startsWith('Leitura atrasada'))diagnostic(action.message);
+          if(/^(Leitura atrasada|Sem débito|Ponto e débito)/.test(action.message))diagnostic(action.message);
           else notice=action.message;
         }
         if(state)paint();
@@ -278,10 +293,7 @@ globalThis.RotomPilot=(()=>{
         state=fresh;busy=false;queue=PilotCore.createQueue();lastDiagnostic='';
         confirmed=seenBefore=0;queueSlug='';
         const holding=new Promise(done=>{release=done;});
-        beacon=document.createElement('button');
-        beacon.type='button';beacon.id='rotom-pilot-stop';
-        beacon.style.cssText='position:fixed;top:10px;left:50%;max-width:90vw;transform:translateX(-50%);z-index:2147483647;background:#94273c;border:2px solid #ffe1a4;color:white;font:bold 14px sans-serif;border-radius:10px;padding:10px;cursor:pointer';
-        beacon.onclick=()=>stop();document.body.appendChild(beacon);
+        beacon=PiTools.pilotStrip(()=>stop());
         record('Início em '+state.home.name+' · '+v.stock+' Ultra disponíveis.');
         watcher=new MutationObserver(()=>{
           if(!state||state.moving||!state.target||state.target.slug!==state.here)return;
@@ -302,10 +314,9 @@ globalThis.RotomPilot=(()=>{
     }
     document.addEventListener('click',e=>{
       if(!(state||busy)||!e.isTrusted)return;
-      if(e.target.closest?.('#caidos,#auto-ball-opts,#auto-ball-sem-parar,#auto-ball-captura'))
+      if(e.target.closest?.('#caidos button,#auto-ball-opts button,#auto-ball-sem-parar,#auto-ball-captura,#mapa-mundi button.marcador,#ml-corpo button.ml-linha'))
         stop('Controle de captura acionado. Piloto desligado.');
-      else if(e.target.closest?.('#modal,.menu-topo,[data-modal]'))
-        stop('Navegação manual no menu do jogo. Piloto desligado.');
+      else if(map&&e.target.closest?.('#modal,.menu-topo,[data-modal]'))map=null;
     },true);
     window.addEventListener('pagehide',()=>stop('Página fechada.'));
     return {bind,event,stop,paint};

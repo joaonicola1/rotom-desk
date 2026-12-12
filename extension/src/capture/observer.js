@@ -5,12 +5,12 @@
 globalThis.RotomCatchObserver = function createObserver(emit, clock=Date.now) {
   let until=0, player='', level=0, hunt='', special=true, areaUntil=0, combatUntil=0;
   let catalog=null, lastState=0, skew=0, lastStatus='', lastPulse=0;
-  let flags={},ultra=null,autoThrow=null,wave=null,engaged=null;
+  let ballsAt=0,flags={},ultra=null,autoThrow=null,wave=null,engaged=null;
   const week=s=>typeof s==='string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
   const count=n=>Number.isSafeInteger(n)&&n>=0&&n<=99999;
   const active=()=>until>clock();
   function reset(){
-    until=level=lastState=areaUntil=combatUntil=skew=lastPulse=0;
+    ballsAt=until=level=lastState=areaUntil=combatUntil=skew=lastPulse=0;
     lastStatus=hunt=player=''; catalog=null; special=true;flags={};ultra=autoThrow=wave=engaged=null;
   }
   function pulse(force=false){
@@ -18,7 +18,7 @@ globalThis.RotomCatchObserver = function createObserver(emit, clock=Date.now) {
     const status={hunt,level,special,combatUntil,areaUntil,ultra,autoThrow};
     const tag=JSON.stringify(status);
     if(force||tag!==lastStatus||clock()-lastPulse>=3000){
-      emit('status',{...status,at:lastState});
+      emit('status',{...status,at:lastState,ballsAt});
       lastStatus=tag;lastPulse=clock();
     }
   }
@@ -34,6 +34,7 @@ globalThis.RotomCatchObserver = function createObserver(emit, clock=Date.now) {
       autoThrow=!!(a.autoBallAteCapturar||a.autoBallSemParar||a.autoBall);
     }
     if(s.balls && catalog?.ultraId){
+      ballsAt=clock();
       const n=s.balls[catalog.ultraId];
       ultra=Number.isSafeInteger(n)&&n>=0?n:null;
     }
