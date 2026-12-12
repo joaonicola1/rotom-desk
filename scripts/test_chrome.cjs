@@ -73,6 +73,12 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{
       initial:{Ultra:1150,Beast:8},consumed:{Ultra:200,Beast:0},replenished:{Ultra:0,Beast:0},
       unattributedNet:{Ultra:0,Beast:0},activeMs:3600000,paused:false,visible:true,gaps:0}});
   });
+  const monthStart=metrics.monthOf(Date.now()-86400000)===testMonth;
+  if(monthStart)await popup.evaluate(async season=>{
+    const now=Date.now();
+    const series=(n,gain)=>Array.from({length:24},(_,i)=>({at:now-(24-i)*3600000,value:n-(24-i)*gain}));
+    await chrome.storage.local.set({['pvp-top2000:teste:'+season]:{player:series(3456,100),cutoff:series(14500,20)}});
+  },metrics.seasonEnd(Date.now()));
   await popup.locator('#guia').uncheck();
   await popup.waitForFunction(async()=> (await chrome.storage.local.get('rotomDesk:views'))['rotomDesk:views']?.guia===false);
   console.log('Popup and local preferences OK');
@@ -170,7 +176,7 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{
   assert.equal(await guide('#toggle','getAttribute("aria-expanded")'),'false');
   await pause(300);assert.equal(requests.length,0);
   await until(async()=> (await call('pvp','[data-value=player]','textContent'))==='3.456');
-  assert.equal(await call('pvp','[data-value=cutoff]','textContent'),'—');
+  assert.equal(await call('pvp','[data-value=cutoff]','textContent'),monthStart?'14.480':'—');
   await call('pvp','.top2000-tracker summary');
   await until(()=>requests.length===1);
   assert.deepEqual(requests,['Teste']);
@@ -178,6 +184,14 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{
   await until(async()=> (await call('pvp','[data-value=cutoff]','textContent'))==='14.500',13000);
   assert.deepEqual(frames,[{t:'pvp.mensal',pagina:19},{t:'pvp.mensal',pagina:20}]);
   assert.equal(await call('pvp','#gap','textContent'),'11.045 PR');
+  if(monthStart){
+    assert.equal(await call('pvp','#race-detail','hidden'),false);
+    assert.match(await call('pvp','#pace-title','textContent'),/ritmo|prazo/);
+    assert.match(await call('pvp','#pace-time','textContent'),/5 d/);
+    await call('pvp','#pace-window','value="3"');
+    await call('pvp','#pace-window','dispatchEvent(new Event("change"))');
+    assert.match(await call('pvp','#pace-result','textContent'),/Ao fechar/);
+  }
   assert.equal(await call('pvp','#auto','checked'),false);
   assert.match(await call('pvp','#standing','textContent'),/40 partidas/);
   await call('pvp','#auto');

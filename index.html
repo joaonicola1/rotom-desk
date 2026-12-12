@@ -83,7 +83,8 @@ window.chrome.runtime={getURL:x=>x};
 window.chrome.storage={local:{
  async get(keys,cb){
   if(typeof keys==='string' && keys.startsWith('pvp-top2000:')&&!db[keys])
-   db[keys]={player:[{at:now-24*hour,value:1820},{at:now,value:1930}],cutoff:[{at:now-24*hour,value:2070},{at:now,value:2100}]};
+   db[keys]={player:Array.from({length:25},(_,i)=>({at:now-(24-i)*hour,value:Math.round(1820+i*110/24)})),
+    cutoff:Array.from({length:25},(_,i)=>({at:now-(24-i)*hour,value:Math.round(2070+i*30/24)}))};
   const obj=structuredClone(Object.fromEntries(Object.entries(db).filter(([k])=>keys==null||[keys].flat().includes(k))));
   cb?.(obj);return obj;
  },
@@ -1295,6 +1296,50 @@ const PvpMetrics = (() => {
       projectedPerDay, cutoffRisePerDay, gap, daysLeft, fresh };
   }
 
+  // Pair the two scores before calculating rates. Both use the same elapsed
+  // calendar time, including time offline. Never bridge two monthly seasons.
+  function forecast(history, now, end=seasonEnd(now), windowDays=7) {
+    const current=monthOf(now);
+    const series=key=>cleanSamples(history[key],now)
+      .filter(x=>x.at>=now-windowDays*DAY && monthOf(x.at)===current);
+    const player=series('player'), cutoff=series('cutoff');
+    const pairs=[];
+    // Match backwards so the most recent sample wins if two are close together.
+    let i=player.length-1, j=cutoff.length-1;
+    while(i>=0&&j>=0){
+      const a=player[i],b=cutoff[j];
+      if(a.at-b.at>SAMPLE_INTERVAL){i--;continue;}
+      if(b.at-a.at>SAMPLE_INTERVAL){j--;continue;}
+      pairs.push({at:Math.max(a.at,b.at),earliest:Math.min(a.at,b.at),you:a.value,cut:b.value});
+      i--;j--;
+    }
+    const last=pairs[0],first=pairs.at(-1);
+    if(!last||now-last.earliest>STALE||last.you!==player.at(-1)?.value||
+        last.cut!==cutoff.at(-1)?.value||last.cut<=0||end<=now)return {state:'stale'};
+    const span=last.at-first.at;
+    if(pairs.length<3||span<DAY/4)return {state:'short',span,count:pairs.length};
+    const gapMs=pairs.slice(1).reduce((max,p,k)=>Math.max(max,pairs[k].at-p.at),0);
+    const playerRate=(last.you-first.you)*DAY/span;
+    const cutoffRate=(last.cut-first.cut)*DAY/span;
+    const rise=Math.max(0,cutoffRate);
+    const relative=playerRate-rise;
+    const gap=last.cut+1-last.you;
+    const days=(end-now)/DAY;
+    const target=Math.max(0,Math.ceil(rise+gap/days));
+    const eta=gap<=0?0:relative>0?gap*DAY/relative:null;
+    const margin=relative*days-gap;
+    const state=gap<=0?(margin>=0?'ahead':'risk'):
+      relative<=0?'stall':eta<=end-now?'onTime':'late';
+    return {state,span,count:pairs.length,gapMs,weak:span<DAY||gapMs>6*3600000||pairs.length<12,
+      playerRate,cutoffRate,rise,relative,target,eta,days,margin,
+      shortfall:Math.max(0,Math.ceil(target-playerRate)),
+      at:state==='onTime'?now+eta:null,
+      riskAt:state==='risk'?now+gap*DAY/relative:null,
+      projectedPlayer:Math.floor(last.you+days*playerRate),
+      projectedCut:Math.ceil(last.cut+days*rise)};
+  }
+
+
   function normalizeMatches(matches) {
     if (!Array.isArray(matches)) return [];
     return matches.map(match => ({
@@ -1376,7 +1421,7 @@ const PvpMetrics = (() => {
 
   return { DAY, SAMPLE_INTERVAL, WINDOW_TOLERANCE, STALE, SAO_PAULO_OFFSET,
     HISTORY_RETENTION, monthOf, nextPage, parseInteger, monthEndFor, seasonEnd, weekStart, record, nearest,
-    calculate, normalizeMatches, summarizeMatches, mergeMatches, summarizeWindow };
+    calculate, forecast, normalizeMatches, summarizeMatches, mergeMatches, summarizeWindow };
 })();
 
 if (typeof module !== 'undefined') module.exports = PvpMetrics;
@@ -1419,6 +1464,17 @@ if (typeof module !== 'undefined') module.exports = PvpMetrics;
       #ranking th,#ranking td{padding:5px 2px;border-bottom:1px solid var(--edge)}
       #ranking th:first-child,#ranking td:first-child{text-align:left}
       #ranking summary{font-size:13px}
+      #race{border:1px solid var(--edge);padding:9px;border-radius:6px;background:var(--slot);margin:8px 0}
+      #race select{width:auto;max-width:42%;font-size:12px;margin-left:auto;padding:4px}
+      #race .line{font-size:12px;margin:0}
+      #race #pace-title{display:block;margin-top:6px}
+      #race #pace-time{font-size:13px;color:#ffe6b8}
+      #race .speed{display:grid;grid-template-columns:53px 1fr 62px;gap:8px;align-items:center;font-size:12px}
+      #race .speed b{text-align:right;font-variant-numeric:tabular-nums}
+      #race .speed progress{width:100%;height:9px;margin:4px 0}
+      #race #bar-cut::-webkit-progress-value{background:#fd9c80}
+      #race #bar-goal::-webkit-progress-value{background:#f1c55e}
+      #race #pace-result{font-weight:bold;color:var(--accent)}
       #ranking #sync-state{font-size:12px;font-weight:bold}
       #ranking label{margin:10px 0 4px}
       @media(max-width:380px){#ranking .screen svg{display:none}#ranking .screen [data-sprite] time{padding-left:0}}
@@ -1436,11 +1492,19 @@ if (typeof module !== 'undefined') module.exports = PvpMetrics;
         <p id="standing"></p>
         <div class="line"><span id="sync-state" role="status"></span><button class="action" type="button" id="sync">Atualizar</button></div>
         <p id="hint" class="small"></p>
-        <h3>Ritmo até o fechamento</h3>
-        <dl><dt>PR/dia com corte fixo</dt><dd data-value="basePerDay">—</dd>
-          <dt>PR/dia se o corte seguir subindo</dt><dd data-value="projectedPerDay">—</dd>
-          <dt>Seu saldo em 24 h</dt><dd data-value="player24h">—</dd>
-          <dt>Variação do corte em 24 h</dt><dd data-value="cutoff24h">—</dd></dl>
+        <section id="race" aria-label="Projeção da vaga 2.000">
+          <div class="line">Ritmo em PR/dia<select id="pace-window" aria-label="Período da projeção">
+            <option value="7">Até 7 dias</option><option value="3">Até 3 dias</option><option value="1">Últimas 24 h</option>
+          </select></div>
+          <strong id="pace-title"></strong>
+          <p id="pace-time"></p>
+          <div id="race-detail" hidden>
+            ${[['you','Você'],['cut','Corte'],['goal','Meta']].map(([k,label])=>'<div class="speed">'+label+'<progress id="bar-'+k+'" max="100" aria-label="'+label+'"></progress><b id="speed-'+k+'"></b></div>').join('')}
+            <p id="pace-change" class="small"></p>
+            <p id="pace-result" class="small"></p>
+            <p id="pace-basis" class="small"></p>
+          </div>
+        </section>
         <p class="small" id="deadline"></p>
         <details class="top2000-tracker">
           <summary id="recent">Partidas recentes · Tracker</summary>
@@ -1457,7 +1521,11 @@ if (typeof module !== 'undefined') module.exports = PvpMetrics;
         <p class="small">O ranking é consultado a cada 5 min. Abrir as partidas ou ativar o monitoramento envia seu apelido ao Tracker do PokéIdle a cada minuto.</p>
         <details><summary>Como interpretar</summary>
           <p class="small">A meta usa o PR mensal e a última vaga premiada. Um ponto acima do corte evita o empate. O jogo decide a elegibilidade.</p>
-          <p class="small">A projeção usa a alta do corte nas últimas 24 h. Sem duas leituras recentes e uma referência de ontem, os campos sem base ficam em branco.</p>
+          <p class="small">O ritmo considera a diferença entre os placares mais antigos e mais novos do período, incluindo o tempo offline. A meta é fechar com 1 PR de vantagem. Se o corte caiu, a projeção assume que ficará estável. Os valores de fechamento são aproximados.</p>
+          <dl><dt>PR/dia com corte fixo</dt><dd data-value="basePerDay">—</dd>
+          <dt>PR/dia pela alta em 24 h</dt><dd data-value="projectedPerDay">—</dd>
+          <dt>Seu saldo em 24 h</dt><dd data-value="player24h">—</dd>
+          <dt>Variação do corte em 24 h</dt><dd data-value="cutoff24h">—</dd></dl>
           <p class="small">O Tracker mostra partidas da semana, da mais antiga à última. Os saldos das partidas ficam separados do placar mensal. O monitoramento depende do jogo conectado e pode pausar se a aba for suspensa.</p>
           <p id="samples" class="small"></p>
         </details>
@@ -1465,6 +1533,50 @@ if (typeof module !== 'undefined') module.exports = PvpMetrics;
     </section>`;
   const panel = $('ranking'), details = root.querySelector('.top2000-tracker');
   const demo = location.protocol==='file:' || location.hostname!=='pokeidle.io';
+  const duration=ms=>{
+    const min=Math.max(1,Math.ceil(ms/60000));
+    if(min<60)return min+' min';
+    if(min<1440)return Math.floor(min/60)+' h '+min%60+' min';
+    return Math.floor(min/1440)+' d '+Math.floor(min%1440/60)+' h';
+  };
+  function paintPace(now,end){
+    const p=PvpMetrics.forecast(history,now,end,Number($('pace-window').value));
+    const blank=p.state==='short'||p.state==='stale';
+    $('race-detail').hidden=blank;
+    const title={short:'Formando histórico',stale:'Aguardando os dois placares',
+      ahead:'Acima do corte · ritmo suficiente',risk:'Acima do corte · vantagem em risco',
+      onTime:'No ritmo para superar o corte',late:'Avançando, mas fora do prazo',
+      stall:'A distância não está diminuindo'};
+    $('pace-title').textContent=title[p.state];
+    $('pace-title').className=blank?'small':['ahead','onTime'].includes(p.state)?'good':'bad';
+    if(blank){
+      $('pace-time').textContent=p.state==='short'?
+        'São necessárias 3 leituras pareadas em pelo menos 6 h. '+(p.span?'Histórico de '+duration(p.span)+'.':''):
+        'O PR e o corte precisam estar atualizados para projetar.';
+      return;
+    }
+    const timing={
+      ahead:'A tendência mantém você acima da vaga até o fechamento.',
+      risk:'Pode perder a vantagem em '+duration(p.riskAt-now)+'.',
+      onTime:'Estimativa de '+duration(p.eta)+' · '+(p.at?date(p.at)+' BRT':''),
+      late:'Precisaria de '+duration(p.eta)+'. Restam '+duration(end-now)+'.',
+      stall:'Sem previsão de ultrapassagem nesse ritmo.'};
+    $('pace-time').textContent=timing[p.state];
+    const scale=Math.max(1,p.playerRate,p.rise,p.target);
+    for(const [id,rate] of [['you',p.playerRate],['cut',p.cutoffRate],['goal',p.target]]){
+      $('speed-'+id).textContent=(id==='goal'?fmt(rate):signed(Math.round(rate)));
+      const bar=$('bar-'+id);
+      bar.value=100*Math.max(0,rate)/scale;
+    }
+    $('pace-change').textContent='Ganho relativo de '+signed(Math.round(p.relative))+' PR/dia'+
+      (p.shortfall>0?' · aumente '+fmt(p.shortfall)+' PR/dia para atingir a meta.':'.');
+    $('pace-result').textContent='Ao fechar · você '+fmt(p.projectedPlayer)+' × corte '+fmt(p.projectedCut)+' PR';
+    $('pace-basis').textContent=(p.weak?'Estimativa frágil · ':'')+p.count+' pares em '+duration(p.span)+
+      (p.gapMs>3600000?' · maior intervalo de '+duration(p.gapMs):'')+
+      (p.cutoffRate<0?' · projeção com corte estável':'')+'.';
+  }
+  $('pace-window').addEventListener('change',()=>paint(Date.now()));
+
   function playerName() {
     const name = document.querySelector('#tr-nick')?.textContent.trim();
     return name && name!=='—' ? name : null;
@@ -1598,6 +1710,7 @@ if (typeof module !== 'undefined') module.exports = PvpMetrics;
       info.slot ? fmt(info.slot)+'ª vaga' : reason,
       info.valid!=null ? fmt(info.valid)+' partidas válidas'+(info.minimum && info.valid<info.minimum?' de '+fmt(info.minimum):'') : ''
     ].filter(Boolean).join(' · ');
+    paintPace(now,end);
     $('deadline').textContent = 'Fecha em '+date(end)+' (Brasília).';
     $('samples').textContent = history.player.length+' leituras de PR e '+history.cutoff.length+' do corte nos últimos 7 dias.';
     const native = !!document.getElementById('pvpm-corpo');

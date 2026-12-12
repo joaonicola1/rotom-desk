@@ -83,7 +83,8 @@ window.chrome.runtime={getURL:x=>x};
 window.chrome.storage={local:{
  async get(keys,cb){
   if(typeof keys==='string' && keys.startsWith('pvp-top2000:')&&!db[keys])
-   db[keys]={player:[{at:now-24*hour,value:1820},{at:now,value:1930}],cutoff:[{at:now-24*hour,value:2070},{at:now,value:2100}]};
+   db[keys]={player:Array.from({length:25},(_,i)=>({at:now-(24-i)*hour,value:Math.round(1820+i*110/24)})),
+    cutoff:Array.from({length:25},(_,i)=>({at:now-(24-i)*hour,value:Math.round(2070+i*30/24)}))};
   const obj=structuredClone(Object.fromEntries(Object.entries(db).filter(([k])=>keys==null||[keys].flat().includes(k))));
   cb?.(obj);return obj;
  },

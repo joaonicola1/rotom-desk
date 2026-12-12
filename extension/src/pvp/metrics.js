@@ -123,6 +123,50 @@ const PvpMetrics = (() => {
       projectedPerDay, cutoffRisePerDay, gap, daysLeft, fresh };
   }
 
+  // Pair the two scores before calculating rates. Both use the same elapsed
+  // calendar time, including time offline. Never bridge two monthly seasons.
+  function forecast(history, now, end=seasonEnd(now), windowDays=7) {
+    const current=monthOf(now);
+    const series=key=>cleanSamples(history[key],now)
+      .filter(x=>x.at>=now-windowDays*DAY && monthOf(x.at)===current);
+    const player=series('player'), cutoff=series('cutoff');
+    const pairs=[];
+    // Match backwards so the most recent sample wins if two are close together.
+    let i=player.length-1, j=cutoff.length-1;
+    while(i>=0&&j>=0){
+      const a=player[i],b=cutoff[j];
+      if(a.at-b.at>SAMPLE_INTERVAL){i--;continue;}
+      if(b.at-a.at>SAMPLE_INTERVAL){j--;continue;}
+      pairs.push({at:Math.max(a.at,b.at),earliest:Math.min(a.at,b.at),you:a.value,cut:b.value});
+      i--;j--;
+    }
+    const last=pairs[0],first=pairs.at(-1);
+    if(!last||now-last.earliest>STALE||last.you!==player.at(-1)?.value||
+        last.cut!==cutoff.at(-1)?.value||last.cut<=0||end<=now)return {state:'stale'};
+    const span=last.at-first.at;
+    if(pairs.length<3||span<DAY/4)return {state:'short',span,count:pairs.length};
+    const gapMs=pairs.slice(1).reduce((max,p,k)=>Math.max(max,pairs[k].at-p.at),0);
+    const playerRate=(last.you-first.you)*DAY/span;
+    const cutoffRate=(last.cut-first.cut)*DAY/span;
+    const rise=Math.max(0,cutoffRate);
+    const relative=playerRate-rise;
+    const gap=last.cut+1-last.you;
+    const days=(end-now)/DAY;
+    const target=Math.max(0,Math.ceil(rise+gap/days));
+    const eta=gap<=0?0:relative>0?gap*DAY/relative:null;
+    const margin=relative*days-gap;
+    const state=gap<=0?(margin>=0?'ahead':'risk'):
+      relative<=0?'stall':eta<=end-now?'onTime':'late';
+    return {state,span,count:pairs.length,gapMs,weak:span<DAY||gapMs>6*3600000||pairs.length<12,
+      playerRate,cutoffRate,rise,relative,target,eta,days,margin,
+      shortfall:Math.max(0,Math.ceil(target-playerRate)),
+      at:state==='onTime'?now+eta:null,
+      riskAt:state==='risk'?now+gap*DAY/relative:null,
+      projectedPlayer:Math.floor(last.you+days*playerRate),
+      projectedCut:Math.ceil(last.cut+days*rise)};
+  }
+
+
   function normalizeMatches(matches) {
     if (!Array.isArray(matches)) return [];
     return matches.map(match => ({
@@ -204,7 +248,7 @@ const PvpMetrics = (() => {
 
   return { DAY, SAMPLE_INTERVAL, WINDOW_TOLERANCE, STALE, SAO_PAULO_OFFSET,
     HISTORY_RETENTION, monthOf, nextPage, parseInteger, monthEndFor, seasonEnd, weekStart, record, nearest,
-    calculate, normalizeMatches, summarizeMatches, mergeMatches, summarizeWindow };
+    calculate, forecast, normalizeMatches, summarizeMatches, mergeMatches, summarizeWindow };
 })();
 
 if (typeof module !== 'undefined') module.exports = PvpMetrics;

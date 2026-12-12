@@ -73,7 +73,7 @@ O [normalizador](extension/src/global-market-protocol.js) agora reconhece o mult
 | Feira | Anúncios e vendas públicas em Coins | Teto de entrada, sorteio e resultado virtual após custos |
 | Top Catch | Espécies da semana, corte do Top 100 e estoque de Ultra | [Rota simulada](docs/img/top-catch.png) com limites por espécie e sessão |
 | Bolas | Quedas e reposições de estoque durante a medição | Consumo por hora visível e autonomia por tipo de bola |
-| PvP | PR mensal, vaga 2.000 e partidas do Tracker | Distância até o corte, meta diária e desempenho por período |
+| PvP | PR mensal, vaga 2.000 e partidas do Tracker | [Previsão para superar o corte](docs/img/pvp.png), ritmo mínimo e risco de perder a vaga |
 
 O mercado opera **somente em simulação**. Uma oferta que desaparece não é contabilizada como venda. O valor projetado do estoque e o lucro virtual realizado aparecem separados.
 

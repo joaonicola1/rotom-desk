@@ -100,7 +100,15 @@ Abra **PvP** na Rotom Desk com a tabela mensal do jogo fechada. O painel busca s
 
 Expanda **Partidas recentes** para ver as últimas 20 partidas registradas e o saldo da semana. O Tracker recebe o apelido do treinador e é consultado a cada minuto. A última partida e a última consulta podem ter horários diferentes. Para manter o ranking e o Tracker ativos com o painel recolhido, marque **Monitorar com o painel fechado**. Essa autorização fica salva por treinador. A coleta depende da sessão conectada e pode parar quando o navegador suspende a aba.
 
-Acompanhe a diferença entre a meta de corte fixo e a projeção com variação do corte. O Tracker usa janelas de 1, 6 e 24 horas. Uma janela parcial indica que a extensão não observou o período inteiro.
+### Quando alcanço a vaga 2.000?
+
+Escolha até 7 dias, até 3 dias ou as últimas 24 horas em **Ritmo em PR/dia**. O painel compara o avanço do seu PR mensal com o da última vaga premiada e estima quando você ficaria um ponto acima dela. Se a vantagem puder acabar antes do fechamento, a projeção sinaliza o risco. A premiação depende também dos requisitos de conta, time e partidas válidas.
+
+O cálculo usa a diferença entre as leituras pareadas mais antiga e mais recente dividida pelos dias corridos, inclusive tempo offline. Exige três pares da mesma temporada ao longo de pelo menos seis horas. As leituras de cada par podem diferir em até cinco minutos. Se algum placar tiver mais de dez minutos, a estimativa pausa. Com menos de 12 pares, menos de um dia ou uma lacuna superior a seis horas, a projeção é marcada como frágil.
+
+Por exemplo, com 999 PR e corte de 1.598, faltam 600 PR para superar a vaga. Se você ganhar 240 PR/dia e a vaga avançar 120, o ganho relativo será 120 PR/dia e a ultrapassagem levará cinco dias. Com dez dias até o fim, o ritmo mínimo seria 180 PR/dia. Se o corte cair, a projeção assume que fica estável. O ritmo pode mudar durante a reta final.
+
+Em **Como interpretar**, compare também com um corte fixo. O Tracker usa janelas de 1, 6 e 24 horas. Uma janela parcial indica que a extensão não observou o período inteiro.
 
 ## Quando falta informação
 
