@@ -96,7 +96,7 @@ A ordem privilegia a chance por bola. Se cada alvo tiver pelo menos três interv
 
 ### Piloto automático do Hubzy
 
-Disponível no pacote **Hubzy 1.4.1**. A edição para a Chrome Web Store e a demonstração continuam em simulação.
+Disponível no pacote **Hubzy 1.4.2**. A edição para a Chrome Web Store e a demonstração continuam em simulação.
 
 1. Entre numa hunt comum de uma espécie, deixe o mapa sem filtros e desligue os dois lançamentos automáticos de bolas do jogo. Mantenha mais de 300 Ultra Balls.
 2. Abra **Bolas → Top Catch → Simular rota**. Aguarde a leitura do ranking, da lista semanal e do estoque. Simular não ativa o piloto.
@@ -104,6 +104,8 @@ Disponível no pacote **Hubzy 1.4.1**. A edição para a Chrome Web Store e a de
 4. Use **Parar piloto** no topo da tela para interromper imediatamente novos comandos. Uma ação que o jogo já recebeu pode ser concluída. A parada manual mantém a hunt atual. Para parar também as consultas, pause a simulação.
 
 O piloto tem limites próprios fixos. A simulação usa os valores editáveis do painel. O piloto preserva 300 Ultra e limita cada ativação a 500 lançamentos e cada espécie a 50. O gasto máximo é o menor valor entre 500 e o estoque inicial acima de 300. Não compra bolas, não usa Beast e não restaura a seleção anterior da bola. O piloto só considera a primeira captura semanal de cada espécie, em hunts simples compatíveis de Kanto a Sinnoh. Nunca confirma penalidades ou força o encerramento da sessão.
+
+O quadro do alvo mostra o tempo médio restante **se houver captura antes do limite**, a probabilidade de sucesso e o tempo para esgotar o orçamento se todas as tentativas falharem. A estimativa usa até dez intervalos recentes entre lançamentos da espécie. Enquanto não houver três intervalos, usa o ritmo observado de abates na área, se disponível. O cálculo respeita a reserva, o limite total e o limite por espécie, inclui uma Ultra pendente uma única vez e desconsidera bônus. O tempo varia com o ritmo e não garante captura. O botão de parada também exibe a previsão com o painel recolhido.
 
 O piloto espera o resultado e a baixa de estoque de cada Ultra. Quando ocorre uma captura, precisa confirmar o ponto antes de prosseguir. Ao atingir 50 tentativas sem capturar, pula a espécie. Ao chegar a cinco pontos acima do 100º, tenta voltar ao farm de origem e observa o corte. Se a margem diminuir, pode voltar a capturar dentro do mesmo orçamento. Ao atingir a reserva, o limite total ou esgotar os alvos, tenta voltar e encerra. O jogo pode bloquear uma troca e impedir o retorno.
 

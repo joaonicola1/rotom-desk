@@ -100,13 +100,55 @@ const PilotCore=(()=>{
     }
     return {kind:'aim',dest};
   }
+  // Conditional expectation for a truncated geometric distribution. The
+  // attempt in flight counts once and cannot increase the available budget.
+  function forecast(s,now,kills){
+    const h=s.target;
+    if(!h||s.here!==h.slug||s.moving||s.pending?.ok===true||
+       !(h.p>0&&h.p<=1)||!Number.isFinite(h.p))return null;
+    const pending=s.pending?.ok===null;
+    const held=s.pending?1:0;
+    const n=Math.max(0,Math.min(limits.perTarget-(s.seen[h.id]||0),
+      limits.limit-s.spent,s.stock-held-limits.reserve))+(pending?1:0);
+    if(!n)return null;
+    let mass=1,probability=0,weighted=0;
+    for(let i=1;i<=n;i++){
+      const hit=mass*h.p;
+      probability+=hit;weighted+=i*hit;
+      mass*=1-h.p;
+    }
+    const throws=s.timing?.id===h.id?s.timing.at:[];
+    const last=throws.at(-1);
+    const k=kills?.['@'+h.slug];
+    let cadence=null,source='medindo';
+    if(throws.length>=4&&now-last<=30000){
+      cadence=(last-throws[0])/(throws.length-1);
+      source='lançamentos';
+    }else if(k?.n>=3&&k.ms>0&&now-k.at<=30000){
+      cadence=k.ms/k.n;
+      source='abates';
+    }
+    const result={probability:Math.min(1,probability),attempts:n,source,
+      mean:null,untilLimit:null};
+    if(!cadence)return result;
+    cadence=Math.max(1300,cadence);
+    const elapsed=last?Math.max(0,now-last):0;
+    // A delayed spawn is not a reason to claim that the target is due.
+    const first=pending?0:elapsed>=cadence?cadence:cadence-elapsed;
+    result.mean=first+Math.max(0,weighted/probability-1)*cadence;
+    result.untilLimit=first+(n-1)*cadence;
+    return result;
+  }
   function sent(s,now,slot,before){
     s.spent++;
     const id=s.target.id;
+    if(s.timing?.id!==id||now-s.timing.at.at(-1)>30000)s.timing={id,at:[]};
+    s.timing.at.push(now);
+    if(s.timing.at.length>11)s.timing.at.shift();
     s.seen[id]=(s.seen[id]||0)+1;
     s.pending={slot,before,id,at:now,ok:null};
     s.nextAt=now+1300;
   }
-  return {begin,confirm,step,sent,limits};
+  return {begin,confirm,step,sent,limits,forecast};
 })();
 if(typeof module!=='undefined')module.exports=PilotCore;

@@ -9,7 +9,7 @@ root = Path(__file__).resolve().parents[1]
 subprocess.run([sys.executable, str(root / 'scripts/build_store.py')],check=True)
 manifest = json.loads((root/'extension/manifest.json').read_text(encoding='utf8'))
 base = manifest['version']
-version = '1.4.1'
+version = '1.4.2'
 manifest.update(version=version,description='Rotom Desk para Hubzy com piloto opcional de Top Catch. O piloto usa Ultra Balls reais após ativação manual.')
 js = manifest['content_scripts'][-1]['js']
 at = js.index('src/capture/weekly-panel.js')

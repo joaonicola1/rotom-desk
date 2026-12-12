@@ -24,9 +24,21 @@ globalThis.RotomPilot=(()=>{
       <button type="button" class="action" id="pilot-start">Iniciar piloto com Ultra reais</button>
     </details>
     <p id="pilot-state" role="status" class="note"></p>
+    <div id="pilot-eta" class="screen" hidden>
+      <div id="pilot-eta-name" class="line"></div>
+      <b id="pilot-eta-mean"></b>
+      <div><small id="pilot-eta-odds"></small></div>
+      <small id="pilot-eta-limit"></small>
+    </div>
+    <p class="note" id="pilot-eta-info" hidden></p>
     <button type="button" id="pilot-stop" hidden>Parar imediatamente</button>
     <details id="pilot-history" hidden><summary>Decisões do piloto</summary><ol class="note"></ol></details>
   </section>`;
+  const duration=ms=>{
+    const t=Math.ceil(ms/1000);
+    if(t<=0)return 'aguardando resultado';
+    return t<60?t+' s':Math.floor(t/60)+' min '+String(t%60).padStart(2,'0')+' s';
+  };
   function create(read){
     let card,state=null,busy=false,release=null,timer=null,log=[],logKey='',notice='';
     let beacon=null,map=null,waitingSince=0,handled=new WeakSet(),lastNative=0;
@@ -82,7 +94,23 @@ globalThis.RotomPilot=(()=>{
       node('pilot-stop').style.background='#982945';
       node('pilot-stop').hidden=!live;
       node('pilot-state').textContent=live?'Piloto ativo · '+state.spent+'/500 Ultra · '+notice:notice;
-      if(beacon)beacon.textContent='Parar piloto · '+state.spent+' Ultra';
+      const f=live&&v.status?.hunt===state.here&&v.now-v.status.at<=10000&&
+        v.list&&!v.list.ids.includes(state.target?.id)&&PilotCore.forecast(state,v.now,v.session?.kills);
+      node('pilot-eta').hidden=node('pilot-eta-info').hidden=!f;
+      let compact='';
+      if(f){
+        const name=state.target.species;
+        const odds=(100*f.probability).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
+        node('pilot-eta-name').textContent=name+' · '+(state.seen[state.target.id]||0)+'/50 Ultra';
+        const time=f.mean===null?'Medindo ritmo…':duration(f.mean);
+        node('pilot-eta-mean').textContent=f.mean>0?'Se capturar, em média '+time:time;
+        node('pilot-eta-odds').textContent=odds+' de chance em até '+f.attempts+' tentativa(s)';
+        node('pilot-eta-limit').textContent=f.untilLimit>0?'Até o limite · ≈ '+duration(f.untilLimit):'';
+        node('pilot-eta-info').textContent=f.mean===null?'Aguardando 3 intervalos de abate ou lançamento.':
+          'Estimativa pelos '+f.source+' recentes, sem bônus. Pode acabar sem captura.';
+        compact=' · '+name+' · '+(f.mean>0?'≈ '+time:time)+' · '+odds;
+      }
+      if(beacon)beacon.textContent='Parar piloto · '+state.spent+' Ultra'+compact;
       const panel=node('weekly');
       panel.lastElementChild.hidden=live;
       for(const id of ['tc-start','tc-options','tc-budget','tc-forecast','tc-route','tc-basis','tc-action']){
@@ -217,7 +245,7 @@ globalThis.RotomPilot=(()=>{
         const holding=new Promise(done=>{release=done;});
         beacon=document.createElement('button');
         beacon.type='button';beacon.id='rotom-pilot-stop';
-        beacon.style.cssText='position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#94273c;border:2px solid #ffe1a4;color:white;font:bold 14px sans-serif;border-radius:10px;padding:10px;cursor:pointer';
+        beacon.style.cssText='position:fixed;top:10px;left:50%;max-width:90vw;transform:translateX(-50%);z-index:2147483647;background:#94273c;border:2px solid #ffe1a4;color:white;font:bold 14px sans-serif;border-radius:10px;padding:10px;cursor:pointer';
         beacon.onclick=()=>stop();document.body.appendChild(beacon);
         record('Início em '+state.home.name+' · '+v.stock+' Ultra disponíveis.');
         timer=setInterval(tick,350);tick();

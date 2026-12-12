@@ -113,7 +113,11 @@ for(const el of document.querySelectorAll('.caido'))el.onclick=()=>{
   await page.mouse.click(...pt);
   await page.waitForSelector('#rotom-pilot-stop',{timeout:2000});
   await read('#toggle','click()');
-  await wait(()=>actions.length>=3,32000);
+  await wait(async()=> (await read('#pilot-eta-mean')).includes('em média'),23500);
+  assert.match(await read('#pilot-eta-odds'),/2 tentativa/);
+  assert.match(await read('#pilot-eta-limit'),/Até o limite/);
+  assert.match(await page.locator('#rotom-pilot-stop').textContent(),/Charmander.*≈.*%/);
+  await wait(()=>actions.length>=3,12000);
   await wait(async()=> (await read('#pilot-state')).includes('Meta atingida'),5500);
   assert.deepEqual(actions,[{mock:'travel',slug:'char'},{mock:'throw',ball:'Ultra Ball',slot:'wild:3'},{mock:'travel',slug:'onix'}]);
   assert.match(await read('#pilot-history'),/Chegada confirmada · Charmander/);

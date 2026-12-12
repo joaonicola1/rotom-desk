@@ -97,3 +97,35 @@ test('restart in an eligible hunt prioritizes the current target',()=>{
   const s=P.begin(v);
   assert.equal(P.step(s,v).dest.slug,'squirtle');
 });
+
+test('time is conditional on success within the remaining cap, with a separate time to exhaustion',()=>{
+  const {s,v}=setup();
+  s.target={...v.rows[0],p:0.5};s.here='char';s.stock=302;
+  const kills={'@char':{n:4,ms:8000,at:v.now}};
+  const f=P.forecast(s,v.now,kills);
+  assert.equal(f.attempts,2);assert.equal(f.probability,.75);
+  assert.ok(Math.abs(f.mean-8000/3)<1e-6);assert.equal(f.untilLimit,4000);
+  P.sent(s,v.now,'1',1);
+  const pending=P.forecast(s,v.now,kills);
+  assert.equal(pending.attempts,2);
+  assert.equal(pending.untilLimit,2000);
+  assert.equal(pending.source,'abates');
+  s.pending.ok=true;assert.equal(P.forecast(s,v.now,kills),null);
+});
+test('ETA prefers measured throw speed, without borrowing another target cadence or overstating remaining tries',()=>{
+  const {v,s}=setup();
+  s.target={...v.rows[0],p:.1};s.here='char';
+  assert.equal(P.forecast(s,v.now).mean,null);
+  for(let i=0;i<4;i++){P.sent(s,v.now+i*1500,'1',1);s.pending=null;s.stock--;}
+  const now=v.now+4500;
+  s.seen[4]=48;
+  let f=P.forecast(s,now);
+  assert.equal(f.source,'lançamentos');assert.equal(f.untilLimit,3000);
+  assert.equal(f.attempts,2);
+  s.spent=499;f=P.forecast(s,now);
+  assert.equal(f.attempts,1);assert.equal(f.mean,1500);
+  assert.equal(P.forecast(s,now+31000).mean,null);
+  s.target={...v.rows[1],p:.05};s.here='squirtle';
+  assert.equal(P.forecast(s,now).mean,null);
+  s.moving={slug:'onix'};assert.equal(P.forecast(s,now),null);
+});
