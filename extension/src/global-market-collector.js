@@ -209,7 +209,13 @@
     stats.lastSuccessAt = index.lastSuccessAt || null;
     enabled = saved['feiraLab:config']?.enabled !== false
       && (saved[PREF_KEY] === true || (saved[PREF_KEY] === undefined && saved[OLD_PREF_KEY] === true));
-    history.enabled = saved[HISTORY_PREF_KEY] === true;
+    // Before 1.1, an existing collector could persist its choice only in the index.
+    // Do not infer opt-in from global listing collection or the mere presence of sales.
+    const previousHistory = saved[HISTORY_INDEX_KEY];
+    const restoreSales = saved[HISTORY_PREF_KEY] === undefined &&
+      previousHistory?.enabled === true && Array.isArray(previousHistory.ids);
+    history.enabled = saved[HISTORY_PREF_KEY] === true || restoreSales;
+    if (restoreSales) await set({ [HISTORY_PREF_KEY]: true });
     stats.enabled = enabled;
     stats.history = historySummary();
     // Migrate old refresh preference to global reads and disable native-button polling to avoid competition.
@@ -557,8 +563,7 @@
   async function toggle(value) {
     if (initialLoad) await initialLoad;
     enabled = Boolean(value); stats.enabled = enabled;
-    try { await set({ [PREF_KEY]: enabled, [OLD_PREF_KEY]: false,
-      [HISTORY_PREF_KEY]: history.enabled }); }
+    try { await set({ [PREF_KEY]: enabled, [OLD_PREF_KEY]: false }); }
     catch { enabled = false; stats.enabled = false; setState('pausada: armazenamento local'); return; }
     if (enabled) { task ||= firstTask(); setState('ligada; aguardando leitura'); schedule(MIN_MS); }
     else { clearTimeout(timer); busy = false; setState('desligada'); }
