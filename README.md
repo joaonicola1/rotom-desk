@@ -4,7 +4,7 @@
 
 **Qual margem de revenda rende mais por hora? Quanto posso pagar por um Magneton? Quantas Ultra Balls faltam para oito horas? Quantos pontos faltam para o Top 2.000?** A Rotom Desk reúne essas decisões e um guia de times e preços acima das Automações do [PokéIdle](https://pokeidle.io/), no Chrome e no Hubzy Desktop.
 
-[Experimentar offline](#experimente-em-um-minuto) · [Instalar](docs/uso.md) · [Privacidade](docs/privacidade.md) · [Arquitetura](docs/arquitetura.md) · [Modelo de preços](docs/modelo.md) · [Testes](#testes)
+[Experimentar offline](#experimente-em-um-minuto) · [Instalar](docs/uso.md) · [Privacidade](docs/privacidade.md) · [Arquitetura](docs/arquitetura.md) · [Modelo de preços](docs/modelo.md) · [Testes](#testes) · [Próximas melhorias](docs/fila.md)
 
 ## Experimente em um minuto
 
