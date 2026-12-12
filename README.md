@@ -1,0 +1,84 @@
+![Rotom Desk para PokéIdle — a barra de mercado, captura e ranking sobre o jogo](docs/img/capa.png)
+
+# Rotom Desk para PokéIdle
+
+**Quanto posso pagar por um Magneton? Minhas Ultra Balls vão durar até amanhã? Quantos pontos faltam para o Top 2.000?** A Rotom Desk reúne essas três decisões em uma barra acima das Automações do [PokéIdle](https://pokeidle.io/), no Hubzy Desktop.
+
+[Experimentar offline](#experimente-em-um-minuto) · [Instalar](docs/uso.md) · [Arquitetura](docs/arquitetura.md) · [Modelo de preços](docs/modelo.md) · [Testes](#testes)
+
+## Experimente em um minuto
+
+Baixe o arquivo [**index.html**](index.html) e abra-o no navegador. Se estiver no GitHub, use **Download raw file**. A demonstração funciona sem conta, servidor, extensões ou acesso à rede. A captura do jogo é ilustrativa. Os painéis são interativos.
+
+1. Em **Feira → Coleta**, veja como uma venda de quatro pedras vira um preço por unidade.
+2. Clique em **Usar 50 Ultra Balls**. O painel Bolas abre e recalcula o consumo e o tempo restante.
+3. Abra **PvP**. Com 1.930 PR e corte em 2.100, são necessários 171 pontos para ultrapassar a vaga.
+4. Use **Reiniciar** para apagar as alterações da demonstração.
+
+<table>
+  <tr>
+    <th width="33%">Feira</th>
+    <th width="33%">Bolas</th>
+    <th width="33%">PvP</th>
+  </tr>
+  <tr>
+    <td valign="top"><img src="docs/img/feira.png" alt="Carteira virtual com saldo, projeções e posições"></td>
+    <td valign="top"><img src="docs/img/bolas.png" alt="Consumo e autonomia de Ultra Ball e Beast Ball"></td>
+    <td valign="top"><img src="docs/img/pvp.png" alt="PR do mês, distância até o corte e meta diária"></td>
+  </tr>
+</table>
+
+<details>
+<summary>Ver vendas, partidas recentes e preferências</summary>
+
+<table><tr>
+<td width="34%" valign="top"><img src="docs/img/vendas.png" alt="Histórico público em Coins"></td>
+<td width="34%" valign="top"><img src="docs/img/tracker.png" alt="Tracker com resultados por janela"></td>
+<td width="32%" valign="top"><img src="docs/img/ajustes.png" alt="Configuração dos atalhos e do alerta"></td>
+</tr></table>
+</details>
+
+## Um erro que mudava o preço em 502 vezes
+
+A tabela pública do jogo podia trazer a quantidade dentro do nome do item. Em uma venda de **502× Earth Stone** por **27.610.000 Coins**, o campo de quantidade veio vazio. Interpretar esse registro como uma unidade distorcia o preço de referência.
+
+O [normalizador](extension/src/global-market-protocol.js) agora reconhece o multiplicador, calcula **55.000 Coins por pedra** e preserva a identificação anterior da venda para evitar duplicação. O mesmo tratamento vale para registros antigos ao exibir e exportar. O caso virou um [teste de regressão](tests/global-market-protocol.test.js).
+
+## Como as estimativas funcionam
+
+| Módulo | Dados observados | Resultado calculado |
+| --- | --- | --- |
+| Feira | Anúncios e vendas públicas em Coins | Teto de entrada, sorteio e resultado virtual após custos |
+| Bolas | Quedas e reposições de estoque durante a medição | Consumo por hora visível e autonomia por tipo de bola |
+| PvP | PR mensal, vaga 2.000 e partidas do Tracker | Distância até o corte, meta diária e desempenho por período |
+
+O mercado opera **somente em simulação**. Uma oferta que desaparece não é contabilizada como venda. O valor projetado do estoque e o lucro virtual realizado aparecem separados.
+
+Para Pokémon, o modelo foi treinado com 5.000 registros de vendas. O treinamento usa Python e scikit-learn. A extensão executa a inferência localmente em JavaScript. A [validação temporal](docs/modelo.md) explica o que foi medido e por que um preço estimado não garante liquidez.
+
+## Instalação
+
+No Hubzy, carregue a pasta [`extension/`](extension/) como extensão local e habilite-a na sessão do jogo. O arquivo `manifest.json` fica diretamente nessa pasta. O [guia de uso](docs/uso.md) cobre a atualização das versões separadas, a coleta em segundo plano e os controles de simulação.
+
+## Testes
+
+Na raiz do projeto, com Node.js 22 ou superior e Python 3.11 ou superior, execute os dois comandos.
+
+```sh
+node --test tests/*.test.js
+python -m unittest discover -s tests -p "test_*.py"
+```
+
+Para reconstruir a demonstração depois de alterar a interface, rode `python scripts/build_demo.py`. O gerador usa os mesmos módulos da extensão, substitui a conexão com o jogo por exemplos locais e ignora qualquer histórico pessoal de migração.
+
+## Estrutura
+
+| Caminho | Conteúdo |
+| --- | --- |
+| [extension/](extension/) | Manifest V3, barra, preferências, módulos e inferência |
+| [training/](training/) | Treino dos modelos de preço e validação temporal |
+| [tests/](tests/) e [fixtures/](fixtures/) | Contratos, cenários de mercado e cálculos |
+| [demo/](demo/) e [scripts/](scripts/) | Ambiente de demonstração e gerador do HTML independente |
+| [docs/](docs/) | Uso, arquitetura, metodologia e créditos |
+
+Projeto independente de fã. A imagem de gameplay e os ícones da capa vêm do site oficial do PokéIdle. Consulte os [créditos e a origem dos dados](docs/creditos.md).

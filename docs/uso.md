@@ -1,0 +1,51 @@
+[← Rotom Desk](../README.md)
+
+# Uso no Hubzy Desktop
+
+## Instalar ou atualizar
+
+1. Extraia o ZIP em uma pasta permanente. No Hubzy, abra **Extensões** e selecione a opção de carregar uma extensão local.
+2. Escolha a pasta que contém o arquivo `manifest.json`. No repositório ela se chama [extension](../extension/).
+3. Ative a extensão na sessão usada para o PokéIdle e recarregue a página do jogo. A barra aparece acima de **Automações**.
+4. Abra uma ferramenta por vez. **Esc** recolhe o painel aberto. No ícone da extensão, escolha quais atalhos ficam visíveis e configure o aviso de Ultra Balls.
+
+Se estiver migrando de **Feira Lab, Shiny Swap e Top 2000 PvP**, preserve as pastas antigas até conferir os dados. Atualizar no mesmo caminho da Feira Lab ajuda a manter a carteira e os índices do perfil. Desative as outras duas extensões para evitar leitores duplicados. Uma instalação em outra pasta pode receber outro identificador. O pacote público começa sem históricos privados e não importa dados das demais extensões por conta própria.
+
+## Feira
+
+| Aba | O que acompanhar |
+| --- | --- |
+| Carteira | Saldo virtual, valor reservado, posições e resultado depois dos custos |
+| Coleta | Anúncios, vendas concluídas em Coins, horário, duplicações e lacunas |
+| Manual | Simulação isolada por espécie, atributos, preço e dias de pensão |
+| Ajustes | Margem automática, participantes, probabilidade de revenda, prazo e quantidade de itens |
+
+Para iniciar a leitura, marque **Coleta global de anúncios** e **Vendas de Pokémon e itens**. Mantenha a sessão conectada com a Comunidade e a tabela de preços fechadas. A barra pode ficar recolhida. As consultas são intercaladas, por isso as duas categorias não aparecem necessariamente ao mesmo tempo.
+
+- **Exportar vendas** inclui negócios da tabela pública em Coins. Passe o mouse no nome de uma venda recente para ver o valor total e a data.
+- **Anúncios e log** inclui observações e eventos de simulação. Não é uma lista de negócios fechados.
+- Ocultar a ferramenta no popup mantém o trabalho em segundo plano. Para parar a coleta, desmarque os controles na aba Coleta. Para pausar novas entradas virtuais, use Ajustes.
+
+O histórico público respeita limites de 30 dias, 20 mil vendas e 20 MB. O limite geral do coletor é de 50 MB. Arquive os dados antes de limpar qualquer armazenamento.
+
+## Bolas
+
+Inicie uma medição quando as duas quantidades estiverem visíveis. Uma queda entra no consumo observado e um aumento entra na reposição. Se houve um gasto e uma reposição entre duas leituras, a extensão vê apenas a diferença. Períodos em segundo plano e lacunas longas não servem para calcular o ritmo contínuo.
+
+A duração estimada divide o saldo pela taxa observada. Um traço indica que o ritmo ainda não permite estimar a autonomia. O monitor não seleciona nem arremessa bolas.
+
+## PvP
+
+Abra o ranking mensal no jogo e use **Localizar vaga 2.000** para percorrer a tabela. A busca muda páginas do ranking enquanto estiver ativa. É possível pausá-la. O PR semanal e a posição mensal usam períodos diferentes.
+
+Acompanhe a diferença entre a meta de corte fixo e a projeção com variação do corte. O Tracker usa janelas de 1, 6 e 24 horas. Uma janela parcial indica que a extensão não observou o período inteiro.
+
+## Quando falta informação
+
+| Sintoma | Primeira verificação |
+| --- | --- |
+| A barra não aparece | Confirme o perfil ativo, a URL do jogo e os atalhos habilitados. Verifique também o modo imersivo. |
+| A tabela de vendas não cresce | Feche o mercado, confira a última leitura e consulte os erros e lacunas em Coleta. |
+| Há anúncios, mas nenhum sinal | Verifique a moeda, a data da base, os atributos disponíveis e o número de comparáveis. |
+| O PR está desatualizado | Reabra o ranking mensal e localize a vaga novamente. |
+| A simulação manual recusa uma espécie | Consulte os [critérios do modelo](modelo.md). A base de referência expira em sete dias. |

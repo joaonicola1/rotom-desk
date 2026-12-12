@@ -1,0 +1,75 @@
+{
+  "manifest_version": 3,
+  "name": "Rotom Desk",
+  "short_name": "Rotom Desk",
+  "version": "1.0.0",
+  "description": "Painel para PokéIdle no Hubzy. Acompanhe vendas, simule revendas em Coins, meça o consumo de bolas e consulte o ranking mensal de PvP.",
+  "permissions": [
+    "storage",
+    "unlimitedStorage"
+  ],
+  "action": {
+    "default_title": "Rotom Desk · PokéIdle",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/desk-16.png",
+      "32": "icons/desk-32.png",
+      "48": "icons/desk-48.png",
+      "128": "icons/desk-128.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://pokeidle.io/app*"
+      ],
+      "js": [
+        "src/global-market-protocol.js",
+        "src/global-market-bridge.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://pokeidle.io/app*"
+      ],
+      "js": [
+        "dock.js",
+        "src/local-seed.js",
+        "src/account-history.js",
+        "src/capture/metrics.js",
+        "src/capture/page.js",
+        "src/pvp/metrics.js",
+        "src/pvp/panel.js",
+        "src/core.js",
+        "src/auto-sim.js",
+        "src/offer-parser.js",
+        "src/local-state.js",
+        "src/refresh-control.js",
+        "src/global-market-protocol.js",
+        "src/global-market-scheduler.js",
+        "src/global-market-collector.js",
+        "src/content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "data/model.json",
+        "data/sales.json"
+      ],
+      "matches": [
+        "https://pokeidle.io/*"
+      ]
+    }
+  ],
+  "icons": {
+    "16": "icons/desk-16.png",
+    "32": "icons/desk-32.png",
+    "48": "icons/desk-48.png",
+    "128": "icons/desk-128.png"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "query": {
+    "species": "Arcanine",
+    "level": 372,
+    "iv": 168,
+    "power": 2,
+    "note": 3.519,
+    "quality": 1.474
+  },
+  "expected": {
+    "p25BuyerBalanced": 31631008.389586717,
+    "p25Raw": 30007599.874488506,
+    "p50BuyerBalanced": 48081337.64021277,
+    "p50Raw": 35825034.17971372
+  }
+}

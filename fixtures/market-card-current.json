@@ -1,0 +1,22 @@
+{
+  "classes": ["cm-card", "poke"],
+  "nodes": {
+    ".cm-fav[data-fav]": { "attributes": { "data-fav": "482910" }, "dataset": { "fav": "482910" } },
+    ".cm-nome-txt": { "text": "Furious Scizor" },
+    ".cm-nome": { "text": "Furious Scizor" },
+    ".cm-sub": { "text": "Nível 100" },
+    ".cm-pot": { "text": "P1" },
+    ".pk-selo-iv": { "text": "IV 129" },
+    ".pk-selo-n": { "text": "N 3,570" },
+    ".pk-selo-q": { "text": "Q 1,787" },
+    ".pk-selo-glitch": null,
+    ".cm-rodape .cm-preco": { "text": "23M", "attributes": { "title": "23.000.000" }, "classes": ["cm-preco"], "descendants": [".mk-moeda"], "images": [{ "alt": "ouro", "src": "/img/ouro.png" }] },
+    ".cm-selo-shiny": null,
+    ".cm-tm": null,
+    ".selo-refino": null,
+    ".cm-retencao[data-retido-ate]": { "text": "01:42", "attributes": { "data-retido-ate": "1797025800000" }, "dataset": { "retidoAte": "1797025800000" } },
+    ".cm-info": { "text": "" },
+    ".pk-selos": { "text": "P1 IV 129 Q 1,787 N 3,570" },
+    ".cm-nome-txt.required": { "text": "Furious Scizor" }
+  }
+}

@@ -1,0 +1,188 @@
+{
+  "validation": [
+    {
+      "trainRows": 3498,
+      "testRows": 497,
+      "testFrom": 1797011580000,
+      "testTo": 1797019860000,
+      "eligibleComparableCount": 108,
+      "neighborP25": {
+        "n": 108,
+        "medianAbsErrorCoins": 3000000,
+        "over20pct": 0.05556
+      },
+      "neighborMedian": {
+        "n": 108,
+        "medianAbsErrorCoins": 1000000,
+        "over20pct": 0.07407
+      },
+      "modelP25BuyerBalanced": {
+        "n": 108,
+        "medianAbsErrorCoins": 2797240,
+        "over20pct": 0.0463
+      },
+      "modelP25Raw": {
+        "n": 108,
+        "medianAbsErrorCoins": 2994853,
+        "over20pct": 0.0463
+      },
+      "modelP50BuyerBalanced": {
+        "n": 108,
+        "medianAbsErrorCoins": 1680556,
+        "over20pct": 0.08333
+      },
+      "p50ByNeighborBandBuyerBalanced": {
+        "lt10": {
+          "n": 229,
+          "medianAbsErrorCoins": 4230331,
+          "over20pct": 0.19214
+        },
+        "ge10": {
+          "n": 108,
+          "medianAbsErrorCoins": 1680556,
+          "over20pct": 0.08333
+        }
+      },
+      "p50ByNeighborBandRaw": {
+        "lt10": {
+          "n": 229,
+          "medianAbsErrorCoins": 3999752,
+          "over20pct": 0.18777
+        },
+        "ge10": {
+          "n": 108,
+          "medianAbsErrorCoins": 1260897,
+          "over20pct": 0.08333
+        }
+      },
+      "modelMaxTestAt": 1797011520000
+    },
+    {
+      "trainRows": 3995,
+      "testRows": 504,
+      "testFrom": 1797019920000,
+      "testTo": 1797025080000,
+      "eligibleComparableCount": 149,
+      "neighborP25": {
+        "n": 149,
+        "medianAbsErrorCoins": 3000000,
+        "over20pct": 0.02685
+      },
+      "neighborMedian": {
+        "n": 149,
+        "medianAbsErrorCoins": 1000000,
+        "over20pct": 0.03356
+      },
+      "modelP25BuyerBalanced": {
+        "n": 149,
+        "medianAbsErrorCoins": 3242296,
+        "over20pct": 0.03356
+      },
+      "modelP25Raw": {
+        "n": 149,
+        "medianAbsErrorCoins": 2738805,
+        "over20pct": 0.03356
+      },
+      "modelP50BuyerBalanced": {
+        "n": 149,
+        "medianAbsErrorCoins": 1339816,
+        "over20pct": 0.04027
+      },
+      "p50ByNeighborBandBuyerBalanced": {
+        "lt10": {
+          "n": 214,
+          "medianAbsErrorCoins": 1924719,
+          "over20pct": 0.19159
+        },
+        "ge10": {
+          "n": 149,
+          "medianAbsErrorCoins": 1339816,
+          "over20pct": 0.04027
+        }
+      },
+      "p50ByNeighborBandRaw": {
+        "lt10": {
+          "n": 214,
+          "medianAbsErrorCoins": 1747285,
+          "over20pct": 0.18224
+        },
+        "ge10": {
+          "n": 149,
+          "medianAbsErrorCoins": 1127835,
+          "over20pct": 0.04027
+        }
+      },
+      "modelMaxTestAt": 1797019860000
+    },
+    {
+      "trainRows": 4499,
+      "testRows": 501,
+      "testFrom": 1797025140000,
+      "testTo": 1797032820000,
+      "eligibleComparableCount": 112,
+      "neighborP25": {
+        "n": 112,
+        "medianAbsErrorCoins": 2375000,
+        "over20pct": 0.01786
+      },
+      "neighborMedian": {
+        "n": 112,
+        "medianAbsErrorCoins": 1999990,
+        "over20pct": 0.02679
+      },
+      "modelP25BuyerBalanced": {
+        "n": 112,
+        "medianAbsErrorCoins": 3510640,
+        "over20pct": 0.01786
+      },
+      "modelP25Raw": {
+        "n": 112,
+        "medianAbsErrorCoins": 2810760,
+        "over20pct": 0.01786
+      },
+      "modelP50BuyerBalanced": {
+        "n": 112,
+        "medianAbsErrorCoins": 1504264,
+        "over20pct": 0.03571
+      },
+      "p50ByNeighborBandBuyerBalanced": {
+        "lt10": {
+          "n": 211,
+          "medianAbsErrorCoins": 5388783,
+          "over20pct": 0.19905
+        },
+        "ge10": {
+          "n": 112,
+          "medianAbsErrorCoins": 1504264,
+          "over20pct": 0.03571
+        }
+      },
+      "p50ByNeighborBandRaw": {
+        "lt10": {
+          "n": 211,
+          "medianAbsErrorCoins": 5103883,
+          "over20pct": 0.19905
+        },
+        "ge10": {
+          "n": 112,
+          "medianAbsErrorCoins": 1394184,
+          "over20pct": 0.03571
+        }
+      },
+      "modelMaxTestAt": 1797025080000
+    }
+  ],
+  "sourceRows": 5000,
+  "sanitizedRows": 5000,
+  "training": {
+    "rows": 5000,
+    "species": 252,
+    "minAt": 1796942040000,
+    "maxAt": 1797032820000
+  },
+  "noIdentities": true,
+  "buyerStats": {
+    "buyers": 1788,
+    "top10Share": 0.0862
+  }
+}

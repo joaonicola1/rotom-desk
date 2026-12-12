@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Rotom Desk para PokéIdle · Demonstração</title>
+<style>
+*{box-sizing:border-box}
+:root{--sobre-mad:#fff6ef;--sobre-mad-dim:#f5cdb9;--mad:#bd6951;--mad-linha:#480e1e;--mad-base:#722c3f;--mad-luz:#f1d3b7;--vao:#33202b;--vao2:#462b39;--vao-luz:#5c3948;--verde:#76dc90;--ouro-luz:#ffe9a3}
+body{margin:auto;max-width:1460px;font:15px/1.45 Tahoma,sans-serif;color:#fff6ef;padding:clamp(12px,2vw,30px);min-height:100vh;background:conic-gradient(#304ebc 25%,#385ace 0 50%,#304ebc 0 75%,#385ace 0) 0 0/48px 48px}
+#app{display:grid;grid-template-columns:minmax(0,1fr) 414px;gap:24px;align-items:start}
+.play{width:100%;border-radius:7px;display:block}
+.wood{background:#bd6951;border-radius:10px;box-shadow:inset 0 0 0 3px #480e1e,inset 0 0 0 5px #f1d3b7,0 5px #722c3f,0 8px #480e1e;padding:18px}
+.title{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:18px}
+.title img{image-rendering:pixelated;width:48px}
+h1{margin:0;font:900 italic clamp(26px,3.4vw,54px)/1.1 'Arial Black',Tahoma,sans-serif;letter-spacing:-1.5px;color:#ffdd73;-webkit-text-stroke:1px #480e1e;paint-order:stroke fill;text-shadow:0 3px #56152a}
+.title span{font-size:14px;font-weight:bold;color:#fff6ef;text-shadow:1px 2px #71263d}
+#preview{margin:10px 0;background:#33202b;border-radius:6px;padding:14px 16px;box-shadow:inset 0 2px 2px #220e1a}
+#preview b{color:#ffe9a3}
+p{margin:4px 0}.hint{font-size:13px;color:#f5cdb9}
+button.demo{border:2px solid #42152c;border-radius:7px;box-shadow:inset 0 2px #ffecb2,0 3px #6b2e39;font:bold 13px Tahoma;color:#432033;padding:8px 13px;cursor:pointer;background:linear-gradient(#ffe395,#efa23b);margin:8px 8px 4px 0}
+figure{margin:15px 0 0}figcaption{font-size:12px;color:#fff9e6;text-shadow:1px 1px #59192b;margin-top:7px}
+#pi-tools-dock{max-width:414px}aside{position:sticky;top:12px}
+@media(max-width:850px){#app{display:flex;flex-direction:column;gap:16px}aside{order:-1;z-index:5;width:100%;max-width:414px;align-self:center}main{width:100%}}
+</style>
+<div id="app">
+<main class="wood">
+<div class="title"><img src="@@ICON@@" alt=""><div><h1>Rotom Desk</h1><span>PokéIdle · Demonstração offline</span></div></div>
+<div id="preview">
+<b>Experimente os três atalhos</b>
+<p>Na Feira, compare os preços de venda por unidade. Em Bolas, simule uma queda no estoque e veja a autonomia mudar. Em PvP, confira a distância até a vaga 2.000.</p>
+<button class="demo" id="use">Usar 50 Ultra Balls</button><button class="demo" id="reset">Reiniciar</button>
+<p class="hint" id="hint">Dados de exemplo em memória. A captura abaixo é ilustrativa.</p>
+</div>
+<figure><img class="play" src="@@GAME@@" alt="Gameplay de PokéIdle em uma hunt na floresta"><figcaption>Gameplay oficial de pokeidle.io · O jogo não está conectado.</figcaption></figure>
+</main>
+<aside class="col dir"></aside>
+</div>
+<div hidden><span id="tr-nick">Demo</span><input type="checkbox" id="auto-ball-captura" checked><div id="auto-ball-opts"><div class="auto-chip" title="Ultra Ball"><span class="q">960</span></div><div class="auto-chip" title="Beast Ball"><span class="q">108</span></div></div></div>
+<script>
+'use strict';
+const assets=@@ASSETS@@;
+const activeShadow=Element.prototype.attachShadow;
+Element.prototype.attachShadow=function(opts){return activeShadow.call(this,{...opts,mode:'open'})};
+const now=Date.now(),hour=3600000,db={},listeners=[];
+const auto={version:1,enabled:true,itemsEnabled:true,options:{roiTarget:.15},wallet:84725000,reserved:0,realizedProfit:125000,positions:{},ledger:[]};
+for(const [name,count,cost,ref] of [['Leaf Stone',4,40000,62000],['Water Stone',2,150000,225000]]){
+ const id='demo-'+name;
+ auto.positions[id]={id,itemName:name,kind:'item',quantity:count,purchaseTotal:cost*count,purchasePrice:cost,resalePrice:ref,projectedNet:Math.floor(ref*count*.85)-cost*count,status:'inventory',boughtAt:now};
+}
+auto.positions.demo={id:'demo',species:'Magneton',purchasePrice:4515000,resalePrice:7000000,pensionPaid:300000,paidDays:3,status:'inventory',projectedNet:1135000,boughtAt:now};
+db['feiraLab:auto-sim:v1']=auto;
+const deals=[['Leaf Stone',4,61000],['Magneton',1,7150000],['Water Stone',2,226000],['Kabuto',1,115000],['Fire Stone',6,70000],['Rhyhorn',1,148000]];
+const hist={ids:[],pagesRead:1,lastSuccessAt:now,enabled:false};
+deals.forEach(([name,q,price],i)=>{
+ const item=name.endsWith('Stone');hist.ids.push('mock'+i);
+ db['feira-lab:history:v1:sale:mock'+i]={kind:item?'item':'pokemon',itemName:item?name:null,pokemon:item?null:{species:name},quantity:q,gross:q*price,unitPrice:price,at:now-i*60000,currency:'Coins',quantityInferred:false};
+});
+db['feira-lab:history:v1:index']=hist;
+const index={ids:[],pages:{},species:{},itemIds:[],warmupDone:true,lastSuccessAt:now};
+for(let i=0;i<deals.length;i++){
+ const id=String(100000+i),[name,q,p]=deals[i],item=name.endsWith('Stone');
+ index.ids.push(id);
+ db['feira-lab:global:v1:listing:'+id]={listingId:id,currency:'Coins',kind:item?'item':'pokemon',firstSeenAt:now,lastSeenAt:now,firstPrice:p,lastPrice:p,seenCount:1,quantity:q,itemName:item?name:null,pokemon:item?null:{species:name}};
+}
+db['feira-lab:global:v1:index']=index;
+db['shiny-swap-meter:v2:demo']={startedAt:now-2*hour,lastAt:now,lastStock:{Ultra:960,Beast:108},initial:{Ultra:1200,Beast:120},consumed:{Ultra:240,Beast:12},replenished:{Ultra:0,Beast:0},unattributedNet:{Ultra:0,Beast:0},activeMs:2*hour,paused:false,visible:true,gaps:0};
+window.chrome=window.chrome||{};
+window.chrome.runtime={getURL:x=>x};
+window.chrome.storage={local:{
+ async get(keys,cb){
+  if(typeof keys==='string' && keys.startsWith('pvp-top2000:')&&!db[keys])
+   db[keys]={player:[{at:now-24*hour,value:1820},{at:now,value:1930}],cutoff:[{at:now-24*hour,value:2070},{at:now,value:2100}]};
+  const obj=structuredClone(Object.fromEntries(Object.entries(db).filter(([k])=>keys==null||[keys].flat().includes(k))));
+  cb?.(obj);return obj;
+ },
+ async set(values,cb){
+  const delta={};
+  for(const [k,v] of Object.entries(values)){delta[k]={oldValue:db[k],newValue:v};db[k]=structuredClone(v)}
+  listeners.forEach(fn=>fn(delta,'local'));cb?.();
+ },
+ async remove(keys,cb){for(const k of [keys].flat())delete db[k];cb?.()},
+ async getBytesInUse(_,cb){cb(4500);return 4500}
+},onChanged:{addListener:fn=>listeners.push(fn)}};
+window.fetch=async url=>{
+ const reply=assets[String(url)]||{nick:'Demo',partidas:Array.from({length:16},(_,i)=>({at:now-i*1450000,win:i%3!==0,delta:i%3===0?-7:12}))};
+ return {ok:true,json:async()=>reply};
+};
+document.addEventListener('click',event=>{if(event.composedPath().some(x=>x.tagName==='A'&&x.target==='_blank'))event.preventDefault()},true);
+const origURL=window.URL;
+</script>
+@@SCRIPTS@@
+<script>
+function show(id){
+ const el=document.querySelector('[data-rotom-tool="'+id+'"]');
+ const button=el?.shadowRoot?.querySelector('#toggle');
+ if(button?.getAttribute('aria-expanded')==='false')button.click();
+}
+document.getElementById('use').onclick=()=>{
+ const ultra=document.querySelector('.q');
+ ultra.textContent=String(Math.max(0,Number(ultra.textContent)-50));
+ document.getElementById('hint').textContent='Estoque de exemplo atualizado. Restam '+ultra.textContent+' Ultra Balls.';
+ show('bolas');
+};
+document.getElementById('reset').onclick=()=>location.reload();
+setTimeout(()=>{if(innerWidth>850)show('feira')},300);
+</script>
+</html>
