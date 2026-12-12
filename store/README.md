@@ -1,6 +1,6 @@
 # Rotom Desk · Chrome Web Store
 
-Candidata 1.1.2 em português do Brasil. Use apenas o ZIP com sufixo **Chrome** em [Enviar novo item](https://chrome.google.com/webstore/devconsole). O ZIP **Loja** é material de apoio. A visibilidade sugerida para a primeira rodada é **Não listado**. Um link não listado pode ser instalado por qualquer pessoa que o receba e passa pela revisão da Google.
+Candidata 1.1.3 em português do Brasil. Use apenas o ZIP com sufixo **Chrome** em [Enviar novo item](https://chrome.google.com/webstore/devconsole). O ZIP **Loja** é material de apoio. A visibilidade sugerida para a primeira rodada é **Não listado**. Um link não listado pode ser instalado por qualquer pessoa que o receba e passa pela revisão da Google.
 
 ## Ficha da extensão
 
@@ -18,7 +18,7 @@ Monte seu time no PokéIdle, compare confrontos e acompanhe o mercado na mesma b
 
 • Radar — crie alertas por nome, moeda, preço unitário, nota mínima e shiny. Veja anúncios observados em Coins ou Gemas e o histórico coletado de vendas em Coins. Uma oferta observada pode já ter saído da vitrine.
 
-• Bolas e PvP — acompanhe consumo e autonomia de Ultra Balls e Beast Balls, posição no ranking mensal e partidas recentes.
+• Bolas e PvP — planeje a reposição de Ultra e Beast Balls, acompanhe o corte do ranking mensal e consulte partidas recentes.
 
 Entre no PokéIdle pelo Chrome e procure a barra acima de Automações. O Guia também abre em outra aba pelo ícone da extensão. As consultas globais de mercado são opcionais e continuam com a barra recolhida quando ativadas. O painel PvP consulta o ranking mensal. Expanda as partidas para consultar o Tracker com seu apelido. Ative o monitoramento opcional para manter as duas consultas com o painel fechado. As preferências e os históricos ficam no perfil local. Projeto de fã gratuito e independente, sem vínculo oficial com PokéIdle ou Pokémon.
 
@@ -52,7 +52,7 @@ Revise as declarações de dados no formulário vigente. O apelido é um identif
 
 ## Apoio voluntário
 
-O popup contém um link opcional **Me pague um café**. Deixe `supportURL` vazio em `extension/support.js` até confirmar o perfil público do autor. São aceitos perfis HTTPS em livepix.gg, ko-fi.com, buymeacoffee.com e apoia.se. Não inclua chave Pix, CPF ou credenciais no pacote. O link abre por clique, sem parâmetros de rastreamento. O apoio não libera recursos. Refaça o ZIP e teste o destino após configurar.
+O popup contém um link opcional **Me pague um café**. Deixe `supportURL` vazio em `extension/support.js` até confirmar o perfil público do autor. São aceitos perfis HTTPS no GitHub Sponsors, livepix.gg, ko-fi.com, buymeacoffee.com e apoia.se. Confirme com o provedor se o caso de uso exige autorização prévia. Não inclua chave Pix, CPF ou credenciais no pacote. O link abre por clique, sem parâmetros de rastreamento. O apoio não libera recursos. Refaça o ZIP e teste o destino após configurar.
 
 ## Reprodução
 
