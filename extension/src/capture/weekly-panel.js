@@ -51,6 +51,7 @@ const WeeklyPanel=(()=>{
     let card,key,session,config=TopCatch.settings(),list,rank,catalog,status,run=false,loading=false;
     let stock=null,connected=false,lastRead=0,lastPaint='',notice='',serial=0;
     const $=id=>card?.querySelector('#'+id);
+    const pilot=globalThis.RotomPilot?.create(()=>({key,run,session,connected,stock,list,rank,catalog,status}));
     const request=value=>window.dispatchEvent(new CustomEvent('feira-lab:weekly-read',{detail:value}));
     const save=()=>key&&!loading&&chrome.storage.local.set({[key]:{session,config}}).catch(()=>{notice='Falha ao salvar a sessão.';});
     function clear(){
@@ -58,6 +59,7 @@ const WeeklyPanel=(()=>{
       lastRead=0;connected=false;lastPaint='';
     }
     function stop(reason){
+      pilot?.stop(reason||'Leitura encerrada.');
       if(run)request('stop');
       run=false;clear();notice=reason;
     }
@@ -89,6 +91,7 @@ const WeeklyPanel=(()=>{
       let packet;
       try{packet=JSON.parse(event.detail);}catch{return;}
       const {type,data:d}=packet||{};
+      if(type==='throw'||type==='danger'||type==='offline')pilot?.event(type,d);
       const now=Date.now();
       if(type==='reset'){stop('Troca de conta. Sessão pausada.');paint();return;}
       if(type==='offline'){clear();notice='Sem conexão com o jogo.';paint();return;}
@@ -115,7 +118,7 @@ const WeeklyPanel=(()=>{
       if(!run)return;
       let state;
       try{state=JSON.parse(event.detail).state;}catch{return;}
-      if(state==='disconnected'||state==='error'){clear();notice='Sem conexão. Aguardando o jogo.';paint();}
+      if(state==='disconnected'||state==='error'){pilot?.stop('Conexão interrompida.');clear();notice='Sem conexão. Aguardando o jogo.';paint();}
       if(state==='ready'){lastRead=0;tick(stock);}
     });
     function tick(current){
@@ -152,6 +155,7 @@ const WeeklyPanel=(()=>{
         $('weekly-tab').setAttribute('aria-pressed',String(weekly));
         paint();
       };
+      pilot?.bind(card);
       $('weekly-tab').onclick=()=>tab(true);
       $('stock-tab').onclick=()=>tab(false);
       $('tc-start').onclick=start;
@@ -207,6 +211,7 @@ const WeeklyPanel=(()=>{
       }
       text('basis',rows.length?(plan.measured?'Por tempo de abate observado':'Por chance estimada por Ultra')+
         ' · '+rows.length+' alvos elegíveis · sem bônus.':'');
+      pilot?.paint();
     }
     return {account,bind,tick};
   }

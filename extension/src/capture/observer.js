@@ -5,17 +5,17 @@
 globalThis.RotomCatchObserver = function createObserver(emit, clock=Date.now) {
   let until=0, player='', level=0, hunt='', special=true, areaUntil=0, combatUntil=0;
   let catalog=null, lastState=0, skew=0, lastStatus='', lastPulse=0;
-  let flags={};
+  let flags={},ultra=null,autoThrow=null,wave=null,engaged=null;
   const week=s=>typeof s==='string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
   const count=n=>Number.isSafeInteger(n)&&n>=0&&n<=99999;
   const active=()=>until>clock();
   function reset(){
     until=level=lastState=areaUntil=combatUntil=skew=lastPulse=0;
-    lastStatus=hunt=player=''; catalog=null; special=true;flags={};
+    lastStatus=hunt=player=''; catalog=null; special=true;flags={};ultra=autoThrow=wave=engaged=null;
   }
   function pulse(force=false){
     if(!active())return;
-    const status={hunt,level,special,combatUntil,areaUntil};
+    const status={hunt,level,special,combatUntil,areaUntil,ultra,autoThrow};
     const tag=JSON.stringify(status);
     if(force||tag!==lastStatus||clock()-lastPulse>=3000){
       emit('status',{...status,at:lastState});
@@ -29,15 +29,33 @@ globalThis.RotomCatchObserver = function createObserver(emit, clock=Date.now) {
       player=s.nick;
     }
     if(count(s.level))level=s.level;
+    if(s.automation){
+      const a=s.automation;
+      autoThrow=!!(a.autoBallAteCapturar||a.autoBallSemParar||a.autoBall);
+    }
+    if(s.balls && catalog?.ultraId){
+      const n=s.balls[catalog.ultraId];
+      ultra=Number.isSafeInteger(n)&&n>=0?n:null;
+    }
     if('huntSlug' in s){
       const next=typeof s.huntSlug==='string'?s.huntSlug.slice(0,96):'';
-      if(hunt!==next)areaUntil=clock()+10000;
+      if(hunt!==next){
+        areaUntil=clock()+10000;
+        wave=engaged=null;
+      }
       hunt=next;
     }
     if(Number.isSafeInteger(s.servidorAgora))skew=clock()-s.servidorAgora;
     if('centroLivreEm' in s && Number.isSafeInteger(s.centroLivreEm)){
       combatUntil=Math.max(combatUntil,s.centroLivreEm+skew);
       lastState=clock();
+    }
+    // The map also admits a new wave before its first hit. Trust only a
+    // newer snapshot from the game and still let the map check the click.
+    if(count(s.combateOndaSeq))engaged=s.combateOndaSeq;
+    if(count(s.ondaSeq)&&s.ondaSeq!==wave){
+      wave=s.ondaSeq;
+      if(engaged!==null&&engaged<wave&&lastState)combatUntil=clock();
     }
     for(const k of ['torre','safari','boss','mistico','noCentro']){
       if(k in s)flags[k]=!!(k==='safari'?s.safari?.dentro:k==='boss'?s.boss?.arena:s[k]);
@@ -47,16 +65,19 @@ globalThis.RotomCatchObserver = function createObserver(emit, clock=Date.now) {
     pulse();
   }
   function welcome(m){
-    const rate=m.catalogoBolas?.find?.(b=>b?.nome==='Ultra Ball')?.catchRate;
+    const ball=m.catalogoBolas?.find?.(b=>b?.nome==='Ultra Ball');
+    const rate=ball?.catchRate;
     const c=m.captura||{};
     const hunts=[];
     for(const h of Array.isArray(m.hunts)?m.hunts.slice(0,5000):[]){
       const id=h?.especies?.[0]?.pokeId;
       if(h?.especies?.length!==1||!count(id)||!id||!count(h.nivel)||typeof h.slug!=='string')continue;
-      hunts.push({id,level:h.nivel,slug:h.slug.slice(0,96),name:String(h.nome||h.slug).slice(0,60)});
+      const region=h.regiao||(id<=151?'kanto':id<=251?'johto':id<=386?'hoenn':id<=493?'sinnoh':'');
+      const species=String(h.especies[0].nome||'').slice(0,60);
+      hunts.push({id,level:h.nivel,slug:h.slug.slice(0,96),name:String(h.nome||h.slug).slice(0,60),species,region});
     }
     const factors=[20,40,100].map(k=>Number(c.porDegrau?.[k])||null);
-    catalog={hunts,rate:Number(rate)||null,base:Number(c.base)||null,
+    catalog={hunts,ultraId:Number(ball?.id)||null,rate:Number(rate)||null,base:Number(c.base)||null,
       min:Number(c.piso)||null,max:Number(c.teto)||null,factors};
     state(m.estado);
     if(active() && catalog)emit('catalog',catalog);
@@ -81,6 +102,8 @@ globalThis.RotomCatchObserver = function createObserver(emit, clock=Date.now) {
       if(!e)continue;
       if(e.k==='topCatchNova'&&week(e.s)&&count(e.n)&&e.pontua===true && count(Number(e.chave))&&Number(e.chave)>0)
         emit('point',{week:e.s,id:Number(e.chave),score:e.n});
+      if(e.k==='bola')emit('throw',{id:Number(e.ballId),slot:String(e.slot),ok:e.sucesso});
+      if(e.k==='xpPerdido'||(e.k==='morte'&&e.quem==='jogador'))emit('danger',{});
       if(e.k==='hunt')areaUntil=Math.max(clock()+10000,Number(e.trocaLivreEm)+skew||0);
       if(e.k==='ataque'||e.k==='dano')combatUntil=Math.max(combatUntil,clock()+3000);
       if(e.k==='morte' && e.quem==='selvagem' && !special && hunt)

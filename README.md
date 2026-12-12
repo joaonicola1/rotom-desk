@@ -81,6 +81,8 @@ Para Pokémon, o modelo foi treinado com 5.000 registros de vendas. O treinament
 
 ## Instalação
 
+Para usar o **[piloto opcional do Hubzy](docs/uso.md#piloto-automático-do-hubzy)**, gere o pacote separado com `python scripts/build_hubzy.py` e extraia o ZIP de sufixo `Hubzy`. O piloto gasta Ultra Balls reais somente após ativação explícita. A extensão em `extension/` e o ZIP de sufixo `Chrome` mantêm o Top Catch em simulação.
+
 No Chrome, abra `chrome://extensions`, ative o modo do desenvolvedor e escolha **Carregar sem compactação**. Selecione [extension/](extension/). No Hubzy, carregue a pasta [`extension/`](extension/) como extensão local e habilite-a na sessão do jogo. O arquivo `manifest.json` fica diretamente nessa pasta. O [guia de uso](docs/uso.md) cobre a atualização das versões separadas, a coleta em segundo plano e os controles de simulação.
 
 ## Testes

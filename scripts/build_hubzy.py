@@ -1,0 +1,35 @@
+"""Package the optional Hubzy pilot separately from the Chrome Web Store ZIP."""
+from pathlib import Path
+from zipfile import ZipFile, ZIP_DEFLATED
+import json
+import subprocess
+import sys
+
+root = Path(__file__).resolve().parents[1]
+subprocess.run([sys.executable, str(root / 'scripts/build_store.py')],check=True)
+manifest = json.loads((root/'extension/manifest.json').read_text(encoding='utf8'))
+base = manifest['version']
+version = '1.4.0'
+manifest.update(version=version,description='Rotom Desk para Hubzy com piloto opcional de Top Catch. O piloto usa Ultra Balls reais após ativação manual.')
+js = manifest['content_scripts'][-1]['js']
+at = js.index('src/capture/weekly-panel.js')
+extra = ['hubzy/pilot-core.js','hubzy/pilot.js']
+js[at:at] = extra
+out = root.parent/f'Rotom-Desk-{version}-Hubzy.zip'
+with ZipFile(root.parent/f'Rotom-Desk-{base}-Chrome.zip') as source, ZipFile(out,'w',compression=ZIP_DEFLATED) as target:
+    assert not any(n.startswith('hubzy/') for n in source.namelist())
+    for name in source.namelist():
+        data=source.read(name)
+        if name=='manifest.json':
+            data=json.dumps(manifest,ensure_ascii=False,indent=2).encode()
+        elif name in ('popup.html','privacy.html'):
+            html=data.decode().replace(base,version)
+            if name=='privacy.html':
+                start=html.index('<li>O Top Catch')
+                end=html.index('</li>',start)
+                html=html[:start]+(root/'hubzy/privacy.html').read_text(encoding='utf8').strip()+html[end+5:]
+            data=html.encode()
+        target.writestr(name,data)
+    for name in extra:
+        target.writestr(name,(root/name).read_bytes())
+print(out.name)

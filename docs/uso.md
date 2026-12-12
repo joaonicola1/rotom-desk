@@ -94,6 +94,21 @@ A rota considera áreas de uma espécie com nível liberado, números nacionais 
 
 A ordem privilegia a chance por bola. Se cada alvo tiver pelo menos três intervalos entre abates, a comparação considera o tempo médio medido, a espera de 10 segundos e XP como desempate. O histórico de velocidade é uma amostra da sessão e pode mudar ao trocar o time.
 
+### Piloto automático do Hubzy
+
+Disponível no pacote **Hubzy 1.4.0**. A edição para a Chrome Web Store e a demonstração continuam em simulação.
+
+1. Entre numa hunt comum de uma espécie, deixe o mapa sem filtros e desligue os dois lançamentos automáticos de bolas do jogo. Mantenha mais de 300 Ultra Balls.
+2. Abra **Bolas → Top Catch → Simular rota**. Aguarde a leitura do ranking, da lista semanal e do estoque. Simular não ativa o piloto.
+3. Expanda **Piloto automático · Hubzy**. O botão **Iniciar piloto com Ultra reais** autoriza uma sessão. A partir daí o piloto pode abrir o mapa, trocar de região, selecionar a Ultra e gastar bolas na conta. Pode recolher a Rotom. A página do jogo precisa permanecer conectada e ativa.
+4. Use **Parar piloto** no topo da tela para interromper imediatamente novos comandos. Uma ação que o jogo já recebeu pode ser concluída. A parada manual mantém a hunt atual. Para parar também as consultas, pause a simulação.
+
+O piloto tem limites próprios fixos. A simulação usa os valores editáveis do painel. O piloto preserva 300 Ultra e limita cada ativação a 500 lançamentos e cada espécie a 50. O gasto máximo é o menor valor entre 500 e o estoque inicial acima de 300. Não compra bolas, não usa Beast e não restaura a seleção anterior da bola. O piloto só considera a primeira captura semanal de cada espécie, em hunts simples compatíveis de Kanto a Sinnoh. Nunca confirma penalidades ou força o encerramento da sessão.
+
+O piloto espera o resultado e a baixa de estoque de cada Ultra. Quando ocorre uma captura, precisa confirmar o ponto antes de prosseguir. Ao atingir 50 tentativas sem capturar, pula a espécie. Ao chegar a cinco pontos acima do 100º, tenta voltar ao farm de origem e observa o corte. Se a margem diminuir, pode voltar a capturar dentro do mesmo orçamento. Ao atingir a reserva, o limite total ou esgotar os alvos, tenta voltar e encerra. O jogo pode bloquear uma troca e impedir o retorno.
+
+O piloto interrompe novas ações se houver intervenção manual nos controles acompanhados, mudança externa de saldo, dados divergentes, desconexão, troca de conta ou semana, falta de confirmação ou bloqueio persistente. Em uma interrupção de segurança, confira a hunt antes de reativar. Uma nova ativação inicia outro orçamento. O piloto não reinicia sozinho após recarregar. As últimas 40 decisões são armazenadas no perfil do treinador.
+
 ## PvP
 
 Abra **PvP** na Rotom Desk com a tabela mensal do jogo fechada. O painel busca seu PR mensal e a vaga premiada 2.000 a cada cinco minutos. Cada leitura tem um horário próprio. Use **Atualizar** para antecipar a consulta. Se você abrir a tabela do jogo, a busca automática pausa para respeitar sua navegação.
