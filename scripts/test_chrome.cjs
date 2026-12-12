@@ -253,7 +253,11 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{
     hunts:[{slug:'squirtle',nome:'Squirtle',nivel:20,especies:[{pokeId:7}]},
       {slug:'char',nome:'Charmander',nivel:20,especies:[{pokeId:4}]}]}));
   if(await weekly('#card','hidden'))await weekly('#toggle');
-  await weekly('#weekly-tab');await weekly('#tc-start');
+  await weekly('#weekly-tab');
+  await until(async()=>!await weekly('#tc-target','disabled'));
+  assert.equal(await weekly('#tc-target','value'),'10');
+  await weekly('#tc-target','value=""');await weekly('#tc-target','dispatchEvent(new Event("change"))');
+  await weekly('#tc-start');
   await until(async()=>await weekly('#tc-cut','textContent')==='3');
   assert.equal(await weekly('#tc-goal','textContent'),'6');
   assert.match(await weekly('#tc-route','textContent'),/Charmander/);

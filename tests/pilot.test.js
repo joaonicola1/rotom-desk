@@ -27,6 +27,17 @@ test('manual start refuses native auto mode, wrong week, missing inventory, part
     {list:{...v.list,partial:true}},{status:{...v.status,special:true}},{rank:{...v.rank,cut:null}}])
     assert.equal(P.begin({...v,...change}).kind,'stop');
 });
+test('practice blocks spending and a fixed goal ends at home without a ranking',()=>{
+  const {v}=setup();
+  v.config={goal:10,practice:true};
+  assert.equal(P.begin(v).kind,'stop');
+  v.config={goal:10};v.rank=null;
+  const s=P.begin(v);
+  assert.equal(s.kind,'start');
+  v.list.score=10;v.list.ids=Array.from({length:10},(_,i)=>i+1);
+  assert.match(P.step(s,v).message,/Meta pessoal atingida/);
+  assert.equal(P.begin(v).kind,'stop');
+});
 test('single flight waits for outcome, both stock observations and unique point before switching',()=>{
   const {v,s,ready,step}=setup();ready();
   assert.equal(step().kind,'wait');

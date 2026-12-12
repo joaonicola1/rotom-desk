@@ -8,12 +8,13 @@ const PilotCore=(()=>{
   const count=x=>Number.isSafeInteger(x)&&x>=0;
   const wait=message=>({kind:'wait',message});
   const stop=message=>({kind:'stop',message});
-  function valid(v){
-    if(!v.ready||!v.status||!v.list||!v.rank||!v.catalog)return 'Aguardando as leituras do jogo.';
-    if(!v.week||v.list.week!==v.week||v.rank.week!==v.week||v.list.partial||v.list.initial||
-       !count(v.list.score)||new Set(v.list.ids).size!==v.list.score||!count(v.rank.cut)||v.rank.cut===0)
+  function valid(v,goal){
+    if(v.config?.practice)return 'Desmarque o treino para usar Ultra reais.';
+    if(!v.ready||!v.status||!v.list||(!goal&&!v.rank)||!v.catalog)return 'Aguardando as leituras do jogo.';
+    if(!v.week||v.list.week!==v.week||(!goal&&v.rank.week!==v.week)||v.list.partial||v.list.initial||
+       !count(v.list.score)||new Set(v.list.ids).size!==v.list.score||(!goal&&(!count(v.rank.cut)||v.rank.cut===0)))
       return 'Corte ou lista semanal incompletos.';
-    if(![v.list.at,v.rank.at].every(t=>count(t)&&v.now>=t&&v.now-t<120000))
+    if(!(goal?[v.list.at]:[v.list.at,v.rank.at]).every(t=>count(t)&&v.now>=t&&v.now-t<120000))
       return 'Atualize o placar da semana.';
     const s=v.status;
     if(!s.hunt)return 'Nenhuma hunt confirmada.';
@@ -27,12 +28,15 @@ const PilotCore=(()=>{
     return '';
   }
   function begin(v){
-    const fault=valid(v);
+    const goal=v.config?.goal??null;
+    if(goal!==null&&(!count(goal)||!goal))return stop('Meta inválida.');
+    const fault=valid(v,goal);
+    if(!fault&&goal&&v.list.score>=goal)return stop('Meta pessoal já atingida.');
     if(fault)return stop(fault);
     const home=v.catalog.hunts.find(h=>h.slug===v.status.hunt);
     if(!home?.region||home.region==='outland')return stop('Comece em uma hunt simples com região conhecida para garantir a rota de volta.');
     if(v.stock!==v.status.ultra||v.stock<=limits.reserve)return stop('Confira o estoque. A reserva é de 300 Ultra.');
-    return {kind:'start',account:v.account,home,here:home.slug,week:v.week,ultraId:v.catalog.ultraId,
+    return {kind:'start',goal,account:v.account,home,here:home.slug,week:v.week,ultraId:v.catalog.ultraId,
       nextAt:v.now,spent:0,stock:v.stock,seen:{},pending:null,moving:null,target:null,blockedSince:0,
       startScore:v.list.score,finished:false};
   }
@@ -45,7 +49,7 @@ const PilotCore=(()=>{
     if(s.finished)return stop('Sessão encerrada.');
     if(v.account!==s.account||v.week!==s.week||v.catalog?.ultraId!==s.ultraId)
       return stop('Mudança de conta, semana ou catálogo.');
-    const fault=valid(v);
+    const fault=valid(v,s.goal);
     if(fault===stale&&v.status.at>0&&v.now>=v.status.at&&
        v.now-v.status.at<=90000&&[s.here,s.moving?.slug].includes(v.status.hunt)&&
        v.manual&&v.status.autoThrow===false&&
@@ -90,7 +94,7 @@ const PilotCore=(()=>{
     }
     if(stock!==s.stock||status.ultra!==s.stock)return stop('Mudança externa no estoque de Ultra.');
     if(now<s.nextAt)return wait('Respeitando o intervalo do jogo.');
-    const goal=list.score>=rank.cut+limits.buffer;
+    const goal=list.score>=(s.goal??rank.cut+limits.buffer);
     const limit=s.spent>=limits.limit||stock<=limits.reserve;
     const available=h=>h&&h.region&&h.region!=='outland'&&h.species&&h.level<=status.level&&
       !list.ids.includes(h.id)&&(s.seen[h.id]||0)<limits.perTarget;
@@ -111,6 +115,7 @@ const PilotCore=(()=>{
       if(limit)return stop('Limite atingido. De volta à hunt original.');
       if(!goal)return stop('Sem outros alvos. De volta à hunt original.');
       s.target=null;
+      if(s.goal)return stop('Meta pessoal atingida. De volta à hunt original.');
       return wait('Meta atingida. Na hunt original, acompanhando o corte.');
     }
     return {kind:'aim',dest};

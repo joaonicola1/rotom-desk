@@ -7,7 +7,7 @@ globalThis.RotomCatchObserver = function createObserver(emit, clock=Date.now) {
   let catalog=null, lastState=0, skew=0, lastStatus='', lastPulse=0;
   let ballsAt=0,flags={},ultra=null,autoThrow=null,wave=null,engaged=null;
   const week=s=>typeof s==='string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
-  const count=n=>Number.isSafeInteger(n)&&n>=0&&n<=99999;
+  const count=n=>Number.isSafeInteger(n)&&n>=0&&n<=9999999;
   const active=()=>until>clock();
   function reset(){
     ballsAt=until=level=lastState=areaUntil=combatUntil=skew=lastPulse=0;
@@ -75,7 +75,8 @@ globalThis.RotomCatchObserver = function createObserver(emit, clock=Date.now) {
     for(const h of Array.isArray(m.hunts)?m.hunts.slice(0,5000):[]){
       const id=h?.especies?.[0]?.pokeId;
       if(h?.especies?.length!==1||!count(id)||!id||!count(h.nivel)||typeof h.slug!=='string')continue;
-      const region=h.regiao||(id<=151?'kanto':id<=251?'johto':id<=386?'hoenn':id<=493?'sinnoh':'');
+      const region=h.regiao||(id<=151?'kanto':id<=251?'johto':id<=386?'hoenn':id<=493?'sinnoh':
+        id<=649?'unova':id<=721?'kalos':id<=809?'alola':id<=905?'galar':id<=1025?'paldea':'');
       const species=String(h.especies[0].nome||'').slice(0,60);
       hunts.push({id,level:h.nivel,slug:h.slug.slice(0,96),name:String(h.nome||h.slug).slice(0,60),species,region});
     }

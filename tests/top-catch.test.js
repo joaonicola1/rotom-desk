@@ -35,7 +35,7 @@ test('debits survive replenishment and session reload, limits bound all routes',
   a.session=JSON.parse(JSON.stringify(a.session));a.stock=1000;
   assert.equal(T.plan(a).budget,80);
   assert.deepEqual(T.plan(a).rows.map(h=>h.slug),['venu']);
-  a.status.hunt='bulba';assert.match(T.plan(a).reason,/Limite por alvo/);
+  a.status.hunt='bulba';assert.equal(T.plan(a).rows[0].slug,'venu');
   T.observeStock(a.session,910,'bulba');assert.equal(T.plan(a).budget,0);
 });
 test('new weekly score must increase once and match a new key before suggesting a change',()=>{
@@ -58,12 +58,29 @@ test('partial, stale or mismatched evidence and both locks suppress switch sugge
   }
   const a=model();a.rank.cut=0;a.config={buffer:1};assert.match(T.plan(a).reason,/atingida/);
 });
-test('exact simulation stops on first exhausted target and does not recycle the full budget',()=>{
-  const rows=[{p:.5,cap:2},{p:.5,cap:2}];
-  assert.deepEqual(T.simulate(rows,2,2),{expected:1,reach:.25});
-  assert.deepEqual(T.simulate(rows,3,2),{expected:1.25,reach:.5});
-  assert.equal(T.simulate(rows,4,2).reach,.75**2);
-  assert.equal(T.simulate(rows,1,2).reach,0);
+test('fixed goal and practice work with no cut or balance, locked regions stay out',()=>{
+  const a=model();
+  a.config={goal:10,practice:true};a.rank=null;a.stock=null;
+  a.catalog.hunts.push({id:495,level:1,slug:'snivy'});
+  const r=T.plan(a);
+  assert.equal(r.goal,10);assert.equal(r.budget,100);assert.equal(r.timed,false);
+  assert.equal(r.rows.some(x=>x.id===495),false);
+  a.status.level=5000;
+  assert.equal(T.plan(a).rows.some(x=>x.id===495),true);
+  assert.equal(T.chance(1025,a.catalog),null);
+  assert.equal(T.chance(1026,a.catalog),null);
+});
+test('forecast skips exhausted species, respects time and never invents a cadence',()=>{
+  const s=T.newSession(week,100);
+  const route=[{p:.000000001,cap:1},{p:1,cap:2}];
+  const r=T.forecast(route,2,1,now,s);
+  assert.equal(r.reach,1);assert.equal(r.meanCost,2);assert.equal(r.median,null);
+  assert.equal(T.forecast(route,1,1,now,s).reach,0);
+  s.kills['@test']={ms:6000,n:3,at:now};
+  assert.equal(T.forecast(route,2,1,now,s).median,24);
+  const last=Date.parse('2026-12-12T23:59:59-03:00');
+  s.kills['@test'].at=last;
+  assert.equal(T.forecast(route,2,1,last,s).reach,0);
 });
 test('speed only affects ordering with enough data for every eligible target',()=>{
   const a=model();

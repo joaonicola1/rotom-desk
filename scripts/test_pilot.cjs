@@ -116,6 +116,7 @@ for(const el of document.querySelectorAll('.caido'))el.onclick=()=>{
   };
   await read('#toggle','click()');await read('#weekly-tab','click()');
   await wait(async()=>!await read('#tc-start','disabled'));
+  await read('#tc-target','value=""');await read('#tc-target','dispatchEvent(new Event("change"))');
   await read('#tc-start','click()');await read('#pilot summary','click()');
   await wait(async()=>!await read('#pilot-start','disabled'),5000);
   await read('#pilot-start','click()');

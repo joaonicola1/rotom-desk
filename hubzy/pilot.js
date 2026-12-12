@@ -19,7 +19,7 @@ globalThis.RotomPilot=(()=>{
   const template=`<section id="pilot">
     <details><summary>Piloto automático · Hubzy</summary>
       <p class="note">Usa Ultra Balls reais. Limite de 500 por ativação e 50 por espécie. Preserva 300 Ultra. Sem compras.</p>
-      <p class="note">Ao chegar a 5 pontos acima do corte, retorna ao farm inicial. Se o corte subir, retoma a rota. Ao parar manualmente, permanece na área atual.</p>
+      <p class="note">Na meta pessoal, volta à origem e encerra. No Top 100, volta com 5 pontos de folga e acompanha o corte. Ao parar manualmente, permanece na área atual.</p>
       <p id="pilot-ready" class="note"></p>
       <button type="button" class="action" id="pilot-start">Iniciar piloto com Ultra reais</button>
     </details>
@@ -129,10 +129,12 @@ globalThis.RotomPilot=(()=>{
         const el=node(id);
         if(live)el.style.display='none';else el.style.removeProperty('display');
       }
-      panel.querySelector('.screen .line').textContent=live?'TOP 100 · PILOTO ATIVO':'TOP 100 · SIMULAÇÃO';
-      if(live&&v.rank&&v.list){
-        node('tc-goal').textContent=v.rank.cut+5;
-        node('tc-gap').textContent='Faltam '+Math.max(0,v.rank.cut+5-v.list.score)+' espécies · piloto';
+      panel.querySelector('.screen .line').textContent=live?'TOP CATCH · PILOTO ATIVO':'TOP CATCH · SIMULAÇÃO';
+      node('tc-target').disabled=node('tc-practice').disabled=live||busy||!v.key;
+      if(live&&(state.goal||v.rank)&&v.list){
+        const goal=state.goal??v.rank.cut+5;
+        node('tc-goal').textContent=goal;
+        node('tc-gap').textContent='Faltam '+Math.max(0,goal-v.list.score)+' espécies · piloto';
       }
     }
     function counts(){
@@ -252,7 +254,7 @@ globalThis.RotomPilot=(()=>{
           notice=overlay?'Em pausa. Feche o diálogo para continuar.':'Aguardando leitura do estoque.';
           paint();return;
         }
-        const model=TopCatch.plan({...v,config:PilotCore.limits,session:{...v.session,spent:0,byHunt:{}}});
+        const model=TopCatch.plan({...v,config:{...PilotCore.limits,goal:state.goal},routeOnly:true,session:{...v.session,spent:0,byHunt:{}}});
         v.rows=model.rows;
         const last=state.pending,previous=state.here;
         const action=PilotCore.step(state,v);
@@ -319,7 +321,7 @@ globalThis.RotomPilot=(()=>{
       else if(map&&e.target.closest?.('#modal,.menu-topo,[data-modal]'))map=null;
     },true);
     window.addEventListener('pagehide',()=>stop('Página fechada.'));
-    return {bind,event,stop,paint};
+    return {bind,event,stop,paint,get active(){return !!state||busy;}};
   }
   return {create};
 })();
