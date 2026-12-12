@@ -129,3 +129,38 @@ test('ETA prefers measured throw speed, without borrowing another target cadence
   assert.equal(P.forecast(s,now).mean,null);
   s.moving={slug:'onix'};assert.equal(P.forecast(s,now),null);
 });
+
+test('oldest eligible body gets the next Ultra even during the last six seconds',()=>{
+  const q=P.createQueue();
+  const rows=[{slot:'a',remaining:22000},{slot:'b',remaining:3000,ending:true},
+    {slot:'c',remaining:300,ending:true}];
+  const first=q.scan(rows,10000,9000);
+  assert.equal(first.row.slot,'b');
+  first.entry.sent=true;
+  const next=q.scan(rows,11300,9000);
+  assert.equal(next.row.slot,'a');
+  next.entry.sent=true;
+  assert.equal(q.scan(rows,12600,12500),null);
+  assert.equal(q.observed,3);
+});
+test('a new DOM element alone never reopens a slot, a new KO with a reset timer does',()=>{
+  const q=P.createQueue();
+  const scan=(remaining,at,ko)=>q.scan([{slot:'1',remaining,el:{}}],at,ko);
+  scan(15000,10000,9900).entry.sent=true;
+  assert.equal(scan(14000,11000,10900),null);
+  assert.equal(scan(29000,12000,9900),null);
+  const replacement=scan(28900,12100,12000);
+  assert.equal(replacement.row.slot,'1');
+  replacement.entry.sent=true;
+  assert.equal(scan(28100,12900,12000),null);
+  assert.equal(q.observed,2);
+});
+test('hidden list with a reused fresh slot needs a new kill and a new lifetime',()=>{
+  const q=P.createQueue(),r={slot:'same',remaining:29900};
+  q.scan([r],10000,9900).entry.sent=true;
+  q.scan([],11000,9900);
+  assert.equal(q.scan([r],11800,9900),null);
+  q.scan([],12500,9900);
+  assert.ok(q.scan([r],15400,15200));
+  assert.equal(q.observed,2);
+});

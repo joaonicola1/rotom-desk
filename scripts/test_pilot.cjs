@@ -8,7 +8,7 @@ const week=require('../extension/src/capture/top-catch').weekAt(Date.now());
 const html=`<!doctype html><style>.hidden,[hidden]{display:none!important}</style>
 <div id="tr-nick">Teste</div><aside class="col dir"></aside>
 <input type="checkbox" id="auto-ball-captura"><input type="checkbox" id="auto-ball-sem-parar">
-<div id="auto-ball-opts"><button class="auto-chip" title="Ultra Ball"><span class="q">302</span></button>
+<div id="auto-ball-opts"><button class="auto-chip" title="Ultra Ball"><span class="q">304</span></button>
 <button class="auto-chip" title="Beast Ball"><span class="q">40</span></button></div>
 <div class="menu-topo"><button data-modal="mapa">Mapa</button></div>
 <div id="modal" class="modal hidden"><div id="mapa-principal"><div id="f-regiao">
@@ -19,7 +19,8 @@ const html=`<!doctype html><style>.hidden,[hidden]{display:none!important}</styl
 <button class="caidos-bola on" title="Beast Ball">Beast</button>
 <button class="caidos-bola" title="Ultra Ball">Ultra</button></div>
 <div id="caidos-lista"><button class="caido" data-slot="2"><span class="caido-quem">Squirtle <b>Nv 20</b></span></button>
-<button class="caido" data-slot="wild:3"><span class="caido-quem">Charmander <b>Nv 20</b></span></button></div></div>
+<button class="caido" data-slot="wild:3"><span class="caido-quem">Charmander <b>Nv 20</b></span><span class="caido-tempo"><i style="width:91%"></i></span></button>
+<button class="caido acabando" data-slot="old"><span class="caido-quem">Charmander <b>Nv 20</b></span><span class="caido-tempo"><i style="width:14%"></i></span></button></div></div>
 <script>
 const $=s=>document.querySelector(s);
 const game=new WebSocket('wss://pokeidle.io/mock');
@@ -36,7 +37,11 @@ $('.caidos-bola[title="Ultra Ball"]').onclick=e=>{
 };
 for(const el of document.querySelectorAll('.caido'))el.onclick=()=>{
  game.send(JSON.stringify({mock:'throw',ball:$('.caidos-bola.on').title,slot:el.dataset.slot}));
- $('.auto-chip .q').textContent='301';
+ const stock=$('.auto-chip .q');stock.textContent=String(Number(stock.textContent)-1);
+ if(stock.textContent==='302'){
+   const reused=$('[data-slot="old"]');
+   setTimeout(()=>{reused.querySelector('i').style.width='99%';reused.classList.remove('acabando');},1800);
+ }
 };
 </script>`;
 (async()=>{
@@ -53,7 +58,8 @@ for(const el of document.querySelectorAll('.caido'))el.onclick=()=>{
     if(u.endsWith('favicon.ico'))return r.fulfill({status:204});
     errors.push(u);return r.abort();
   });
-  let here='onix',stock=302,score=5;
+  const throws=[];
+  let here='onix',stock=304,score=5;
   await ctx.routeWebSocket(/.*/,ws=>{
     if(ws.url()!=='wss://pokeidle.io/mock'){errors.push(ws.url());return ws.close();}
     const send=m=>ws.send(JSON.stringify(m));
@@ -72,8 +78,13 @@ for(const el of document.querySelectorAll('.caido'))el.onclick=()=>{
         if(m.mock==='travel'){
           here=m.slug;send({t:'estado',estado:state()});
         }else{
-          stock--;score++;
-          send({t:'batalha',ev:[{k:'bola',slot:'wild:3',ballId:3,sucesso:true},{k:'topCatchNova',s:week,chave:'4',n:score,pontua:true}]});
+          throws.push(Date.now());
+          stock--;
+          const ok=stock===301;
+          const ev=[{k:'bola',slot:m.slot,ballId:3,sucesso:ok}];
+          if(ok)ev.push({k:'topCatchNova',s:week,chave:'4',n:++score,pontua:true});
+          if(stock===302)setTimeout(()=>send({t:'batalha',ev:[{k:'morte',quem:'selvagem',xp:25}]}),1500);
+          send({t:'batalha',ev});
           send({t:'estado',estado:state()});
         }
         return;
@@ -114,18 +125,22 @@ for(const el of document.querySelectorAll('.caido'))el.onclick=()=>{
   await page.waitForSelector('#rotom-pilot-stop',{timeout:2000});
   await read('#toggle','click()');
   await wait(async()=> (await read('#pilot-eta-mean')).includes('em média'),23500);
-  assert.match(await read('#pilot-eta-odds'),/2 tentativa/);
+  assert.match(await read('#pilot-eta-odds'),/4 tentativa/);
   assert.match(await read('#pilot-eta-limit'),/Até o limite/);
   assert.match(await page.locator('#rotom-pilot-stop').textContent(),/Charmander.*≈.*%/);
-  await wait(()=>actions.length>=3,12000);
+  await wait(()=>actions.length>=5,14000);
   await wait(async()=> (await read('#pilot-state')).includes('Meta atingida'),5500);
-  assert.deepEqual(actions,[{mock:'travel',slug:'char'},{mock:'throw',ball:'Ultra Ball',slot:'wild:3'},{mock:'travel',slug:'onix'}]);
+  assert.deepEqual(actions,[{mock:'travel',slug:'char'},{mock:'throw',ball:'Ultra Ball',slot:'old'},
+    {mock:'throw',ball:'Ultra Ball',slot:'wild:3'},{mock:'throw',ball:'Ultra Ball',slot:'old'},{mock:'travel',slug:'onix'}]);
+  assert.equal(throws.length,3);
+  assert.ok(throws.slice(1).every((t,i)=>t-throws[i]>=1200));
+  assert.match(await read('#pilot-counts'),/3 alvos vistos · 3 Ultra confirmadas/);
   assert.match(await read('#pilot-history'),/Chegada confirmada · Charmander/);
   assert.match(await read('#pilot-history'),/Aguardando Charmander no chão/);
   await page.locator('#rotom-pilot-stop').click();
   await page.waitForTimeout(800);
   assert.equal(await page.locator('#rotom-pilot-stop').count(),0);
-  assert.equal(actions.length,3);
+  assert.equal(actions.length,5);
   assert.deepEqual(requests,[{t:'topcatch.pedir'},{t:'ranking.pedir',aba:'capturas'}]);
   assert.deepEqual(errors,[]);
   console.log('Pilot OK: trusted opt-in, map locks, correct Ultra and species, point, home, emergency stop, isolated game.');

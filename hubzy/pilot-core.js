@@ -139,6 +139,44 @@ const PilotCore=(()=>{
     result.untilLimit=first+(n-1)*cadence;
     return result;
   }
+  // The game reuses one button per slot. A redraw or a new element is
+  // not proof of a new body. Wait for a timer reset and a subsequent KO.
+  function createQueue(){
+    const slots=new Map();
+    let observed=0;
+    function scan(rows,now,lastKill){
+      const options=[];
+      const unique=new Set();
+      for(const row of rows){
+        if(!row.slot||unique.has(row.slot))continue;
+        unique.add(row.slot);
+        const ms=row.remaining;
+        const timed=Number.isFinite(ms)&&ms>=0;
+        let entry=slots.get(row.slot);
+        const reset=entry&&timed&&entry.minimum!=null&&
+          (ms>entry.minimum+450||(entry.absent&&now+ms>entry.expires+1200))&&
+          lastKill>entry.first&&lastKill<=now;
+        if(!entry||reset){
+          entry={first:now,minimum:timed?ms:null,sent:false,expires:timed?now+ms:now+30000};
+          slots.set(row.slot,entry);
+          observed++;
+        }else if(timed){
+          entry.minimum=Math.min(entry.minimum??ms,ms);
+          entry.expires=Math.min(entry.expires,now+ms);
+        }
+        entry.absent=false;
+        if(entry.sent||entry.expires-now<650||(!timed&&row.ending))continue;
+        options.push({row,entry});
+      }
+      for(const [slot,entry] of slots){
+        if(!unique.has(slot))entry.absent=true;
+        if(entry.absent&&now-entry.first>65000)slots.delete(slot);
+      }
+      options.sort((a,b)=>a.entry.expires-b.entry.expires);
+      return options[0]||null;
+    }
+    return {scan,get observed(){return observed;}};
+  }
   function sent(s,now,slot,before){
     s.spent++;
     const id=s.target.id;
@@ -149,6 +187,6 @@ const PilotCore=(()=>{
     s.pending={slot,before,id,at:now,ok:null};
     s.nextAt=now+1300;
   }
-  return {begin,confirm,step,sent,limits,forecast};
+  return {begin,confirm,step,sent,limits,forecast,createQueue};
 })();
 if(typeof module!=='undefined')module.exports=PilotCore;

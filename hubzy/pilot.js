@@ -24,6 +24,7 @@ globalThis.RotomPilot=(()=>{
       <button type="button" class="action" id="pilot-start">Iniciar piloto com Ultra reais</button>
     </details>
     <p id="pilot-state" role="status" class="note"></p>
+    <p id="pilot-counts" class="note" hidden></p>
     <div id="pilot-eta" class="screen" hidden>
       <div id="pilot-eta-name" class="line"></div>
       <b id="pilot-eta-mean"></b>
@@ -41,7 +42,15 @@ globalThis.RotomPilot=(()=>{
   };
   function create(read){
     let card,state=null,busy=false,release=null,timer=null,log=[],logKey='',notice='';
-    let beacon=null,map=null,waitingSince=0,handled=new WeakSet(),lastNative=0;
+    let beacon=null,map=null,waitingSince=0,queue=PilotCore.createQueue(),lastNative=0;
+    let watcher=null,wakeTimer=null,due=0,confirmed=0,queueSlug='',seenBefore=0;
+    function wake(delay=0){
+      if(!state)return;
+      const at=Date.now()+delay;
+      if(wakeTimer!==null&&due<=at)return;
+      clearTimeout(wakeTimer);due=at;
+      wakeTimer=setTimeout(()=>{wakeTimer=null;tick();},delay);
+    }
     let lastDiagnostic='';
     function diagnostic(message){
       notice=message;
@@ -93,6 +102,8 @@ globalThis.RotomPilot=(()=>{
       node('pilot-start').hidden=live;
       node('pilot-stop').style.background='#982945';
       node('pilot-stop').hidden=!live;
+      node('pilot-counts').hidden=!live;
+      if(live)node('pilot-counts').textContent=counts();
       node('pilot-state').textContent=live?'Piloto ativo · '+state.spent+'/500 Ultra · '+notice:notice;
       const f=live&&v.status?.hunt===state.here&&v.now-v.status.at<=10000&&
         v.list&&!v.list.ids.includes(state.target?.id)&&PilotCore.forecast(state,v.now,v.session?.kills);
@@ -123,21 +134,26 @@ globalThis.RotomPilot=(()=>{
         node('tc-gap').textContent='Faltam '+Math.max(0,v.rank.cut+5-v.list.score)+' espécies · piloto';
       }
     }
+    function counts(){
+      return (seenBefore+queue.observed)+' alvos vistos · '+confirmed+' Ultra confirmadas';
+    }
     function stop(reason='Parado pelo jogador.'){
       if(!state&&!busy)return;
       busy=false;
       clearInterval(timer);timer=null;
+      clearTimeout(wakeTimer);wakeTimer=null;watcher?.disconnect();watcher=null;
       const last=state;
       state=null;map=null;waitingSince=0;beacon?.remove();beacon=null;
       release?.();release=null;
       notice=reason+(last?' '+last.spent+' lançamento(s) solicitado(s).':'');
-      if(last)record(notice);
+      if(last)record(notice+' '+counts());
       paint();
     }
     function event(type,d){
       if(!state)return;
       if(type==='throw'){
         if(!d||!PilotCore.confirm(state,d))stop('Lançamento inesperado. Confira as bolas.');
+        else {confirmed++;wake();}
       }else stop(type==='danger'?'Interrompido após derrota ou perda de XP.':'Conexão interrompida.');
     }
     function travel(dest,back,v){
@@ -169,22 +185,35 @@ globalThis.RotomPilot=(()=>{
       notice=(back?'Retorno para ':'Troca para ')+dest.name;
       record(notice);button.click();
     }
-    function aim(dest,v){
-      if(map||shown($('#modal')))return stop('Mapa aberto. Confira o destino.');
-      const buttons=all('#caidos-lista button.caido');
-      const label=el=>{
+    function inspect(dest,v){
+      if(queueSlug!==dest.slug){
+        seenBefore+=queue.observed;
+        queue=PilotCore.createQueue();queueSlug=dest.slug;
+      }
+      const buttons=all('#caidos-lista button.caido').filter(shown);
+      const same=buttons.filter(el=>{
         const who=el.querySelector('.caido-quem');
-        return who?Array.from(who.childNodes).filter(n=>n.nodeType===3).map(n=>n.textContent).join('').trim():'';
-      };
-      const same=buttons.filter(el=>norm(label(el))===norm(dest.species));
-      const target=same.find(el=>shown(el)&&!handled.has(el)&&!el.classList.contains('acabando')&&
-        el.hasAttribute('data-slot')&&el.dataset.slot.trim().length>0);
+        const name=who?Array.from(who.childNodes).filter(n=>n.nodeType===3).map(n=>n.textContent).join(''):'';
+        return norm(name)===norm(dest.species);
+      });
+      const rows=same.map(el=>{
+        const width=el.querySelector('.caido-tempo i')?.style.width||'';
+        const percent=width.endsWith('%')?Number.parseFloat(width):NaN;
+        return {el,slot:el.dataset.slot?.trim(),ending:el.classList.contains('acabando'),
+          remaining:percent>=0&&percent<=101?percent*300:null};
+      });
+      const kill=v.session.kills?.['@'+dest.slug]?.at||0;
+      return {option:queue.scan(rows,v.now,kill),buttons,same};
+    }
+    function aim(dest,v,scan){
+      if(map||shown($('#modal')))return stop('Mapa aberto. Confira o destino.');
+      const {option,buttons,same}=scan||inspect(dest,v);
+      const target=option?.row.el;
       if(!waitingSince)waitingSince=v.now;
       if(v.now-waitingSince>180000)return stop('Sem alvo confirmado por 3 minutos.');
       if(!target){
-        const why=!buttons.length?'lista vazia':!same.length?'outras espécies na lista':
-          !same.some(shown)?'botão indisponível':same.every(el=>handled.has(el))?'tentativas já registradas':
-          same.every(el=>el.classList.contains('acabando'))?'tempo de captura acabando':'identificação incompleta';
+        const why=!buttons.length?'nenhum alvo disponível':!same.length?'outras espécies na lista':
+          'já atendido ou sem tempo para lançar';
         const message='Aguardando '+dest.species+' no chão · '+why+'.';
         if(v.now-waitingSince>4000)diagnostic(message);else notice=message;
         return;
@@ -202,7 +231,8 @@ globalThis.RotomPilot=(()=>{
       if(chips.filter(el=>el.classList.contains('on')).length!==1||inventory()!==v.stock||
         !manual()||v.status.ultra!==v.stock||v.stock<=300||v.list.ids.includes(dest.id))
         return stop('Não foi possível confirmar a bola e o alvo.');
-      handled.add(target);waitingSince=0;lastDiagnostic='';
+      option.entry.sent=true;waitingSince=0;lastDiagnostic='';
+      wake(1300);
       PilotCore.sent(state,v.now,target.dataset.slot,v.list.score);
       notice=dest.species+' · Ultra '+state.seen[dest.id]+'/50';
       record(notice);target.click();
@@ -223,8 +253,12 @@ globalThis.RotomPilot=(()=>{
         if(last?.ok&&!state.pending)record('Ponto confirmado · '+v.list.score+' espécies.');
         if(action.kind==='stop')return stop(action.message);
         if(action.kind==='travel'){waitingSince=0;travel(action.dest,action.back,v);}
-        if(action.kind==='aim')aim(action.dest,v);
+        const current=state.target;
+        const scan=current&&current.slug===v.status.hunt&&!state.moving&&v.now-v.status.at<=10000
+          ?inspect(current,v):null;
+        if(action.kind==='aim')aim(action.dest,v,scan);
         if(action.kind==='wait'){
+          if(state.nextAt>v.now)wake(state.nextAt-v.now);
           if(action.message.startsWith('Leitura atrasada'))diagnostic(action.message);
           else notice=action.message;
         }
@@ -241,13 +275,20 @@ globalThis.RotomPilot=(()=>{
         const fresh=PilotCore.begin(v);
         if(fresh.kind!=='start')return stop(fresh.message);
         if(activeOverlay()||shown($('#modal')))return stop('Feche os diálogos do jogo.');
-        state=fresh;busy=false;handled=new WeakSet();lastDiagnostic='';
+        state=fresh;busy=false;queue=PilotCore.createQueue();lastDiagnostic='';
+        confirmed=seenBefore=0;queueSlug='';
         const holding=new Promise(done=>{release=done;});
         beacon=document.createElement('button');
         beacon.type='button';beacon.id='rotom-pilot-stop';
         beacon.style.cssText='position:fixed;top:10px;left:50%;max-width:90vw;transform:translateX(-50%);z-index:2147483647;background:#94273c;border:2px solid #ffe1a4;color:white;font:bold 14px sans-serif;border-radius:10px;padding:10px;cursor:pointer';
         beacon.onclick=()=>stop();document.body.appendChild(beacon);
         record('Início em '+state.home.name+' · '+v.stock+' Ultra disponíveis.');
+        watcher=new MutationObserver(()=>{
+          if(!state||state.moving||!state.target||state.target.slug!==state.here)return;
+          // Observe arrivals during cooldown. Only step() may authorize a throw.
+          wake(25);
+        });
+        if($('#caidos'))watcher.observe($('#caidos'),{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','disabled']});
         timer=setInterval(tick,350);tick();
         return holding;
       }).catch(()=>stop('Não foi possível reservar uma sessão exclusiva.'));
@@ -260,8 +301,11 @@ globalThis.RotomPilot=(()=>{
       paint();
     }
     document.addEventListener('click',e=>{
-      if((state||busy)&&e.isTrusted&&e.target.closest?.('#caidos,#auto-ball-opts,#auto-ball-sem-parar,#auto-ball-captura,#modal,.menu-topo,[data-modal]'))
-        stop('Intervenção manual. Piloto desligado.');
+      if(!(state||busy)||!e.isTrusted)return;
+      if(e.target.closest?.('#caidos,#auto-ball-opts,#auto-ball-sem-parar,#auto-ball-captura'))
+        stop('Controle de captura acionado. Piloto desligado.');
+      else if(e.target.closest?.('#modal,.menu-topo,[data-modal]'))
+        stop('Navegação manual no menu do jogo. Piloto desligado.');
     },true);
     window.addEventListener('pagehide',()=>stop('Página fechada.'));
     return {bind,event,stop,paint};
