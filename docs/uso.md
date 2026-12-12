@@ -20,9 +20,17 @@ Se estiver migrando de **Feira Lab, Shiny Swap e Top 2000 PvP**, preserve as pas
 
 ## Guia
 
-**Hunts** aceita o nível do treinador e até 12 espécies diferentes separadas por vírgula. O botão de exemplo só preenche o formulário. Salve o elenco e filtre o alvo. Em **Medir**, informe os totais de uma sessão com um único alvo, incluindo as Coins após custos. O painel mantém até 30 medições por perfil, ordenadas por XP do Pokémon por hora.
+**Meu elenco** permite escolher até 12 espécies e 5 rivais. Busque por nome ou tipo e use as setas e Enter ou clique no resultado. Uma espécie marcada aparece acima da busca. Clique no × para removê-la. Alterne entre **Meu elenco** e **Rivais** e clique em **Salvar elenco** ao terminar.
+
+Na barra do jogo, **Adicionar equipe** inclui as espécies reconhecidas na equipe visível. **Só os meus visíveis** limita a lista à equipe e aos Pokémon da página aberta do depósito que a extensão consegue identificar. Abra os painéis antes da busca. Não percorremos o depósito automaticamente. A Pokédex completa também inclui espécies que você ainda não capturou. A aba separada usa os elencos salvos e o catálogo local.
+
+<img src="img/seletor.png" width="360" alt="Busca por tipo Elétrico, com os Pokémon selecionados e o filtro de equipe visível">
+
+Para comparar locais de caça e XP, use o `/hunt` do jogo. A Rotom Desk não envia comandos ao chat.
 
 **Time** escolhe até cinco integrantes desse elenco. Inclua até cinco espécies rivais para comparar tipos, conferir o posicionamento por alcance e rodar 200 duelos aproximados. A escalação não altera a equipe do jogo.
+
+O Radar, Preços e a Feira manual também oferecem sugestões de espécies durante a digitação. O Radar e Preços aceitam nomes de itens fora das sugestões.
 
 **Radar** recebe até 30 regras por nome exato, valor unitário, moeda, nota mínima e exigência de shiny. Ao observar a próxima oferta compatível, exibe um aviso por dez segundos e guarda os últimos 30 avisos. Remova a regra pelo ×. Para receber alertas, mantenha o Guia visível na barra, a coleta de anúncios ativa e o jogo conectado. A outra aba serve para consultar e editar o plano. O alerta aparece no jogo.
 
@@ -36,6 +44,8 @@ Se estiver migrando de **Feira Lab, Shiny Swap e Top 2000 PvP**, preserve as pas
 | Coleta | Anúncios, vendas concluídas em Coins, horário, duplicações e lacunas |
 | Manual | Simulação isolada por espécie, atributos, preço e dias de pensão |
 | Ajustes | Margem automática, participantes, probabilidade de revenda, prazo e quantidade de itens |
+
+Na primeira atualização para a versão 1.1.1, o painel recupera a coleta de vendas registrada como ativa no histórico antigo quando falta a preferência separada. Uma escolha explícita de desligar permanece desligada. Em perfis novos, a coleta começa desligada.
 
 Para iniciar a leitura, marque **Coleta global de anúncios** e **Vendas de Pokémon e itens**. Mantenha a sessão conectada com a Comunidade e a tabela de preços fechadas. A barra pode ficar recolhida. As consultas são intercaladas, por isso as duas categorias não aparecem necessariamente ao mesmo tempo.
 
@@ -53,7 +63,9 @@ A duração estimada divide o saldo pela taxa observada. Um traço indica que o 
 
 ## PvP
 
-Abra o ranking mensal no jogo e use **Localizar vaga 2.000** para percorrer a tabela. A busca muda páginas do ranking enquanto estiver ativa. É possível pausá-la. O PR semanal e a posição mensal usam períodos diferentes.
+Abra **PvP** na Rotom Desk com a tabela mensal do jogo fechada. O painel busca seu PR mensal e a vaga premiada 2.000 a cada cinco minutos. Cada leitura tem um horário próprio. Use **Atualizar** para antecipar a consulta. Se você abrir a tabela do jogo, a busca automática pausa para respeitar sua navegação.
+
+Expanda **Partidas recentes** para ver as últimas 20 partidas registradas e o saldo da semana. O Tracker recebe o apelido do treinador e é consultado a cada minuto. A última partida e a última consulta podem ter horários diferentes. Para manter o ranking e o Tracker ativos com o painel recolhido, marque **Monitorar com o painel fechado**. Essa autorização fica salva por treinador. A coleta depende da sessão conectada e pode parar quando o navegador suspende a aba.
 
 Acompanhe a diferença entre a meta de corte fixo e a projeção com variação do corte. O Tracker usa janelas de 1, 6 e 24 horas. Uma janela parcial indica que a extensão não observou o período inteiro.
 
@@ -64,5 +76,5 @@ Acompanhe a diferença entre a meta de corte fixo e a projeção com variação 
 | A barra não aparece | Confirme o perfil ativo, a URL do jogo e os atalhos habilitados. Verifique também o modo imersivo. |
 | A tabela de vendas não cresce | Feche o mercado, confira a última leitura e consulte os erros e lacunas em Coleta. |
 | Há anúncios, mas nenhum sinal | Verifique a moeda, a data da base, os atributos disponíveis e o número de comparáveis. |
-| O PR está desatualizado | Reabra o ranking mensal e localize a vaga novamente. |
+| O PR está desatualizado | Feche a tabela mensal do jogo e clique em Atualizar na Rotom Desk. Após 10 min sem leitura, confira a conexão antes de usar as metas. |
 | A simulação manual recusa uma espécie | Consulte os [critérios do modelo](modelo.md). A base de referência expira em sete dias. |

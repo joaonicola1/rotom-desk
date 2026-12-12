@@ -13,11 +13,11 @@ const {pathToFileURL}=require('url');
  const tool=k=>page.locator('[data-rotom-tool='+k+']');
  const g=tool('guia');
  const slides={
-  '01-hunts':['Guia / Hunts','Qual é a próxima hunt?','Compare tipos e alvos pelo nível do treinador. Meça o resultado da sessão antes de mudar de rota.','Venusaur','Onix','×5,5'],
+  '01-elenco':['Guia / Elenco','Quem entra no seu time?','Encontre Pokémon por nome ou tipo. Selecione até 12 espécies e escolha os rivais para testar sua formação.','Busca','Tipos','Elenco'],
   '02-time':['Guia / Time','Escolha cinco para o duelo.','Use a cobertura de tipos e o alcance de cada espécie para montar as fileiras do seu time.','6 no elenco','5 titulares','200 treinos'],
   '03-feira':['Feira / Carteira','Teste uma revenda antes de gastar.','A carteira virtual separa reservas, estoque e resultado após os custos. Nenhuma ordem real é enviada.','Anúncio','Sorteio','Revenda'],
   '04-vendas':['Feira / Coleta','Quanto vale uma pedra?','Compare vendas por unidade, mesmo quando as pedras são negociadas em lote. O histórico fica no dispositivo.','4 pedras','244.000','61.000 cada'],
-  '05-bolas':['Bolas / Estoque','Dá para continuar a hunt?','Veja a autonomia de Ultra Balls e Beast Balls. As reposições são contadas separadamente do consumo.','Estoque','Ritmo','Autonomia']
+  '05-bolas':['Bolas / Estoque','Quando repor o estoque?','Veja a autonomia de Ultra Balls e Beast Balls. As reposições são contadas separadamente do consumo.','Estoque','Ritmo','Autonomia']
  };
  await page.addStyleTag({content:`
   body{background:#201722;max-width:none;overflow:hidden;padding:0}
@@ -50,19 +50,26 @@ const {pathToFileURL}=require('url');
  await tool('feira').locator('[data-tab=data]').click();
  await snap('04-vendas',tool('feira'),'vendas');
  await g.locator('#toggle').click();
- await snap('01-hunts',g,'hunts');
+ await g.locator('#roster summary').click();
+ await g.locator('#lookup').fill('eletri');
+ await snap('01-elenco',g);
+ await g.locator('#guide').screenshot({path:'docs/img/seletor.png'});
  await g.locator('#team').click();
  await snap('02-time',g,'time');
- await g.locator('#price').click();await g.locator('#name').fill('Leaf Stone');await g.locator('#check').click();
+ await g.locator('#price').click();await g.locator('#name').fill('Leaf Stone');await g.locator('#name').press('Enter');await g.locator('#check').click();
  await g.locator('#prices').getByText(/Mediana · Coins/).waitFor();
  await g.locator('#cost').fill('40000');await g.locator('#ask').fill('61000');
  assert.match(await g.locator('#net').innerText(),/11.850/);
- await g.locator('#radar').click();await g.locator('#name').fill('Magneton');await g.locator('#limit').fill('2000000');await g.locator('#watch').click();
+ await g.locator('#radar').click();await g.locator('#name').fill('Magneton');await g.locator('#name').press('Enter');await g.locator('#limit').fill('2000000');await g.locator('#watch').click();
  await g.locator('#rules').getByText(/Magneton/).waitFor();
  await page.locator('#use').evaluate(btn=>btn.click());await page.waitForTimeout(550);
  await snap('05-bolas',tool('bolas'),'bolas');
  await tool('pvp').locator('#toggle').click();
- await tool('pvp').locator('summary').first().click();await page.waitForTimeout(500);
+ const pvp=tool('pvp');
+ await pvp.locator('#ranking').screenshot({path:'docs/img/pvp.png'});
+ await pvp.locator('summary').first().click();await page.waitForTimeout(500);
+ await pvp.locator('.inside').evaluate(e=>e.scrollTop=e.scrollHeight);
+ await pvp.locator('#ranking').screenshot({path:'docs/img/tracker.png'});
  console.log('error count',errors.length,errors.slice(0,3));
  assert.deepEqual(errors,[]);
  await page.goto('about:blank');

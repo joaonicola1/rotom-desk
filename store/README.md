@@ -1,16 +1,16 @@
 # Rotom Desk · Chrome Web Store
 
-Candidata 1.1.0 em português do Brasil. Use apenas o ZIP com sufixo **Chrome** em [Enviar novo item](https://chrome.google.com/webstore/devconsole). O ZIP **Loja** é material de apoio. A visibilidade sugerida para a primeira rodada é **Não listado**. Um link não listado pode ser instalado por qualquer pessoa que o receba e passa pela revisão da Google.
+Candidata 1.1.2 em português do Brasil. Use apenas o ZIP com sufixo **Chrome** em [Enviar novo item](https://chrome.google.com/webstore/devconsole). O ZIP **Loja** é material de apoio. A visibilidade sugerida para a primeira rodada é **Não listado**. Um link não listado pode ser instalado por qualquer pessoa que o receba e passa pela revisão da Google.
 
 ## Ficha da extensão
 
 **Nome** — Rotom Desk
 
-**Resumo do manifesto** — Painel para PokéIdle. Planeje hunts e times, simule revendas, acompanhe preços, estoque de bolas e ranking PvP.
+**Resumo do manifesto** — Painel para PokéIdle. Monte seu time, simule revendas, acompanhe preços, estoque de bolas e ranking PvP.
 
 **Descrição para a loja**
 
-Em dúvida entre duas hunts? Informe seu elenco e o nível de treinador. A Rotom Desk sugere alvos para testar e organiza as medições de XP e Coins por hora. No modo shiny, compare o ritmo de tentativas de captura.
+Monte seu time no PokéIdle, compare confrontos e acompanhe o mercado na mesma barra. Escolha Pokémon por nome ou tipo e identifique quais rivais seu elenco consegue enfrentar com vantagem.
 
 • Guia — compare coberturas de tipos e fileiras de até cinco Pokémon. Experimente um duelo simplificado contra espécies que você escolher. O resultado é uma estimativa de treino.
 
@@ -20,7 +20,7 @@ Em dúvida entre duas hunts? Informe seu elenco e o nível de treinador. A Rotom
 
 • Bolas e PvP — acompanhe consumo e autonomia de Ultra Balls e Beast Balls, posição no ranking mensal e partidas recentes.
 
-Entre no PokéIdle pelo Chrome e procure a barra acima de Automações. O Guia também abre em outra aba pelo ícone da extensão. As consultas globais de mercado são opcionais e continuam com a barra recolhida quando ativadas. Expanda Partidas recentes para consultar o Tracker com seu apelido. As preferências e os históricos ficam no perfil local. Projeto de fã gratuito e independente, sem vínculo oficial com PokéIdle ou Pokémon.
+Entre no PokéIdle pelo Chrome e procure a barra acima de Automações. O Guia também abre em outra aba pelo ícone da extensão. As consultas globais de mercado são opcionais e continuam com a barra recolhida quando ativadas. O painel PvP consulta o ranking mensal. Expanda as partidas para consultar o Tracker com seu apelido. Ative o monitoramento opcional para manter as duas consultas com o painel fechado. As preferências e os históricos ficam no perfil local. Projeto de fã gratuito e independente, sem vínculo oficial com PokéIdle ou Pokémon.
 
 ## Recursos para enviar
 
@@ -44,7 +44,7 @@ Revise as declarações de dados no formulário vigente. O apelido é um identif
 
 ## Instruções de revisão
 
-1. O Guia funciona sem login pelo ícone da extensão. Em **Meu elenco**, clique em **Ver exemplo** e **Salvar elenco**. Defina o nível 100, filtre por Onix e abra **Medir**. Abra **Time** para ver a sugestão de fileiras.
+1. O Guia funciona sem login pelo ícone da extensão. Em **Meu elenco**, clique em **Ver exemplo** e **Salvar elenco**. Confira a formação sugerida em **Time**. Expanda o elenco e pesquise por tipo ou espécie.
 2. Para a integração completa, abra [PokéIdle](https://pokeidle.io/app) com um perfil de teste permitido pelo jogo. A barra aparece dentro do jogo após a entrada. Mantenha a sessão principal do autor privada. Informe eventual acesso de revisão somente no campo privado do painel da loja.
 3. Abra **Feira → Coleta** para ativar a coleta. Feche a vitrine do jogo durante a leitura. Desmarque os controles após o teste. Uma regra de preço não inicia compras.
 4. Em **PvP**, expanda o Tracker para consultar partidas públicas. A ausência de partidas é possível.

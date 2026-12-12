@@ -2,7 +2,7 @@
 
 # Rotom Desk para PokéIdle
 
-**Quanto posso pagar por um Magneton? Minhas Ultra Balls vão durar até amanhã? Quantos pontos faltam para o Top 2.000?** A Rotom Desk reúne essas decisões e um guia de hunts e times acima das Automações do [PokéIdle](https://pokeidle.io/), no Chrome e no Hubzy Desktop.
+**Quanto posso pagar por um Magneton? Minhas Ultra Balls vão durar até amanhã? Quantos pontos faltam para o Top 2.000?** A Rotom Desk reúne essas decisões e um guia de times e preços acima das Automações do [PokéIdle](https://pokeidle.io/), no Chrome e no Hubzy Desktop.
 
 [Experimentar offline](#experimente-em-um-minuto) · [Instalar](docs/uso.md) · [Privacidade](docs/privacidade.md) · [Arquitetura](docs/arquitetura.md) · [Modelo de preços](docs/modelo.md) · [Testes](#testes)
 
@@ -12,8 +12,8 @@ Baixe o arquivo [**index.html**](index.html) e abra-o no navegador. Se estiver n
 
 1. Em **Feira → Coleta**, veja como uma venda de quatro pedras vira um preço por unidade.
 2. Clique em **Usar 50 Ultra Balls**. O painel Bolas abre e recalcula o consumo e o tempo restante.
-3. Abra **PvP**. Com 1.930 PR e corte em 2.100, são necessários 171 pontos para ultrapassar a vaga.
-4. Em **Guia → Hunts**, filtre por Onix e registre uma sessão em **Medir**. Em **Time**, compare a formação com os rivais do exemplo.
+3. Abra **PvP** para consultar a vaga premiada 2.000. Com 1.930 PR e corte em 2.100, faltam 171 pontos para superar o corte. Expanda as partidas para conferir o saldo das últimas 20 e as janelas de 1 h, 6 h e 24 h.
+4. Em **Guia → Time**, pesquise por espécie ou tipo e compare a formação com os rivais do exemplo.
 5. Use **Reiniciar** para apagar as alterações da demonstração.
 
 <table>
@@ -30,8 +30,8 @@ Baixe o arquivo [**index.html**](index.html) e abra-o no navegador. Se estiver n
 </table>
 
 <table>
-<tr><th width="50%">Hunts por objetivo</th><th width="50%">Formação e cobertura</th></tr>
-<tr><td valign="top"><img src="docs/img/hunts.png" alt="Rotas sugeridas para o nível 100"></td>
+<tr><th width="50%">Seleção por nome ou tipo</th><th width="50%">Formação e cobertura</th></tr>
+<tr><td valign="top"><img src="docs/img/seletor.png" alt="Seletor de Pokémon com filtro por tipo"></td>
 <td valign="top"><img src="docs/img/time.png" alt="Fileiras e confrontos para cinco integrantes"></td></tr>
 </table>
 
@@ -55,7 +55,7 @@ O [normalizador](extension/src/global-market-protocol.js) agora reconhece o mult
 
 | Módulo | Dados observados | Resultado calculado |
 | --- | --- | --- |
-| Guia | Elenco informado, tipos, nível e medições | Hunts, composição de até cinco Pokémon, duelos de treino e alertas de preços |
+| Guia | Elenco informado, tipos e rivais | Composição de até cinco Pokémon, duelos de treino e alertas de preços |
 | Feira | Anúncios e vendas públicas em Coins | Teto de entrada, sorteio e resultado virtual após custos |
 | Bolas | Quedas e reposições de estoque durante a medição | Consumo por hora visível e autonomia por tipo de bola |
 | PvP | PR mensal, vaga 2.000 e partidas do Tracker | Distância até o corte, meta diária e desempenho por período |
