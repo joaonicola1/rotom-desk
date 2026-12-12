@@ -19,14 +19,15 @@ const html=`<!doctype html><style>.hidden,[hidden]{display:none!important}</styl
 <button class="caidos-bola on" title="Beast Ball">Beast</button>
 <button class="caidos-bola" title="Ultra Ball">Ultra</button></div>
 <div id="caidos-lista"><button class="caido" data-slot="2"><span class="caido-quem">Squirtle <b>Nv 20</b></span></button>
-<button class="caido" data-slot="3"><span class="caido-quem">Charmander <b>Nv 20</b></span></button></div></div>
+<button class="caido" data-slot="wild:3"><span class="caido-quem">Charmander <b>Nv 20</b></span></button></div></div>
 <script>
 const $=s=>document.querySelector(s);
 const game=new WebSocket('wss://pokeidle.io/mock');
 $('.menu-topo button').onclick=()=>$('#modal').classList.remove('hidden');
 for(const el of document.querySelectorAll('.marcador'))el.onclick=()=>{
   $('#modal').classList.add('hidden');
-  $('#caidos').classList.toggle('hidden',el.dataset.slug!=='char');
+  $('#caidos').classList.add('hidden');
+  if(el.dataset.slug==='char')setTimeout(()=>$('#caidos').classList.remove('hidden'),11500);
   game.send(JSON.stringify({mock:'travel',slug:el.dataset.slug}));
 };
 $('.caidos-bola[title="Ultra Ball"]').onclick=e=>{
@@ -57,7 +58,10 @@ for(const el of document.querySelectorAll('.caido'))el.onclick=()=>{
     if(ws.url()!=='wss://pokeidle.io/mock'){errors.push(ws.url());return ws.close();}
     const send=m=>ws.send(JSON.stringify(m));
     const state=()=>({nick:'Teste',huntSlug:here,noCentro:false,level:200,automation:{autoBall:false},servidorAgora:Date.now(),centroLivreEm:0,balls:{3:stock}});
-    pulse=setInterval(()=>send({t:'estado',estado:state()}),1200);
+    pulse=setInterval(()=>{
+      if(here==='onix')send({t:'estado',estado:state()});
+      else send({t:'batalha',ev:[{k:'morte',quem:'selvagem',xp:25}]});
+    },2300);
     send({t:'welcome',estado:state(),catalogoBolas:[{nome:'Ultra Ball',id:3,catchRate:5}],
       hunts:[{slug:'onix',nome:'Onix',nivel:40,especies:[{pokeId:95,nome:'Onix'}]},
         {slug:'char',nome:'Charmander',nivel:20,especies:[{pokeId:4,nome:'Charmander'}]}]});
@@ -69,7 +73,7 @@ for(const el of document.querySelectorAll('.caido'))el.onclick=()=>{
           here=m.slug;send({t:'estado',estado:state()});
         }else{
           stock--;score++;
-          send({t:'batalha',ev:[{k:'bola',slot:3,ballId:3,sucesso:true},{k:'topCatchNova',s:week,chave:'4',n:score,pontua:true}]});
+          send({t:'batalha',ev:[{k:'bola',slot:'wild:3',ballId:3,sucesso:true},{k:'topCatchNova',s:week,chave:'4',n:score,pontua:true}]});
           send({t:'estado',estado:state()});
         }
         return;
@@ -109,9 +113,11 @@ for(const el of document.querySelectorAll('.caido'))el.onclick=()=>{
   await page.mouse.click(...pt);
   await page.waitForSelector('#rotom-pilot-stop',{timeout:2000});
   await read('#toggle','click()');
-  await wait(()=>actions.length>=3,26500);
+  await wait(()=>actions.length>=3,32000);
   await wait(async()=> (await read('#pilot-state')).includes('Meta atingida'),5500);
-  assert.deepEqual(actions,[{mock:'travel',slug:'char'},{mock:'throw',ball:'Ultra Ball',slot:'3'},{mock:'travel',slug:'onix'}]);
+  assert.deepEqual(actions,[{mock:'travel',slug:'char'},{mock:'throw',ball:'Ultra Ball',slot:'wild:3'},{mock:'travel',slug:'onix'}]);
+  assert.match(await read('#pilot-history'),/Chegada confirmada · Charmander/);
+  assert.match(await read('#pilot-history'),/Aguardando Charmander no chão/);
   await page.locator('#rotom-pilot-stop').click();
   await page.waitForTimeout(800);
   assert.equal(await page.locator('#rotom-pilot-stop').count(),0);

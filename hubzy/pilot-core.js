@@ -3,6 +3,7 @@
 // Hubzy only. This state machine describes one action per tick. It does not touch
 // the game, DOM or storage. It never retries an unacknowledged action.
 const PilotCore=(()=>{
+  const stale='Sem leitura recente de combate.';
   const limits=Object.freeze({reserve:300,limit:500,perTarget:50,buffer:5});
   const count=x=>Number.isSafeInteger(x)&&x>=0;
   const wait=message=>({kind:'wait',message});
@@ -15,8 +16,10 @@ const PilotCore=(()=>{
     if(![v.list.at,v.rank.at].every(t=>count(t)&&v.now>=t&&v.now-t<120000))
       return 'Atualize o placar da semana.';
     const s=v.status;
-    if(!s.hunt||s.special||!count(s.at)||v.now-s.at>10000||v.now<s.at||
-       !count(s.areaUntil)||!count(s.combatUntil))return 'Aguardando uma hunt comum e leitura de combate.';
+    if(!s.hunt)return 'Nenhuma hunt confirmada.';
+    if(s.special)return 'Área especial ou Centro. Piloto interrompido.';
+    if(!count(s.areaUntil)||!count(s.combatUntil))return 'Janela de saída desconhecida.';
+    if(!count(s.at)||!s.at||v.now-s.at>10000||v.now<s.at)return stale;
     if(!count(v.stock)||!count(s.ultra)||!count(v.catalog.ultraId)||!v.catalog.ultraId)
       return 'Não foi possível conferir as Ultra Balls.';
     if(!v.manual||s.autoThrow!==false)return 'Desligue os dois lançamentos automáticos do jogo.';
@@ -43,6 +46,11 @@ const PilotCore=(()=>{
     if(v.account!==s.account||v.week!==s.week||v.catalog?.ultraId!==s.ultraId)
       return stop('Mudança de conta, semana ou catálogo.');
     const fault=valid(v);
+    if(fault===stale&&v.status.at>0&&v.now>=v.status.at&&
+       v.now-v.status.at<=30000&&!s.pending&&!s.moving&&v.status.hunt===s.here&&
+       v.manual&&v.status.autoThrow===false&&v.stock===s.stock&&v.status.ultra===s.stock){
+      return wait('Leitura atrasada. Aguardando a próxima onda sem lançar bolas.');
+    }
     if(fault)return stop(fault);
     const {now,status,stock,list,rank}=v;
     const here=status.hunt;
@@ -72,7 +80,8 @@ const PilotCore=(()=>{
     const available=h=>h&&h.region&&h.region!=='outland'&&h.species&&h.level<=status.level&&
       !list.ids.includes(h.id)&&(s.seen[h.id]||0)<limits.perTarget;
     if(!available(s.target))s.target=null;
-    if(!goal&&!limit&&!s.target)s.target=v.rows.find(available)||null;
+    if(!goal&&!limit&&!s.target)
+      s.target=v.rows.find(h=>h.slug===here&&available(h))||v.rows.find(available)||null;
     const back=goal||limit||!s.target;
     const dest=back?s.home:s.target;
     if(dest.slug!==here){

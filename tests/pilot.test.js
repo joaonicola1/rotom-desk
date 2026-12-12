@@ -78,3 +78,22 @@ test('manual intervention, external consumption or delayed move halt the pilot',
     assert.equal(step().kind,'stop');
   }
 });
+
+test('a late wave pauses actions without ending the run and never clears an exit lock',()=>{
+  const {v,step}=setup();
+  v.now+=11000;
+  assert.equal(step().kind,'wait');
+  v.status.at=v.now;
+  v.status.combatUntil=v.now+500;
+  assert.equal(step().kind,'wait');
+  v.now+=501;
+  assert.equal(step().kind,'travel');
+  v.now+=31000;
+  assert.equal(step().kind,'stop');
+});
+test('restart in an eligible hunt prioritizes the current target',()=>{
+  const {v}=setup();
+  v.status.hunt='squirtle';
+  const s=P.begin(v);
+  assert.equal(P.step(s,v).dest.slug,'squirtle');
+});

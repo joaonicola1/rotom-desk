@@ -61,7 +61,9 @@ globalThis.RotomCatchObserver = function createObserver(emit, clock=Date.now) {
       if(k in s)flags[k]=!!(k==='safari'?s.safari?.dentro:k==='boss'?s.boss?.arena:s[k]);
     }
     special=flags.noCentro===undefined || Object.values(flags).some(Boolean);
-    if(lastState && s.servidorAgora)lastState=clock();
+    // Idle waves often have delta packets without a new combat timer.
+    // A fresh hunt or wave snapshot is evidence of activity, not exit permission.
+    if(lastState && (s.servidorAgora||'huntSlug' in s||count(s.ondaSeq)||count(s.combateOndaSeq)))lastState=clock();
     pulse();
   }
   function welcome(m){
@@ -106,8 +108,10 @@ globalThis.RotomCatchObserver = function createObserver(emit, clock=Date.now) {
       if(e.k==='xpPerdido'||(e.k==='morte'&&e.quem==='jogador'))emit('danger',{});
       if(e.k==='hunt')areaUntil=Math.max(clock()+10000,Number(e.trocaLivreEm)+skew||0);
       if(e.k==='ataque'||e.k==='dano')combatUntil=Math.max(combatUntil,clock()+3000);
-      if(e.k==='morte' && e.quem==='selvagem' && !special && hunt)
+      if(e.k==='morte' && e.quem==='selvagem' && !special && hunt && !e.safari){
+        if(lastState)lastState=clock();
         emit('ko',{hunt,xp:Number(e.xpPokemon??e.xp)||0});
+      }
     }
     pulse();
   }

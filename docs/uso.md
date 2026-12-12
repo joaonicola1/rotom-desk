@@ -96,7 +96,7 @@ A ordem privilegia a chance por bola. Se cada alvo tiver pelo menos três interv
 
 ### Piloto automático do Hubzy
 
-Disponível no pacote **Hubzy 1.4.0**. A edição para a Chrome Web Store e a demonstração continuam em simulação.
+Disponível no pacote **Hubzy 1.4.1**. A edição para a Chrome Web Store e a demonstração continuam em simulação.
 
 1. Entre numa hunt comum de uma espécie, deixe o mapa sem filtros e desligue os dois lançamentos automáticos de bolas do jogo. Mantenha mais de 300 Ultra Balls.
 2. Abra **Bolas → Top Catch → Simular rota**. Aguarde a leitura do ranking, da lista semanal e do estoque. Simular não ativa o piloto.
