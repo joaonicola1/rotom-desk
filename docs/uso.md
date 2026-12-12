@@ -1,8 +1,15 @@
 [← Rotom Desk](../README.md)
 
-# Uso no Hubzy Desktop
+# Uso no Chrome e no Hubzy Desktop
 
-## Instalar ou atualizar
+## Instalar no Chrome
+
+1. Extraia o ZIP da extensão. Se baixou o código completo, use apenas a pasta `extension/`.
+2. Em `chrome://extensions`, ative **Modo do desenvolvedor**, clique em **Carregar sem compactação** e escolha a pasta que contém `manifest.json`.
+3. Abra o jogo em [pokeidle.io/app](https://pokeidle.io/app). Depois de entrar, procure os quatro atalhos acima de Automações. Para testar o Guia sem conta, use o ícone da extensão e **Abrir guia em outra aba**.
+4. Mantenha apenas uma aba do jogo coletando por perfil. Evite duas instalações simultâneas. Uma instalação da loja pode ter outro ID e outro histórico.
+
+## Instalar ou atualizar no Hubzy
 
 1. Extraia o ZIP em uma pasta permanente. No Hubzy, abra **Extensões** e selecione a opção de carregar uma extensão local.
 2. Escolha a pasta que contém o arquivo `manifest.json`. No repositório ela se chama [extension](../extension/).
@@ -10,6 +17,16 @@
 4. Abra uma ferramenta por vez. **Esc** recolhe o painel aberto. No ícone da extensão, escolha quais atalhos ficam visíveis e configure o aviso de Ultra Balls.
 
 Se estiver migrando de **Feira Lab, Shiny Swap e Top 2000 PvP**, preserve as pastas antigas até conferir os dados. Atualizar no mesmo caminho da Feira Lab ajuda a manter a carteira e os índices do perfil. Desative as outras duas extensões para evitar leitores duplicados. Uma instalação em outra pasta pode receber outro identificador. O pacote público começa sem históricos privados e não importa dados das demais extensões por conta própria.
+
+## Guia
+
+**Hunts** aceita o nível do treinador e até 12 espécies diferentes separadas por vírgula. O botão de exemplo só preenche o formulário. Salve o elenco e filtre o alvo. Em **Medir**, informe os totais de uma sessão com um único alvo, incluindo as Coins após custos. O painel mantém até 30 medições por perfil, ordenadas por XP do Pokémon por hora.
+
+**Time** escolhe até cinco integrantes desse elenco. Inclua até cinco espécies rivais para comparar tipos, conferir o posicionamento por alcance e rodar 200 duelos aproximados. A escalação não altera a equipe do jogo.
+
+**Radar** recebe até 30 regras por nome exato, valor unitário, moeda, nota mínima e exigência de shiny. Ao observar a próxima oferta compatível, exibe um aviso por dez segundos e guarda os últimos 30 avisos. Remova a regra pelo ×. Para receber alertas, mantenha o Guia visível na barra, a coleta de anúncios ativa e o jogo conectado. A outra aba serve para consultar e editar o plano. O alerta aparece no jogo.
+
+**Preços** compara as vendas coletadas dos últimos 14 dias em Coins e os anúncios vistos em 24 horas na moeda escolhida. A mediana inclui todas as potências e todos os níveis que passam no filtro. Use a Feira para modelar atributos. Em Gemas o simulador mantém a pensão separada em Coins.
 
 ## Feira
 

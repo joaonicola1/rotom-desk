@@ -56,6 +56,7 @@
           <dt id="pvp-top2000-player-period"></dt><dd data-value="player24h">—</dd>
           <dt id="pvp-top2000-cutoff-period"></dt><dd data-value="cutoff24h">—</dd></dl>
         <p class="small" id="pvp-top2000-deadline"></p>
+        <p class="small">Ao expandir Partidas recentes, você consulta o Tracker do PokéIdle com seu apelido. O histórico fica neste perfil.</p>
         <details class="top2000-tracker">
           <summary id="pvp-top2000-recent">Partidas recentes</summary>
           <p class="small" id="pvp-top2000-tracker-note"></p>
@@ -74,6 +75,7 @@
     toggle.setAttribute('aria-expanded',String(open));
     if (open) void sample();
   }
+  root.querySelector('.top2000-tracker').addEventListener('toggle',()=>void sample());
   toggle.addEventListener('click',()=>setOpen(panel.hidden));
   root.querySelector('#close').addEventListener('click',()=>setOpen(false));
 
@@ -133,7 +135,7 @@
 
   async function refreshTracker(now) {
     const nick = playerName();
-    if (!nick || panel.hidden || document.visibilityState !== 'visible') return;
+    if (!nick || !root.querySelector(".top2000-tracker").open || panel.hidden || document.visibilityState !== 'visible') return;
     const seasonStart = weekStart(now);
     const key = 'pvp-top2000-tracker:' + encodeURIComponent(nick.toLocaleLowerCase()) + ':' + seasonStart;
     const changed = nick !== tracker.nick || seasonStart !== tracker.seasonStart;
@@ -215,7 +217,7 @@
         + sign + format.format(window.pr) + ' PR' + sample + '</span></div>';
     }).join('');
     if (!report) {
-      summary.textContent = 'Tracker · temporada semanal atual';
+      summary.textContent = 'Partidas recentes · Tracker semanal';
       note.textContent = tracker.error ? 'Tracker indisponível. A próxima tentativa será automática.'
         : tracker.fetched ? 'O Tracker ainda não retornou partidas nesta temporada semanal.'
         : 'Consultando o histórico público…';

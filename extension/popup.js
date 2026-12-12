@@ -2,7 +2,7 @@
 const viewsKey='rotomDesk:views';
 const byId=id=>document.getElementById(id);
 const message=text=>{byId('status').textContent=text};
-const tabs=['feira','bolas','pvp'];
+const tabs=['feira','bolas','pvp','guia'];
 const fieldset=document.querySelector('fieldset');
 const api=chrome.storage.local;
 async function load(){

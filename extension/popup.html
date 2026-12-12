@@ -5,19 +5,24 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Rotom Desk · PokéIdle</title>
 <link rel="stylesheet" href="popup.css">
+<script src="support.js" defer></script>
 <script src="popup.js" defer></script>
 </head>
 <body>
-<header><img src="icons/desk-48.png" width="40" height="40" alt=""><h1>Rotom Desk<small>PokéIdle · Hubzy</small></h1><b>v1.0</b></header>
+<header><img src="icons/desk-48.png" width="40" height="40" alt=""><h1>Rotom Desk<small>PokéIdle</small></h1><b>v1.1</b></header>
 <main>
 <section><strong>Barra de ferramentas</strong><p>Escolha os atalhos que aparecem acima de Automações.</p></section>
 <fieldset disabled>
 <label><span>Feira<small>Mercado e simulação em Coins</small></span><input type="checkbox" id="feira"></label>
 <label><span>Bolas<small>Ultra Ball e Beast Ball</small></span><input type="checkbox" id="bolas"></label>
 <label><span>PvP<small>Ranking mensal e partidas</small></span><input type="checkbox" id="pvp"></label>
+<label><span>Guia<small>Hunts, time e alertas de preço</small></span><input type="checkbox" id="guia"></label>
 <label class="limit">Alerta de Ultra Ball<input id="alert" type="number" min="0" max="999999" step="1"></label>
 </fieldset>
 <p>Ocultar um atalho mantém a coleta configurada. Para pausá-la, abra Feira → Coleta.</p>
+<nav><a href="guide.html" target="_blank" rel="noopener">Abrir guia em outra aba ↗</a>
+<a href="privacy.html" target="_blank" rel="noopener">Privacidade</a></nav>
+<a id="coffee" hidden target="_blank" rel="noopener noreferrer">☕ Me pague um café · Apoio opcional</a>
 <footer id="status" role="status">Carregando ajustes…</footer>
 </main>
 </body></html>

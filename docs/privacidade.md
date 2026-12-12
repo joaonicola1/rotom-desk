@@ -1,0 +1,27 @@
+# Privacidade
+
+Versão 1.1.0 · 12 de dezembro de 2026
+
+Rotom Desk é um painel independente para analisar sua progressão no PokéIdle. A extensão atua em `https://pokeidle.io/app*`. O código e a avaliação de preços rodam no dispositivo, sem servidor do desenvolvedor, anúncios ou telemetria.
+
+## Dados usados pelo painel
+
+- O painel lê dados do jogo visíveis na página, como apelido, ranking, partidas, saldos de bolas e anúncios. O apelido separa as medições de PvP e estoque por treinador no perfil local. O Guia salva os elencos, medições e alertas que você cria.
+
+- Ao abrir Partidas recentes no painel PvP, o apelido é enviado ao Tracker do próprio PokéIdle para obter partidas públicas. A consulta se repete com o painel e essa seção abertos e a página visível. Feche a seção para interromper.
+
+- Por padrão, a coleta global fica desligada. Em Feira → Coleta, você pode ativar consultas periódicas pela conexão da sessão com o PokéIdle. A extensão observa mensagens de mercado e guarda campos públicos de anúncios e, se escolhido, vendas em Coins. A coleta continua com a barra recolhida. Desmarque os controles para pausar. A simulação nunca envia ordens de compra ou venda.
+
+- Preferências, observações de mercado, carteira fictícia, alertas e planos são compartilhados entre treinadores do mesmo perfil da extensão. Use perfis separados em computadores compartilhados.
+
+## Armazenamento e exclusão
+
+As permissões de armazenamento local e armazenamento ampliado permitem manter histórico e modelos de simulação no dispositivo. Os anúncios são mantidos por até sete dias. O coletor limita o histórico de vendas a 30 dias, 20 mil registros e 20 MB, dentro do limite geral de 50 MB. Preferências, carteira, medições e outros registros podem permanecer até a remoção. O radar guarda os últimos 30 avisos. Arquivos exportados por você ficam fora da extensão.
+
+Para apagar os dados deste perfil, remova a extensão em Gerenciar extensões do Chrome ou no Hubzy. Exclua separadamente os CSVs baixados. Remover um atalho só muda sua visibilidade.
+
+## Compartilhamento e apoio
+
+Não vendemos dados, não os transferimos a anunciantes nem os usamos para crédito. O uso dos dados segue a política de dados do usuário da Chrome Web Store, incluindo os requisitos de uso limitado. As solicitações necessárias para os recursos do jogo vão ao PokéIdle. Links externos, inclusive o apoio opcional quando disponível, só abrem ao clicar. O provedor escolhido processa o pagamento em seu próprio site. Rotom Desk não recebe dados bancários e todos os recursos são gratuitos.
+
+[Contato e suporte no GitHub](https://github.com/joaonicola1/rotom-desk/issues). Não inclua dados privados em relatos públicos.

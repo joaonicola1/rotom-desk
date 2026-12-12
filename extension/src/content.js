@@ -191,6 +191,7 @@
           <div class="pair screen"><div data-sprite="feira"><small>Anúncios únicos</small><b id="pi-ads">—</b></div><div><small>Vendas em Coins</small><b id="pi-sales">—</b></div></div>
           <div id="pi-types" class="line"></div>
           <p id="pi-time" class="small"></p>
+          <p class="small">Com a coleta ativa, Rotom consulta o mercado do PokéIdle periodicamente pela sessão do jogo, mesmo com o painel fechado. Dados no perfil local. Nenhuma compra real.</p>
           <label><input id="continuous" type="checkbox"> Coleta global de anúncios</label>
           <label><input id="history-enabled" type="checkbox"> Vendas de Pokémon e itens</label>
           <p id="pi-health"></p>

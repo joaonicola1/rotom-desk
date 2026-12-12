@@ -35,7 +35,7 @@
     recheckNext: { pokemon: false, item: false } };
   let task = null, timer = 0, failures = 0, busy = false, apiReady = false, itemQueue = [], idsSet = new Set();
   let enabled = false, modalWasOpen = false;
-  let historyPreferenceSet = false;
+
   let initialLoad = null;
   let responsesSincePrune = 0, lastPruneAt = 0;
 
@@ -209,8 +209,7 @@
     stats.lastSuccessAt = index.lastSuccessAt || null;
     enabled = saved['feiraLab:config']?.enabled !== false
       && (saved[PREF_KEY] === true || (saved[PREF_KEY] === undefined && saved[OLD_PREF_KEY] === true));
-    history.enabled = saved[HISTORY_PREF_KEY] === undefined ? enabled : saved[HISTORY_PREF_KEY] === true;
-    historyPreferenceSet = saved[HISTORY_PREF_KEY] !== undefined;
+    history.enabled = saved[HISTORY_PREF_KEY] === true;
     stats.enabled = enabled;
     stats.history = historySummary();
     // Migrate old refresh preference to global reads and disable native-button polling to avoid competition.
@@ -498,6 +497,8 @@
       }
       if (data.kind === 'history-page') await storeSales(data);
       else await storeRows(data, task);
+      if (data.kind === 'pokemon-page' || data.kind === 'item-page')
+        globalThis.RotomRadar?.observe(data.lines || []);
       if ((data.kind === 'pokemon-page' || data.kind === 'item-page') && data.currency === 'Coins')
         emit('observations', { rows: data.lines || [], observedAt: Date.now(), task: taskKey(task) });
       const previous = task; task = nextTask(previous, data);
@@ -556,9 +557,8 @@
   async function toggle(value) {
     if (initialLoad) await initialLoad;
     enabled = Boolean(value); stats.enabled = enabled;
-    if (enabled && !historyPreferenceSet) { history.enabled = true; historyPreferenceSet = true; }
     try { await set({ [PREF_KEY]: enabled, [OLD_PREF_KEY]: false,
-      ...(historyPreferenceSet ? { [HISTORY_PREF_KEY]: history.enabled, [HISTORY_INDEX_KEY]: history } : {}) }); }
+      [HISTORY_PREF_KEY]: history.enabled }); }
     catch { enabled = false; stats.enabled = false; setState('pausada: armazenamento local'); return; }
     if (enabled) { task ||= firstTask(); setState('ligada; aguardando leitura'); schedule(MIN_MS); }
     else { clearTimeout(timer); busy = false; setState('desligada'); }
@@ -566,7 +566,6 @@
   async function toggleHistory(value) {
     if (initialLoad) await initialLoad;
     history.enabled = Boolean(value);
-    historyPreferenceSet = true;
     await set({ [HISTORY_PREF_KEY]: history.enabled, [HISTORY_INDEX_KEY]: history });
     if (!history.enabled && task?.kind === 'history-page' && !busy) {
       restoreHistoryCursor(task); await set({ [HISTORY_INDEX_KEY]: history });

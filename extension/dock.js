@@ -68,6 +68,11 @@ globalThis.PiTools = (() => {
  'KFYOFYYFFYYOYOKK','KFYOOYYFFYYOYOKK','KFYYOOYYYYOOYOKK','.KFYOOOOOOYYOOK.',
  '.KOFYYYYYYYOOOK.','..KOOOOOOOOOOK..','...KKOOOOOOKK...','.....KKKKKK.....']
  };
+ sprites.guia=[
+ '......KKKK......','.....KFFFFK.....','..KKKKYYYYKKKK..','.KAABKOOOOBAABK.',
+ '.KBLLLKWWKLLLBK.','.KBLLLGKGGGLLBK.','.KBLLGGMKLGLLBK.','.KBLGGLRRMKLLBK.',
+ '.KBLLLKRRMKLLBK.','.KBLLLGKKGLLLBK.','.KBLLGLLLGGLLBK.','.KBLLLLLLLLLLBK.',
+ '.KBAAAAKAAAAABK.','.KKKKKKYKKKKKKK.','....KKKYKKK.....','.......K........'];
  const icon=(key,size=24)=>{
   const paths={};
   sprites[key].forEach((line,y)=>[...line].forEach((c,x)=>{
@@ -144,6 +149,8 @@ globalThis.PiTools = (() => {
  @media(max-width:375px){.head{font-size:12px}.head small{display:none}.screen.pair svg{width:22px;height:22px;margin-right:5px}.tabs button[aria-pressed=true]::before{display:none}.tabs button{font-size:11px}.screen.pair>div+div{padding-left:6px}}
 
 
+ @container (max-width:330px){#toggle svg{width:19px;height:19px}#toggle small{display:none}#toggle{gap:2px;font-size:11px}}
+ @container (max-width:266px){#toggle span{display:none}}
  `;
  const prefsKey='rotomDesk:views';
  const modules=new Map();
@@ -171,10 +178,10 @@ globalThis.PiTools = (() => {
   if(!bar){
    bar=document.createElement('div');bar.id='pi-tools-dock';bar.setAttribute('role','group');bar.setAttribute('aria-label','Rotom Desk');
    const style=document.createElement('style');style.textContent=`
-    #pi-tools-dock{display:flex;gap:4px;flex:none;min-width:0;align-items:center;box-sizing:border-box;background:linear-gradient(#ff8971 0 7px,#dc4851 7px 48%,#531e32 48% 53%,#edd5bd 53%);border-radius:8px;padding:7px;box-shadow:inset 0 0 0 2px var(--mad-linha,#480e1e),inset 0 0 0 4px var(--mad-luz,#f1d3b7),0 3px var(--mad-base,#722c3f),0 5px var(--mad-linha,#480e1e)}
+    #pi-tools-dock{display:flex;container-type:inline-size;gap:4px;flex:none;min-width:0;align-items:center;box-sizing:border-box;background:linear-gradient(#ff8971 0 7px,#dc4851 7px 48%,#531e32 48% 53%,#edd5bd 53%);border-radius:8px;padding:7px;box-shadow:inset 0 0 0 2px var(--mad-linha,#480e1e),inset 0 0 0 4px var(--mad-luz,#f1d3b7),0 3px var(--mad-base,#722c3f),0 5px var(--mad-linha,#480e1e)}
     #pi-tools-dock:not(:has(>div)){display:none}
     html.dir-min:not(.mobile) #pi-tools-dock{flex-direction:column}html.dir-min:not(.mobile) #pi-tools-dock>div{width:100%;flex:auto}
-    body>#pi-tools-dock{position:fixed;right:8px;bottom:10px;width:min(302px,calc(100vw - 16px));z-index:10000}
+    body>#pi-tools-dock{position:fixed;right:8px;bottom:10px;width:min(390px,calc(100vw - 16px));z-index:10000}
     html.modo-imersivo #pi-tools-dock{display:none}
    `;bar.append(style);
    (document.querySelector('#app .col.dir')||document.body).prepend(bar);
@@ -191,12 +198,12 @@ globalThis.PiTools = (() => {
    bar.append(skin);
   }
   host.dataset.rotomTool=key;
-  host.style.order={feira:1,bolas:2,pvp:3}[key];bar.append(host);
+  host.style.order={feira:1,bolas:2,pvp:3,guia:4}[key];bar.append(host);
   function place(){
    if(toggle.getAttribute('aria-expanded')!=='true'||!host.isConnected)return;
    const r=bar.getBoundingClientRect(),w=innerWidth,h=innerHeight;
    const below=h-r.bottom>Math.min(360,h*.55),above=!below&&r.top>h*.5;
-   panel.style.right=Math.max(8,Math.min(w-panel.offsetWidth-8,w-r.right))+'px';
+   panel.style.right='clamp(8px,'+Math.max(8,w-r.right)+'px, max(8px, 100vw - 422px))';
    panel.style.top=above?'auto':(below?r.bottom+12:8)+'px';
    panel.style.bottom=above?(h-r.top+9)+'px':'auto';
    panel.style.maxHeight=Math.max(80,(above?r.top:below?h-r.bottom:h)-30)+'px';
@@ -210,10 +217,13 @@ globalThis.PiTools = (() => {
    place();
   });
   const ac=new AbortController(),opts={signal:ac.signal};
+  const layout=new ResizeObserver(place);
+  layout.observe(bar);
+  layout.observe(panel);
   window.addEventListener('resize',place,opts);
   document.addEventListener('scroll',place,{...opts,capture:true,passive:true});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&toggle.getAttribute('aria-expanded')==='true'){closeSelf();toggle.focus()}},opts);
-  new MutationObserver((_,obs)=>{if(!host.isConnected){ac.abort();obs.disconnect();if(modules.get(key)?.host===host)modules.delete(key);applyViews()}}).observe(bar,{childList:true});
+  new MutationObserver((_,obs)=>{if(!host.isConnected){ac.abort();layout.disconnect();obs.disconnect();if(modules.get(key)?.host===host)modules.delete(key);applyViews()}}).observe(bar,{childList:true});
  }
  return {css,mount};
 })();

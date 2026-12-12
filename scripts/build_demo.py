@@ -11,7 +11,7 @@ def url(f,mime):
     return 'data:image/'+mime+';base64,'+base64.b64encode(f.read_bytes()).decode()
 
 manifest=json.loads(text(ext/'manifest.json'))
-assets={'data/'+name+'.json':json.loads(text(ext/'data'/(name+'.json'))) for name in ['sales','model']}
+assets={'data/'+name+'.json':json.loads(text(ext/'data'/(name+'.json'))) for name in ['sales','model','dex']}
 parts=[]
 for file in manifest['content_scripts'][-1]['js']:
     if file=='src/local-seed.js':

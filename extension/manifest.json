@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "Rotom Desk",
   "short_name": "Rotom Desk",
-  "version": "1.0.0",
-  "description": "Painel para PokéIdle no Hubzy. Acompanhe vendas, simule revendas em Coins, meça o consumo de bolas e consulte o ranking mensal de PvP.",
+  "version": "1.1.0",
+  "description": "Painel para PokéIdle. Planeje hunts e times, simule revendas, acompanhe preços, estoque de bolas e ranking PvP.",
   "permissions": [
     "storage",
     "unlimitedStorage"
@@ -50,7 +50,9 @@
         "src/global-market-protocol.js",
         "src/global-market-scheduler.js",
         "src/global-market-collector.js",
-        "src/content.js"
+        "src/content.js",
+        "src/guide/engine.js",
+        "src/guide/panel.js"
       ],
       "run_at": "document_idle"
     }
@@ -59,7 +61,8 @@
     {
       "resources": [
         "data/model.json",
-        "data/sales.json"
+        "data/sales.json",
+        "data/dex.json"
       ],
       "matches": [
         "https://pokeidle.io/*"
