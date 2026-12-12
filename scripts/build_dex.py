@@ -16,15 +16,12 @@ for line in chart.splitlines():
     assert len(cells) == 18
     matrix.append([float(x.strip().replace(',', '.') or 1) for x in cells])
 assert len(matrix) == 18 and matrix[3][12] == 2 and matrix[3][8] == 2
-hunts = {h['especies'][0]['pokeId']: h for h in data['hunts'] if len(h['especies']) == 1}
 dex = []
 for p in data['especies']:
-    h = hunts.get(p['pokeId'])
     moves = sorted({types.index(m['type']) for m in p['attacks'] if m['type'] in types and m['power'] > 0})
     dex.append(dict(name=p['name'], types=[types.index(t) for t in (p['type1'], p['type2']) if t],
                     stats=[p['base'+k] for k in ['Hp','Atk','Def','SpAtk','SpDef','Speed']],
-                    moves=moves, level=h['nivel'] if h else 0, xp=h['especies'][0]['xp'] if h else 0,
-                    outland=2000 <= p['dex'] < 3000))
+                    moves=moves))
 output = dict(asOf=data['geradoEm'], matrix=matrix, dex=dex)
 (root/'extension/data/dex.json').write_text(json.dumps(output, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
-print(len(dex), 'species,', len(hunts), 'hunts')
+print(len(dex), 'species')

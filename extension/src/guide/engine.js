@@ -3,46 +3,14 @@
 globalThis.RotomGuide = (() => {
   const types = 'Normal Fogo Água Planta Elétrico Gelo Lutador Veneno Terra Voador Psíquico Inseto Rocha Fantasma Dragão Sombrio Aço Fada'.split(' ');
   const normalize = s => String(s ?? '').trim().normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
-  const amplified = x => x === 0 || x === 1 ? x : x < 1 ? x / 1.5 : 1 + (x - 1) * 1.5;
-  function matchup(p, q, matrix, hunt = false) {
-    const factor = Math.max(...p.moves.map(t => q.types.reduce((m,k) => m * matrix[t][k],1)));
-    return hunt ? amplified(factor) : factor;
+  function matchup(p, q, matrix) {
+    return Math.max(...p.moves.map(t => q.types.reduce((m,k) => m * matrix[t][k],1)));
   }
 
   function range(p) {
     const [hp,atk,,sp] = p.stats;
     const gap = sp - Math.max(hp,atk);
     return gap <= 0 ? 1 : gap < 25 ? 2 : gap < 50 ? 3 : 4;
-  }
-
-  // Compare species at equal development. This is a screening score, not server DPS.
-  function hunts(team,data,level,goal,query = '') {
-    const matches = [];
-    const term = normalize(query);
-    for (const q of data.dex) {
-      if (!q.level || q.level > level || (goal === 'shiny' && q.outland) || !normalize(q.name).includes(term)) continue;
-      let best;
-      for (const p of team) {
-        const hit = matchup(p,q,data.matrix,true);
-        if (!hit) continue;
-        const risk = matchup(q,p,data.matrix,true);
-        const offense = Math.max(p.stats[1]/q.stats[2],p.stats[3]/q.stats[4]);
-        const speed = hit * offense / (q.stats[0] * q.level);
-        const score = goal === 'shiny' ? speed : q.xp * speed / Math.max(1,risk);
-        if (!best || best.score < score) best = {p,q,hit,risk,score};
-      }
-      if (best) matches.push(best);
-    }
-    return matches.sort((a,b) => b.score - a.score || b.q.xp - a.q.xp);
-  }
-
-  function sample({minutes,xp,coins,attempts,boost},outland) {
-    if (![minutes,xp,coins,attempts].every(Number.isFinite) || minutes <= 0 ||
-        xp < 0 || attempts < 0 || !Number.isInteger(attempts)) return null;
-    const hour = 60/minutes;
-    if (![xp*hour,coins*hour,attempts*hour].every(Number.isFinite)) return null;
-    return {xp:xp*hour, coins:coins*hour, attempts:attempts*hour,
-      chance:outland ? 0 : -Math.expm1(attempts*hour * Math.log1p(-1/(boost ? 12000 : 24000)))};
   }
 
   function coverage(team,matrix) {
@@ -147,6 +115,6 @@ globalThis.RotomGuide = (() => {
       : gross*15/100;
     return {after:Math.floor(gross-fee),pension:pokemon?100000*days:0};
   }
-  return {types,normalize,matchup,range,hunts,sample,coverage,squad,duel,label,matches,watch,prices,net};
+  return {types,normalize,matchup,range,coverage,squad,duel,label,matches,watch,prices,net};
 })();
 if (typeof module !== 'undefined') module.exports=globalThis.RotomGuide;

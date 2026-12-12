@@ -15,29 +15,12 @@ test('catálogo e matriz de tipos completos',()=>{
   assert.equal(data.matrix.length,18);
   assert.ok(data.matrix.every(row=>row.length===18 && row.every(n=>[0,.5,1,2].includes(n))));
   assert.equal(new Set(data.dex.map(x=>x.name)).size,1248);
-  assert.equal(data.dex.filter(x=>x.level>0).length,1031);
+  assert.ok(data.dex.every(x=>!('xp' in x || 'outland' in x || 'level' in x)));
   assert.ok(data.dex.every(p=>p.stats.length===6 && p.moves.length && p.types.length && p.stats.every(x=>x>0)));
 });
-test('efetividade dupla é amplificada apenas na hunt',()=>{
+test('o confronto de tipos considera os dois tipos do defensor no PvP',()=>{
   assert.equal(G.matchup(plant,rock,data.matrix),4);
-  assert.equal(G.matchup(plant,rock,data.matrix,true),5.5);
-  assert.equal(G.matchup(p('Diglett'),p('Gyarados'),data.matrix,true),0);
-});
-test('nível e shiny filtram alvos antes da classificação',()=>{
-  assert.equal(G.hunts([plant],data,59,'xp','Onix').length,0);
-  assert.equal(G.hunts([plant],data,60,'xp','ONIX')[0].q.name,'Onix');
-  assert.ok(G.hunts([plant],data,150,'xp').some(r=>r.q.outland));
-  assert.ok(!G.hunts([plant],data,150,'shiny').some(r=>r.q.outland));
-});
-test('um shiny por tentativa é distinto de captura, respeita boost e área',()=>{
-  const input={minutes:60,xp:300,coins:-100,attempts:1};
-  const r=G.sample(input,false);
-  assert.equal(r.coins,-100);
-  assert.ok(Math.abs(r.chance-1/24000)<1e-10);
-  assert.ok(Math.abs(G.sample({...input,boost:true},false).chance-1/12000)<1e-10);
-  assert.equal(G.sample(input,true).chance,0);
-  assert.equal(G.sample({...input,minutes:0},false),null);
-  assert.equal(G.sample({...input,attempts:0.5},false),null);
+  assert.equal(G.matchup(p('Diglett'),p('Gyarados'),data.matrix),0);
 });
 test('alcance por espécie respeita limites de 1, 25 e 50 pontos',()=>{
   for(const [gap,range] of [[0,1],[1,2],[24,2],[25,3],[49,3],[50,4]])

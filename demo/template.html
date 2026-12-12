@@ -28,7 +28,7 @@ figure{margin:15px 0 0}figcaption{font-size:12px;color:#fff9e6;text-shadow:1px 1
 <div class="title"><img src="@@ICON@@" alt=""><div><h1>Rotom Desk</h1><span>PokéIdle · Demonstração offline</span></div></div>
 <div id="preview">
 <b>Experimente os quatro atalhos</b>
-<p>No Guia, monte um time e compare hunts. Na Feira, compare os preços de venda por unidade. Em Bolas, simule uma queda no estoque e veja a autonomia mudar. Em PvP, confira a distância até a vaga 2.000.</p>
+<p>No Guia, monte um time e compare os confrontos. Na Feira, compare os preços de venda por unidade. Em Bolas, simule uma queda no estoque e veja a autonomia mudar. Em PvP, confira a distância até a vaga 2.000.</p>
 <button class="demo" id="use">Usar 50 Ultra Balls</button><button class="demo" id="reset">Reiniciar</button>
 <p class="hint" id="hint">Dados de exemplo em memória. A captura abaixo é ilustrativa.</p>
 </div>
@@ -43,7 +43,7 @@ const assets=@@ASSETS@@;
 const activeShadow=Element.prototype.attachShadow;
 Element.prototype.attachShadow=function(opts){return activeShadow.call(this,{...opts,mode:'open'})};
 const now=Date.now(),hour=3600000,db={},listeners=[];
-db['rotom:plan']={pool:['Venusaur','Magneton','Gyarados','Arcanine','Alakazam','Onix'],level:100,rivals:['Charizard','Rhyhorn','Blastoise','Gengar','Jolteon'],samples:[]};
+db['rotom:plan']={pool:['Venusaur','Magneton','Gyarados','Arcanine','Alakazam','Onix'],rivals:['Charizard','Rhyhorn','Blastoise','Gengar','Jolteon']};
 const auto={version:1,enabled:true,itemsEnabled:true,options:{roiTarget:.15},wallet:84725000,reserved:0,realizedProfit:125000,positions:{},ledger:[]};
 for(const [name,count,cost,ref] of [['Leaf Stone',4,40000,62000],['Water Stone',2,150000,225000]]){
  const id='demo-'+name;

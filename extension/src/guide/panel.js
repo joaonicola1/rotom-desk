@@ -14,11 +14,11 @@
   const factor = x => '×' + x.toLocaleString('pt-BR',{maximumFractionDigits:2});
   const time = t => new Date(t).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
   const saved = await db.get([PLAN,RULES,LOG]);
-  let plan = saved[PLAN] || {level:1,pool:[],rivals:[],samples:[]};
+  let plan = saved[PLAN] || {pool:[],rivals:[]};
   let rules = saved[RULES] || [], log = saved[LOG] || {seen:[],hits:[]};
-  let data, names, tab = 'hunt', timer;
+  let data, names, tab = 'team', timer;
   const save = () => db.set({[PLAN]:plan}).catch(()=>notice('Não foi possível salvar este plano.'));
-  const buttons = {hunt:'Hunts',team:'Time',radar:'Radar',price:'Preços'};
+  const buttons = {team:'Time',radar:'Radar',price:'Preços'};
   root.innerHTML = `
   <style>${PiTools.css}
     .standalone{position:static;width:100%;max-height:none}
@@ -68,7 +68,7 @@
     if(!open()) $('toggle').click(); else render();
   };
   function badge() {
-    if(!standalone) $('pi-mini').textContent=rules.length ? rules.length+(rules.length===1?' alerta':' alertas') : 'Hunts';
+    if(!standalone) $('pi-mini').textContent=rules.length ? rules.length+(rules.length===1?' alerta':' alertas') : 'Time';
   }
   if(!standalone) PiTools.mount(host,root,'guia','Guia','Rotom Desk · Guia do treinador');
   badge();
@@ -96,10 +96,10 @@
     if(changes[RULES]) { rules=changes[RULES].newValue||[]; badge(); }
     if(changes[LOG]) log=changes[LOG].newValue||{seen:[],hits:[]};
     if(changes[PLAN]){
-      const next=changes[PLAN].newValue||{level:1,pool:[],rivals:[],samples:[]};
+      const next=changes[PLAN].newValue||{pool:[],rivals:[]};
       const remote=JSON.stringify(plan)!==JSON.stringify(next);
       plan=next;
-      if(remote && open() && (tab==='team'||tab==='hunt')){
+      if(remote && open() && tab==='team'){
         if(!root.activeElement?.matches('input,textarea,select')) render();
         else notice('O plano mudou em outra aba. Reabra esta seção para atualizar.');
       }
@@ -108,7 +108,7 @@
   });
 
   try{
-    data=await (await fetch(chrome.runtime.getURL('data/dex.json'))).json();
+    data=await RotomPicker.load();
     names=new Map(data.dex.map(p=>[G.normalize(p.name),p]));
   }catch{
     $('view').textContent='Não foi possível carregar a Pokédex local. Recarregue a página.';
@@ -122,102 +122,80 @@
     for(const key of Object.keys(buttons)) $(key).setAttribute('aria-pressed',String(key===tab));
     $('view').replaceChildren();
     root.querySelector('.inside').scrollTop=0;
-    if(tab==='team' || tab==='hunt') roster();
-    if(tab==='team') teamView();
-    if(tab==='hunt') huntView();
+    if(tab==='team'){roster();teamView();}
     if(tab==='radar') radarView();
     if(tab==='price') priceView();
   }
   function roster(){
+    const draft={pool:[...plan.pool],rivals:[...plan.rivals]};
+    const limits={pool:12,rivals:5};
+    let side='pool';
     $('view').innerHTML=`
-    <details ${plan.pool.length?'':'open'}>
+    <details id="roster" ${plan.pool.length?'':'open'}>
       <summary>Meu elenco · ${plan.pool.length} de 12</summary>
-      <p>Digite nomes separados por vírgulas. Use até cinco rivais para comparar o time.</p>
-      <label>Pokémon disponíveis<textarea id="pool" maxlength="650" placeholder="Venusaur, Magneton, Gyarados">${esc(plan.pool.join(', '))}</textarea></label>
-      <label>Rivais<textarea id="rivals" maxlength="320" placeholder="Charizard, Blastoise">${esc(plan.rivals.join(', '))}</textarea></label>
+      <div class="rd-sides"><button id="pool"></button><button id="rivals"></button></div>
+      <div id="chips" class="rd-chips"></div>
+      <div id="scope" class="rd-scope" ${standalone?'hidden':''}>
+        <label><input id="mine" type="checkbox"> Só os meus visíveis</label>
+        <button id="import-team">Adicionar equipe</button>
+      </div>
+      <label for="lookup">Buscar na Pokédex por nome ou tipo</label>
+      <input type="search" id="lookup" placeholder="Ex. Magneton ou Elétrico" maxlength="80">
+      <span id="selection-note" role="status" class="rd-note"></span>
       <div class="buttons"><button id="apply" class="action">Salvar elenco</button><button id="example">Ver exemplo</button></div>
+      <small>${standalone?'O elenco salvo também aparece no jogo.':'A Pokédex contém todas as espécies. O filtro pessoal lê a equipe e a página aberta do depósito, sem mudar seu time.'}</small>
     </details><div id="body"></div>`;
+    function hint(text=''){ $('selection-note').textContent=text; }
+    function paint(){
+      for(const key of Object.keys(limits)){
+        $(key).textContent=(key==='pool'?'Meu elenco':'Rivais')+' · '+draft[key].length+'/'+limits[key];
+        $(key).setAttribute('aria-pressed',String(key===side));
+      }
+      $('scope').hidden=standalone||side==='rivals';
+      $('chips').replaceChildren();
+      for(const name of draft[side]){
+        const b=document.createElement('button');
+        b.textContent=name+' ×';b.setAttribute('aria-label','Remover '+name);
+        b.onclick=()=>{toggle(name);picker.repaint();};
+        $('chips').append(b);
+      }
+    }
+    function toggle(name){
+      hint();
+      const group=draft[side];
+      if(group.includes(name))group.splice(group.indexOf(name),1);
+      else if(group.length>=limits[side])hint('Limite de '+limits[side]+'. Remova uma espécie antes de adicionar outra.');
+      else group.push(name);
+      paint();
+    }
+    const picker=RotomPicker.mount($('lookup'),data.dex,{multi:true,chosen:()=>draft[side],onPick:toggle});
+    function switchSide(key){
+      side=key;hint();paint();picker.reset(side==='pool' && $('mine').checked);
+    }
+    for(const key of Object.keys(limits))$(key).onclick=()=>switchSide(key);
+    $('mine').onchange=()=>switchSide('pool');
+    $('roster').ontoggle=()=>{if($('roster').open)switchSide(side);};
+    $('import-team').onclick=()=>{
+      picker.reset($('mine').checked);
+      const team=picker.team();
+      if(!team.length)return hint('Nenhuma espécie reconhecida. Expanda a Equipe no jogo e tente novamente.');
+      const combined=[...new Set([...draft.pool,...team])];
+      if(combined.length>limits.pool)return hint('Faltam vagas no elenco. Remova uma espécie e tente novamente.');
+      draft.pool=combined;paint();picker.repaint();hint('Equipe incluída. Clique em Salvar elenco para confirmar.');
+    };
     $('example').onclick=()=>{
-      $('pool').value='Venusaur, Magneton, Gyarados, Arcanine, Alakazam, Onix';
-      $('rivals').value='Charizard, Blastoise, Rhyhorn, Gengar, Jolteon';
-      notice('Exemplo preenchido. Salve para usar com o nível de treinador escolhido.');
+      draft.pool=['Venusaur','Magneton','Gyarados','Arcanine','Alakazam','Onix'];
+      draft.rivals=['Charizard','Blastoise','Rhyhorn','Gengar','Jolteon'];
+      $('mine').checked=false;switchSide('pool');hint('Exemplo preenchido. Salve para usar.');
     };
     $('apply').onclick=()=>{
-      const next={};
-      for(const key of ['pool','rivals']){
-        const list=$(key).value.split(/[,;\n]+/).map(n=>n.trim()).filter(Boolean);
-        const unknown=list.filter(n=>!find(n));
-        if(unknown.length) return notice('Confira os nomes na Pokédex · '+unknown.join(', '));
-        next[key]=[...new Set(list.map(n=>find(n).name))];
-      }
-      if(!next.pool.length || next.pool.length>12 || next.rivals.length>5)
-        return notice('Escolha 1 a 12 espécies no elenco e até 5 rivais.');
-      Object.assign(plan,next);
+      if(!draft.pool.length)return hint('Escolha pelo menos uma espécie para o elenco.');
+      Object.assign(plan,draft);
       save();render();
     };
+    paint();
   }
 
-  function huntView(){
-    $('body').innerHTML=`
-      <div class="fields">
-        <label>Nível do treinador<input type="number" min="1" max="10000000" id="level" value="${plan.level}"></label>
-        <label>Objetivo<select id="goal"><option value="xp">XP e resistência</option><option value="shiny">Shiny · velocidade</option></select></label>
-      </div>
-      <label>Filtrar alvo<input id="search" maxlength="80" placeholder="Ex. Onix"></label>
-      <div id="routes"></div>
-      <div id="measure"></div>
-      <div id="samples"></div>
-      <details><summary>Como comparar</summary><p>Triagem por tipos, atributos base e nível do alvo. XP pesa a recompensa por abate e o risco de contra-ataque. Para shiny priorizamos alvos frágeis fora da Outland. Tipo do golpe mais favorável, sem considerar recargas, TMs e bônus.</p>
-      <p>Catálogo de 19/10/2026. Confira o desbloqueio no mapa. Compare sessões com os mesmos bônus. A chance por hora é de ver pelo menos um shiny, sem garantia de captura.</p></details>`;
-    function routes(){
-      const pool=selection('pool');
-      if(!pool.length) return;
-      const level=$('level').valueAsNumber;
-      if(!$('level').checkValidity() || !level) { $('routes').textContent='Informe o nível do treinador.';return; }
-      const hunts=G.hunts(pool,data,level,$('goal').value,$('search').value).slice(0,6);
-      $('routes').innerHTML='<h3>Para testar no mapa</h3>'+ (hunts.map(({p,q,hit,risk},i)=>`
-        <div class="line"><div><b>${esc(q.name)} · Nv ${fmt(q.level)}</b><small>${esc(p.name)} ${factor(hit)} · recebe ${factor(risk)}</small></div>
-        <button data-record="${i}">Medir</button></div>`).join('')||'<p>Sem alvos nesse filtro e nível.</p>');
-      root.querySelectorAll('[data-record]').forEach(btn=>btn.onclick=()=>measure(hunts[btn.dataset.record]));
-    }
-    $('level').oninput=routes;
-    $('level').onchange=()=>{
-      if($('level').checkValidity() && $('level').valueAsNumber){plan.level=$('level').valueAsNumber;save();}
-    };
-    $('goal').onchange=routes;$('search').oninput=routes;
-    routes();samples();
-  }
-
-  function measure({p,q}){
-    $('measure').innerHTML=`<div class="result"><b>${esc(p.name)} contra ${esc(q.name)}</b>
-    <p>Use uma sessão só deste alvo. Preencha os totais do período.</p>
-    <div class="fields">
-    <label>Minutos<input id="minutes" type="number" min="0.1" step="any" value="10"></label>
-    <label>XP do Pokémon<input id="xp" type="number" min="0" required></label>
-    <label>Coins líquidas<input id="coins" type="number" required></label>
-    <label>Bolas lançadas<input id="attempts" type="number" min="0" value="0"></label></div>
-    <label><input type="checkbox" id="boost"> Shiny Boost</label>
-    <button class="action" id="record">Comparar sessão</button></div>`;
-    $('xp').focus();
-    $('record').onclick=()=>{
-      const stats=G.sample({minutes:$('minutes').valueAsNumber,xp:$('xp').valueAsNumber,
-        coins:$('coins').valueAsNumber,attempts:$('attempts').valueAsNumber,boost:$('boost').checked},q.outland);
-      if(!stats || !$("minutes").checkValidity()){$('measure').querySelector('p').textContent='Confira os quatro números da sessão.';return;}
-      plan.samples=[{...stats,name:p.name+' → '+q.name,minutes:$('minutes').valueAsNumber,at:Date.now()},...plan.samples].slice(0,30);
-      save();$('measure').replaceChildren();samples();
-    };
-  }
-  function samples(){
-    if(!plan.samples.length) return;
-    $('samples').innerHTML='<h3>Sessões por XP/h</h3>'+[...plan.samples].sort((a,b)=>b.xp-a.xp).map(s=>`
-      <div class="line"><div><b>${esc(s.name)} · ${fmt(s.xp)} XP/h</b>
-      <small>${fmt(s.coins)} Coins/h · ${(100*s.chance).toFixed(2)}% shiny/h</small>
-      <small>${time(s.at)} · ${s.minutes} min</small></div>
-      <button data-del="${s.at}" aria-label="Remover medição">×</button></div>`).join('');
-    root.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{
-      plan.samples=plan.samples.filter(s=>s.at!==Number(b.dataset.del));save();render();
-    });
-  }
   function teamView(){
     const pool=selection('pool'), rivals=selection('rivals');
     if(!pool.length) return;
@@ -259,12 +237,23 @@
     });
   }
   function filterFields(){
-    return `<label>Espécie ou item<input id="name" maxlength="100" placeholder="Magneton ou Leaf Stone"></label>
+    return `<label>Espécie ou item<input id="name" maxlength="100" placeholder="Buscar Pokémon ou item"></label>
     <div class="fields">
       <label>Moeda<select id="currency"><option>Coins</option><option>Gemas</option></select></label>
       <label>Nota mínima<input id="note" type="number" min="0" step="0.001" placeholder="Opcional"></label>
     </div>
     <label><input id="shiny" type="checkbox"> Somente shiny</label>`;
+  }
+  function marketPicker(){
+    const input=$('name');
+    const items=['Leaf Stone','Water Stone','Fire Stone','Earth Stone','Enigma Stone'];
+    const picker=RotomPicker.mount(input,data.dex,{items});
+    const key='feira-lab:history:v1:index';
+    db.get(key).then(records=>{
+      if(!input.isConnected)return;
+      for(const r of records[key]?.recent||[]) if(r.kind==='item' && r.name) items.push(r.name);
+      picker.addItems(items);
+    }).catch(()=>{});
   }
   function rule(){
     return {name:$('name').value.trim(),currency:$('currency').value,shiny:$('shiny').checked,note:$('note').valueAsNumber||0};
@@ -276,6 +265,7 @@
       <p id="collection"></p><div id="rules"></div>
       <h3>Últimos alertas</h3><div id="hits"></div>
       <small>Avisos locais por preço observado no jogo. A oferta pode ter saído. O Radar não compra nem entra no sorteio.</small>`;
+    marketPicker();
     db.get('feiraLab:global-enabled').then(d=>{
       if($('collection')) $('collection').textContent=d['feiraLab:global-enabled']?
         'Coleta configurada. Mantenha o jogo conectado.':'Para receber avisos, ative a coleta global em Feira → Coleta.';
@@ -320,6 +310,7 @@
         <label>Preço de venda<input id="ask" type="number" min="1"></label>
       </div><div id="net"></div>
       <small>Valores por unidade na moeda selecionada. Comissão estimada com arredondamento conservador. Pensão de Pokémon sempre em Coins.</small>`;
+    marketPicker();
     let last=null;
     function net(){
       const pokemon=$('kind').selectedIndex===0, currency=$('currency').value;

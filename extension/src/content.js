@@ -348,6 +348,10 @@
       shadow.querySelector('#' + id).addEventListener('input', evaluateManual);
       shadow.querySelector('#' + id).addEventListener('change', evaluateManual);
     }
+    globalThis.RotomPicker?.load().then(data=>{
+      const field=shadow.querySelector('#species');
+      if(field?.isConnected) RotomPicker.mount(field,data.dex);
+    }).catch(()=>setStatus('Não foi possível carregar as sugestões de espécies.'));
     PiTools.mount(host,shadow,'feira','Feira','Rotom Desk · Simulação');
     lastAutoRenderKey = '';
     renderAutoStatus();
