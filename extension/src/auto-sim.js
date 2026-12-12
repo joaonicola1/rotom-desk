@@ -3,18 +3,18 @@
 const AutoSim = (() => {
   const Stones = globalThis.__RotomStones ??
     (typeof module !== 'undefined' ? require('./stone-market.js') : null);
+  const Trials = globalThis.__RotomTrials ??
+    (typeof module !== 'undefined' ? require('./market-trials.js') : null);
   const KEY = 'feiraLab:auto-sim:v1', MAX_LEDGER = 5000, HOLD_MS = 120000, DRAW_MS = 3000, DAY = 86400000;
-  const DEFAULTS = Object.freeze({ startingWallet: 90000000, participants: 5, resaleChance: .35, roiTarget: .15,
-    resaleDelayMs: DAY, paidDays: 3, seed: 'feira-lab-2026' });
+  const DEFAULTS = Object.freeze({ startingWallet: 90000000, participants: 5, roiTarget: .15,
+    paidDays: 3, seed: 'feira-lab-2026' });
   const hash = value => { let h = 2166136261; for (const c of String(value)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
   const random = value => hash(value) / 4294967296;
   const floor = value => Math.floor(Math.max(0, value));
   const cleanOptions = value => {
     const merged = { ...DEFAULTS, ...value };
     return { ...merged, participants: Math.max(1, Math.min(100, Math.floor(Number(merged.participants) || 5))),
-      resaleChance: Math.max(0, Math.min(1, Number(merged.resaleChance))),
       roiTarget: [0.05, 0.10, 0.15, 0.20].includes(Number(merged.roiTarget)) ? Number(merged.roiTarget) : 0.15,
-      resaleDelayMs: Math.max(0, Math.floor(Number(merged.resaleDelayMs) || DAY)),
       paidDays: Math.max(1, Math.min(30, Math.floor(Number(merged.paidDays) || 3))),
       itemUnits: Math.max(1, Math.min(100, Math.floor(Number(merged.itemUnits) || 1))),
       itemCooldownMs: 30 * 60000,
@@ -24,17 +24,20 @@ const AutoSim = (() => {
     candidates: {}, attempted: {}, comparables: {}, itemComparables: {}, itemCooldowns: {}, positions: {},
     itemsEnabled: true, ledger: [], rejections: {}, realizedProfit: 0, options: { ...cfg } });
 
-  function createEngine({ Core, model, sales, storage, getStoneSales = async () => new Map(), options = {} } = {}) {
+  function createEngine({ Core, model, sales, storage, getStoneSales = async () => new Map(), options = {}, strategy = null, tape = null } = {}) {
     if (!Core || !model || !Array.isArray(sales) || !storage?.get || !storage?.set)
       throw new TypeError('createEngine exige Core, model, sales e storage get/set.');
     let cfg = cleanOptions(options), state = freshState(cfg), loaded = false, dirty = false, queue = Promise.resolve();
+    const storageKey=strategy ? Trials.key(strategy) : KEY;
+    const margin=(p,now)=>strategy?.id==='dynamic' ? tape?.margin(p,now) : (strategy?.roi ?? cfg.roiTarget);
     let ledgerIds = new Set();
     let stoneSales = new Map();
     const stoneChecks = new Map();
     const index = Core.buildIndex(sales);
     const serial = fn => { const result = queue.then(fn); queue = result.catch(() => {}); return result; };
     const save = async () => { if (!dirty) return; state.options = { ...cfg }; state.updatedAt = Date.now();
-      await storage.set({ [KEY]: structuredClone(state) }); dirty = false; };
+      const copy={...state,comparables:{},itemComparables:{}};
+      await storage.set({ [storageKey]: structuredClone(copy) }); dirty = false; };
     const record = (type, fields, at) => {
       const id = `${type}:${fields.listingId || fields.positionId}:${at}`;
       if (ledgerIds.has(id)) return;
@@ -103,21 +106,23 @@ const AutoSim = (() => {
       const distinct = [...new Map(comparable.map(item => [String(item.listingId), item])).values()];
       if (distinct.length < cfg.minItemComparables)
         return reject(`só ${distinct.length} anúncios Coins válidos; mínimo ${cfg.minItemComparables}`);
+      const roi=margin(row,now);
+      if (roi==null) return reject('liquidez insuficiente para a carteira dinâmica');
       const asks = distinct.map(item => Number(item.price));
       const cheapest = Math.min(...asks), p25 = percentile(asks, .25);
       let resale = floor(Math.min(cheapest, p25, old?.resale ?? Infinity));
       let proof=null;
       if (Stones.isStone(row.itemName)) {
         if (!stoneChecks.has(itemId)) stoneChecks.set(itemId,Stones.evidence(stoneSales,row,now));
-        proof=Stones.evaluate(stoneChecks.get(itemId),Number(row.price),cfg.roiTarget,resale);
+        proof=Stones.evaluate(stoneChecks.get(itemId),Number(row.price),roi,resale);
         if (!proof.pass) return reject(proof.why || proof.p25<resale ? 'Pedras · '+proof.reason
-          : `sem margem mínima de ${Math.round(cfg.roiTarget * 100)}% após comissão`);
+          : `sem margem mínima de ${Math.round(roi * 100)}% após comissão`);
         resale=proof.resale;
       }
-      const maxBuy = floor(.85 * resale / (1 + cfg.roiTarget));
+      const maxBuy = floor(.85 * resale / (1 + roi));
       const unitCost = Number(row.price);
-      if (unitCost > maxBuy || floor(.85 * resale) - unitCost < Math.ceil(unitCost * cfg.roiTarget))
-        return reject(`sem margem mínima de ${Math.round(cfg.roiTarget * 100)}% após comissão`);
+      if (unitCost > maxBuy || floor(.85 * resale) - unitCost < Math.ceil(unitCost * roi))
+        return reject(`sem margem mínima de ${Math.round(roi * 100)}% após comissão`);
       if (state.itemCooldowns[itemId] > now) return reject('cooldown de 30 min após venda');
       if (Object.values(state.positions).some(p => p.kind === 'item' && p.itemId === itemId
         && ['inventory','expired-inventory'].includes(p.status))) return reject('já existe estoque virtual deste item');
@@ -127,10 +132,11 @@ const AutoSim = (() => {
       const quantity = Math.min(cfg.itemUnits, Number(row.quantity), Math.floor(available / unitCost));
       if (quantity < 1) return reject('saldo virtual insuficiente');
       const profit = floor(.85 * resale * quantity) - unitCost * quantity;
-      if (profit < Math.ceil(unitCost * quantity * cfg.roiTarget))
-        return reject(`margem agregada abaixo de ${Math.round(cfg.roiTarget * 100)}%`);
+      if (profit < Math.ceil(unitCost * quantity * roi))
+        return reject(`margem agregada abaixo de ${Math.round(roi * 100)}%`);
       return { listingId: id, kind: 'item', itemId, itemName: row.itemName || `Item ${itemId}`,
         category: row.category || null, price: unitCost, quantity, stock: Number(row.quantity), resale,
+        roi, ahead:distinct.filter(r=>r.price<=resale).reduce((n,r)=>n+Number(r.quantity),0),
         p25, cheapest, reserve: unitCost * quantity, projectedNet: profit,
         retainedUntil: retained,
         observedAt: old?.retainedUntil === retained ? old.observedAt : now, seed: cfg.seed,
@@ -188,7 +194,7 @@ const AutoSim = (() => {
     }
     async function hydrate() {
       if (loaded) return;
-      const old = (await storage.get(KEY))?.[KEY];
+      const old = (await storage.get(storageKey))?.[storageKey];
       if (old?.version === 1 && Number.isFinite(old.wallet)) {
         cfg = cleanOptions(old.options || cfg);
         state = { ...freshState(cfg), ...old, options: { ...cfg }, candidates: old.candidates || {},
@@ -196,10 +202,28 @@ const AutoSim = (() => {
         // Persisted asks are historical after a reload; only the next live response can renew competition.
         state.comparables = {}; state.itemComparables = {}; dirty = true;
       }
+      if (strategy) cfg.roiTarget=strategy.roi ?? .15;
+      if (!state.evidenceStart) {
+        state.evidenceStart=Date.now();
+        for (const p of Object.values(state.positions)) {
+          if (p.status==='sold-virtual') continue;
+          delete p.saleScheduled;
+          delete p.saleAt;
+          p.quotedAt=state.evidenceStart;
+          if (p.kind!=='item') p.kind='pokemon';
+          if (p.kind!=='item' && !p.query) {
+            const key='feira-lab:global:v1:listing:'+p.listingId;
+            const row=(await storage.get(key))?.[key];
+            if (row?.pokemon?.species===p.species && readExtras(row).ok) p.query=queryFor(row);
+          }
+        }
+      }
+      delete cfg.resaleChance;delete cfg.resaleDelayMs;
       ledgerIds = new Set(state.ledger.map(item => item.id));
       loaded = true;
     }
     function snapshot() {
+      if (strategy) return {strategy:strategy.id,week:state.week,...Trials.summary(state,Date.now())};
       const positions = Object.values(state.positions);
       return { enabled: state.enabled, wallet: state.wallet, reserved: state.reserved,
         available: state.wallet - state.reserved, inventory: positions.filter(p => ['inventory','expired-inventory'].includes(p.status)).length,
@@ -214,6 +238,10 @@ const AutoSim = (() => {
         ledgerCount: state.ledger.length, options: { ...cfg }, updatedAt: state.updatedAt };
     }
     function tickInner(now) {
+      if(strategy && state.startedAt && !state.week && now>=state.startedAt+7*DAY) {
+        state.week=Trials.summary(state,state.startedAt+7*DAY);
+        dirty=true;
+      }
       if (!state.enabled) return;
       for (const [id, seen] of Object.entries(state.comparables)) if (now - seen.lastSeenAt > 15 * 60000) { delete state.comparables[id]; dirty = true; }
       if (Object.keys(state.attempted).length > 20000) {
@@ -229,7 +257,7 @@ const AutoSim = (() => {
             continue;
           }
           if (!c.skipLottery) {
-            const won = random(`${c.seed}|${id}|${c.observedAt}|item-draw`) < 1 / c.participants;
+            const won = random(`${c.seed}|${id}|${c.retainedUntil}|item-draw`) < 1 / c.participants;
             state.attempted[id] = { at: c.drawAt, outcome: won ? 'item-won' : 'item-lost', price: c.price };
             record(won ? 'item-draw-won-virtual' : 'item-draw-lost-virtual', { listingId: id,
               itemId: c.itemId, participants: c.participants }, c.drawAt);
@@ -243,20 +271,18 @@ const AutoSim = (() => {
           }
           const positionId = `auto-item:${id}`, cost = c.price * c.quantity;
           state.wallet -= cost;
-          const saleAt = c.drawAt + cfg.resaleDelayMs;
-          const saleScheduled = random(`${c.seed}|${id}|${c.observedAt}|item-resale`) < cfg.resaleChance;
           state.positions[positionId] = { id: positionId, kind: 'item', listingId: id,
             itemId: c.itemId, itemName: c.itemName, category: c.category, quantity: c.quantity,
             status: 'inventory', boughtAt: c.drawAt, purchasePrice: c.price, purchaseTotal: cost, pensionPaid: 0,
-            resalePrice: c.resale, projectedNet: c.projectedNet, partial: c.partial, saleScheduled,
-            saleAt: saleScheduled ? saleAt : null, confidence: c.confidence, seed: c.seed };
+            resalePrice: c.resale, projectedNet: c.projectedNet, partial: c.partial,
+            ahead:c.ahead||0,roi:c.roi,quotedAt:c.drawAt,confidence: c.confidence, seed: c.seed };
           record('item-buy-virtual', { positionId, listingId: id, itemId: c.itemId,
             itemName: c.itemName, quantity: c.quantity, unitPrice: c.price, purchaseTotal: cost,
             resaleUnitPrice: c.resale, projectedNet: c.projectedNet, partial: c.partial,
             reference: c.reference || 'anúncios pedidos recentes; não vendas confirmadas' }, c.drawAt);
           continue;
         }
-        const won = random(`${c.seed}|${id}|${c.observedAt}|draw`) < 1 / c.participants;
+        const won = random(`${c.seed}|${id}|${c.retainedUntil}|draw`) < 1 / c.participants;
         state.attempted[id] = { at: c.drawAt, outcome: won ? 'won' : 'lost', price: c.price };
         dirty = true;
         record(won ? 'draw-won-virtual' : 'draw-lost-virtual', { listingId: id, participants: c.participants,
@@ -264,31 +290,17 @@ const AutoSim = (() => {
         if (!won) continue;
         const positionId = `auto:${id}`, cost = c.price + c.pension;
         state.wallet -= cost;
-        const saleAt = c.drawAt + cfg.resaleDelayMs;
-        const saleScheduled = random(`${c.seed}|${id}|${c.observedAt}|resale`) < cfg.resaleChance
-          && saleAt <= c.drawAt + cfg.paidDays * DAY;
         state.positions[positionId] = { id: positionId, listingId: id, species: c.species, status: 'inventory',
           conditionalZ: c.conditionalZ, zLabel: c.zLabel, boughtAt: c.drawAt, purchasePrice: c.price,
           pensionPaid: c.pension, paidDays: cfg.paidDays, resalePrice: c.resale,
-          projectedNet: c.projectedNet, saleScheduled, saleAt: saleScheduled ? saleAt : null,
+          projectedNet: c.projectedNet, kind: 'pokemon', query:c.query, roi:c.roi, ahead:c.ahead||0, quotedAt:c.drawAt,
           confidence: c.confidence, seed: c.seed };
         record('buy-virtual', { positionId, listingId: id, purchasePrice: c.price, pension: c.pension,
           conditionalZ: c.conditionalZ, zLabel: c.zLabel, resalePrice: c.resale, projectedNet: c.projectedNet }, c.drawAt);
       }
       for (const p of Object.values(state.positions)) {
         if (!['inventory','expired-inventory'].includes(p.status)) continue;
-        if (p.saleScheduled && now >= p.saleAt) {
-          const quantity = p.kind === 'item' ? p.quantity : 1;
-          const proceeds = floor(p.resalePrice * quantity * .85);
-          const net = proceeds - (p.kind === 'item' ? p.purchaseTotal : p.purchasePrice + p.pensionPaid);
-          state.wallet += proceeds; state.realizedProfit += net;
-          p.status = 'sold-virtual'; p.soldAt = p.saleAt; p.saleProceeds = proceeds; p.realizedNet = net; dirty = true;
-          if (p.kind === 'item') state.itemCooldowns[p.itemId] = p.saleAt + cfg.itemCooldownMs;
-          record(p.kind === 'item' ? 'item-sale-virtual' : 'sale-virtual', { positionId: p.id,
-            listingId: p.listingId, itemId: p.itemId, itemName: p.itemName, quantity,
-            salePrice: p.resalePrice, proceeds, realizedNet: net, conditionalZ: p.conditionalZ,
-            cooldownUntil: p.kind === 'item' ? state.itemCooldowns[p.itemId] : null }, p.saleAt);
-        } else if (p.kind !== 'item' && p.status === 'inventory' && now >= p.boughtAt + p.paidDays * DAY) {
+        if (p.kind !== 'item' && p.status === 'inventory' && now >= p.boughtAt + p.paidDays * DAY) {
           p.status = 'expired-inventory'; p.expiredAt = p.boughtAt + p.paidDays * DAY; dirty = true;
           record('inventory-expired', { positionId: p.id, listingId: p.listingId,
             remainingInventory: true }, p.expiredAt);
@@ -316,13 +328,18 @@ const AutoSim = (() => {
         if (!Number.isFinite(retainedUntil) || retainedUntil <= 0
           || retainedUntil < now + 1000 && !(old && retainedUntil === old.retainedUntil && now < old.drawAt))
           return reject('sem retenção futura verificável');
-        const query = queryFor(row), result = Core.evaluate(query, { index, model, offers: recent, now });
-        if (!result.valid || Number(row.price) > result.maxBuy) return reject(result.reasons.join(' ') || 'preço acima do teto');
+        const query=queryFor(row),roi=margin(query,now);
+        if (roi==null) return reject('liquidez insuficiente para a carteira dinâmica');
+        query.roiTarget=roi;
+        const result=Core.evaluate(query, { index, model, offers:recent,now });
+        const total=Number(row.price)+cfg.paidDays*Core.DAILY_PENSION;
+        if (!result.valid || floor(result.conservativePrice)*85 < total*(100+Math.round(roi*100))) return reject(result.reasons.join(' ') || 'preço acima do teto');
         const pension = cfg.paidDays * Core.DAILY_PENSION, reserve = floor(Number(row.price) + pension);
         const available = state.wallet - (state.reserved - (old?.reserve || 0));
         if (available < reserve) return reject('saldo virtual insuficiente');
         return { listingId: id, kind: 'pokemon', price: Number(row.price), retainedUntil, species: (row.pokemon || row).species,
-          row: structuredClone(row), query, resale: floor(result.conservativePrice),
+          row: structuredClone(row), query, resale: floor(result.conservativePrice),roi,
+          ahead:Core.similarVisibleOffers(recent,query).filter(r=>r.price<=result.conservativePrice).length,
           projectedNet: floor(.85 * result.conservativePrice - Number(row.price) - pension), reserve, pension,
           conditionalZ: extra.conditional, zLabel: extra.label, participants: cfg.participants,
           drawAt: retainedUntil + DRAW_MS, observedAt: old?.retainedUntil === retainedUntil ? old.observedAt : now, seed: cfg.seed,
@@ -383,6 +400,14 @@ const AutoSim = (() => {
         }
         if (!Number.isSafeInteger(next) || next <= 0 || next >= p.resalePrice) continue;
         const previous = p.resalePrice; p.resalePrice = next;
+        p.quotedAt=now;
+        p.matchedUnits=0;
+        p.ahead=p.kind==='item' ? Object.values(state.itemComparables)
+          .filter(r=>r.itemId===p.itemId && String(r.listingId)!==String(p.listingId) && r.price<=next &&
+            r.observedState==='aberto' && now-r.lastSeenAt<=900000)
+          .reduce((n,r)=>n+(Number(r.quantity)||1),0) :
+          Core.similarVisibleOffers(Object.values(state.comparables).filter(r=>now-r.lastSeenAt<=900000),p.query)
+            .filter(r=>r.price<=next).length;
         p.projectedNet = p.kind === 'item' ? floor(.85 * next * p.quantity) - p.purchaseTotal
           : floor(.85 * next - p.purchasePrice - p.pensionPaid);
         p.resaleAdjustedAt = now; dirty = true;
@@ -391,10 +416,23 @@ const AutoSim = (() => {
       }
     }
     return {
-      key: KEY,
+      key: storageKey,
+      settle: (events,now=Date.now()) => serial(async()=>{
+        await hydrate();
+        if(state.enabled){
+          tickInner(now);
+          if (Trials.settle(state,events,now,record)) dirty=true;
+        }
+        await save();
+        return snapshot();
+      }),
       load: () => serial(async () => { await hydrate(); tickInner(Date.now()); dirty = true; await save(); return snapshot(); }),
       observe: (rows, now = Date.now()) => serial(async () => {
         await hydrate();
+        if (strategy && !state.startedAt && rows.some(r=>r.currency==='Coins')) {
+          state.startedAt=now;
+          dirty=true;
+        }
         stoneChecks.clear();
         if (state.enabled && state.itemsEnabled && rows?.some(r=>r?.kind==='item' &&
             r.currency==='Coins' && Stones.isStone(r.itemName))) {

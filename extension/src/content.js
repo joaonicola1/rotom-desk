@@ -158,6 +158,15 @@
     shadow.innerHTML = `
       <style>${PiTools.css}
         .pair b{font-size:16px}.position>.line{margin-top:0}.position .line strong{flex:none}
+        #trial-stats{font-variant-numeric:tabular-nums}
+        #trial-table{width:100%;border-collapse:collapse;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
+        #trial-table td,#trial-table th{padding:6px 2px;border-bottom:1px solid var(--edge)}
+        #trial-table th:first-child{text-align:left;color:var(--accent)}
+        #trial-table th{font-size:11px}
+        #trial-lead{font-size:16px}
+        #trial-stats{font-size:12px}
+        #trial-note{min-height:18px}
+        @media(max-width:420px){.tabs{display:grid;grid-template-columns:repeat(3,1fr)}}
         #auto-positions:empty::before{content:"Aguardando carteira…"}
         .status:empty{display:none}.history small{display:block}.wallet{background:var(--slot);padding:8px;border-radius:5px}
         .number{display:block;color:var(--accent);font-weight:bold;font-size:22px}
@@ -167,6 +176,7 @@
         <div class="head">Rotom Desk <small>Feira virtual</small><button id="close" aria-label="Recolher">×</button></div>
         <div class="tabs" role="group" aria-label="Seções">
           <button data-tab="auto" aria-pressed="true">Carteira</button>
+          <button data-tab="trial" aria-pressed="false">Teste</button>
           <button data-tab="data" aria-pressed="false">Coleta</button>
           <button data-tab="manual" aria-pressed="false">Manual</button>
           <button data-tab="prefs" aria-pressed="false">Ajustes</button>
@@ -190,6 +200,25 @@
             <div class="small" id="stone-results" role="status"></div>
           </details>
           <p class="small">Valores líquidos em Coins. Todas as operações são virtuais.</p>
+        </div>
+        <div data-page="trial" hidden>
+          <div class="screen">
+            <div class="line"><span>4 carteiras · 7 dias</span><strong id="trial-age">—</strong></div>
+            <div class="number" data-sprite="coin"><b id="trial-lead">Sem revendas ainda</b></div>
+            <progress id="trial-progress" value="0" max="100" aria-label="Progresso do teste de 7 dias"></progress>
+          </div>
+          <p class="small" id="trial-note"></p>
+          <select id="trial-period" aria-label="Período" hidden><option value="all">Desde o início</option><option value="week">Primeiros 7 dias</option></select>
+          <h3>Lucro líquido simulado · Coins</h3>
+          <table id="trial-table"><thead><tr><th>Margem</th><th>Lucro</th><th>Por hora</th><th>Vendas / compras</th></tr></thead><tbody id="trial-rank"></tbody></table>
+          <label class="small">Detalhar carteira<select id="trial-select"><option value="0">Agressiva · 5%</option><option value="1">Moderada · 10%</option><option value="2">Conservadora · 15%</option><option value="3">Dinâmica · 10%, 15% ou 25%</option></select></label>
+          <dl id="trial-stats"></dl>
+          <details><summary>Como comparar</summary>
+            <p class="small">Cada carteira começa com 90 milhões de Coins virtuais. As quatro recebem os mesmos anúncios e sorteios. A carteira original segue separada.</p>
+            <p class="small">Uma venda pública compatível pelo preço pedido ou acima dele pode simular a saída após 2 min, descontada a fila observada. A comissão é de 15%. O estoque sem saída fica imobilizado e não entra no lucro.</p>
+            <p class="small">A dinâmica usa vendas comparáveis em 6 h. Margem de 10% para alta liquidez, 15% para média e 25% para baixa. Sem amostra suficiente, a entrada é bloqueada.</p>
+            <p class="small">Lucro por hora usa tempo corrido, incluindo pausas. O teste guarda o resultado da primeira semana e continua. Poucas saídas e períodos sem coleta limitam a comparação.</p>
+          </details>
         </div>
         <div data-page="data" hidden>
           <h3>Mercado público</h3>
@@ -243,16 +272,14 @@
         <label class="small"><input id="items-sim-enabled" type="checkbox"> Simular também itens em Coins</label>
         <div class="fields">
           <label>Participantes no sorteio<input id="auto-participants" type="number" min="1" max="100" value="5"></label>
-          <label>Chance de revenda (%)<input id="auto-sale-chance" type="number" min="0" max="100" value="35"></label>
-          <label>Margem mínima<select id="auto-roi"><option value="0.05">5%</option><option value="0.10">10%</option><option value="0.15" selected>15%</option><option value="0.20">20%</option></select></label>
-          <label>Prazo de revenda (dias)<input id="auto-sale-days" type="number" min="1" max="3" value="1"></label>
+          <label>Margem da carteira original<select id="auto-roi"><option value="0.05">5%</option><option value="0.10">10%</option><option value="0.15" selected>15%</option><option value="0.20">20%</option></select></label>
           <label>Unidades por item<input id="auto-item-units" type="number" min="1" max="100" value="1"></label>
         </div>
 
           <p class="small">Pedras exigem 5 vendas em Coins em 3 minutos distintos nas últimas 6 h, uma na última hora. Ative Vendas em Coleta.</p>
           <details><summary>Como funciona</summary>
             <p>As alterações valem para as próximas simulações. A comissão é de 15%. A pensão dos Pokémon custa 100 mil por dia, com três dias pagos na entrada.</p>
-            <p>Para pedras, vale o menor preço entre a concorrência e o primeiro quartil das medianas por minuto vendido. Outros itens usam anúncios recentes. A probabilidade de revenda é uma hipótese.</p>
+            <p>Para pedras, vale o menor preço entre a concorrência e o primeiro quartil das medianas por minuto vendido. Outros itens usam anúncios recentes. Revendas simuladas dependem de negócios públicos posteriores e compatíveis. A carteira original usa a margem escolhida. O Teste usa margens próprias.</p>
             <p>O modelo considera 5.000 vendas anteriores. Um Z-Move não informado deixa o resultado condicional.</p>
           </details>
         </div></div>
@@ -264,6 +291,9 @@
         shadow.querySelector('.inside').scrollTop=0;
       });
     }
+    for(const id of ['trial-select','trial-period']) shadow.getElementById(id).addEventListener('change',renderTrials);
+    lastTrialPaint='';
+    renderTrials();
     badge = shadow.querySelector('#toggle');
     panel = shadow.querySelector('#panel');
     statusNode = shadow.querySelector('#status');
@@ -318,6 +348,7 @@
     autoCheck.addEventListener('change', async () => {
       if (!autoEngine) return;
       autoSnapshot = await autoEngine.setEnabled(autoCheck.checked);
+      await runTrials('setEnabled',autoSnapshot.enabled);
       renderAutoStatus();
     });
     const itemsCheck = shadow.querySelector('#items-sim-enabled');
@@ -325,20 +356,21 @@
     itemsCheck.addEventListener('change', async () => {
       if (!autoEngine) return;
       autoSnapshot = await autoEngine.setItemsEnabled(itemsCheck.checked);
+      await runTrials('setItemsEnabled',autoSnapshot.itemsEnabled);
       renderAutoStatus();
     });
     const configureAuto = async () => {
       if (!autoEngine) return;
       autoSnapshot = await autoEngine.configure({
         participants: Number(shadow.querySelector('#auto-participants').value) || 5,
-        resaleChance: (Number(shadow.querySelector('#auto-sale-chance').value) || 0) / 100,
-        resaleDelayMs: (Number(shadow.querySelector('#auto-sale-days').value) || 1) * Core.DAY,
         itemUnits: Number(shadow.querySelector('#auto-item-units').value) || 1,
         roiTarget: Number(shadow.querySelector('#auto-roi').value),
       });
+      const {participants,itemUnits}=autoSnapshot.options;
+      await runTrials('configure',{participants,itemUnits});
       renderAutoStatus();
     };
-    for (const id of ['auto-participants', 'auto-sale-chance', 'auto-sale-days', 'auto-item-units', 'auto-roi'])
+    for (const id of ['auto-participants', 'auto-item-units', 'auto-roi'])
       shadow.querySelector('#' + id).addEventListener('change', configureAuto);
     shadow.querySelector('#export').addEventListener('click', () => { void exportLog(); });
     shadow.querySelector('#export-sales').addEventListener('click', () => { void exportSales(); });
@@ -654,12 +686,13 @@
     const renderKey = JSON.stringify([autoSnapshot.enabled, autoSnapshot.itemsEnabled, autoSnapshot.wallet,
       autoSnapshot.reserved, autoSnapshot.candidates, autoSnapshot.itemCandidates, autoSnapshot.inventory,
       autoSnapshot.itemInventory, autoSnapshot.realizedProfit, autoSnapshot.projectedProfit,
-      autoSnapshot.options, autoSnapshot.positions.map(p => [p.id,p.status,p.resalePrice,p.partial])]);
+      autoSnapshot.options, autoSnapshot.positions.map(p => [p.id,p.status,p.resalePrice,p.partial,p.ahead])]);
     if (renderKey === lastAutoRenderKey) return;
     lastAutoRenderKey = renderKey;
     const a=autoSnapshot;
     const show=(id,value)=>{const el=shadowRoot.querySelector('#'+id);if(el)el.textContent=value;return el};
     show('pi-mini',a.enabled?(a.candidates?a.candidates+' disputa(s)':a.inventory+' pos.'):'Pausa');
+    renderTrials();
     show('auto-mode',(a.enabled?'Ativa':'Pausada')+' · '+Math.round(a.options.roiTarget*100)+'% mín.');
     show('auto-balance',money(a.wallet));
     node.textContent='Em reserva · '+money(a.reserved);
@@ -673,8 +706,6 @@
     const check = shadowRoot.querySelector('#auto-sim-enabled'); if (check) check.checked = autoSnapshot.enabled;
     const itemCheck = shadowRoot.querySelector('#items-sim-enabled'); if (itemCheck) itemCheck.checked = autoSnapshot.itemsEnabled;
     const participants = shadowRoot.querySelector('#auto-participants'); if (participants) participants.value = autoSnapshot.options.participants;
-    const chance = shadowRoot.querySelector('#auto-sale-chance'); if (chance) chance.value = Math.round(autoSnapshot.options.resaleChance * 100);
-    const delay = shadowRoot.querySelector('#auto-sale-days'); if (delay) delay.value = Math.max(1, Math.round(autoSnapshot.options.resaleDelayMs / Core.DAY));
     const itemUnits = shadowRoot.querySelector('#auto-item-units'); if (itemUnits) itemUnits.value = autoSnapshot.options.itemUnits;
       const roi = shadowRoot.querySelector('#auto-roi'); if (roi) roi.value = Number(autoSnapshot.options.roiTarget ?? .15).toFixed(2);
     const list = shadowRoot.querySelector('#auto-positions');
@@ -689,6 +720,8 @@
         const cost=isItem?p.purchaseTotal:p.purchasePrice+p.pensionPaid;
         const state=sold?'Vendida':p.status==='expired-inventory'?'Pensão vencida':'Em estoque';
         add(row,'div','small',state+' · Custo '+num.format(cost)+' · '+(sold?'Venda ':'Ref. ')+num.format(p.resalePrice));
+        if (!sold && p.ahead>0) add(row,'small','',num.format(p.ahead)+' un. na fila estimada');
+        if (!sold && !isItem && !p.query) add(row,'small','', 'Sem ficha comparável para simular a saída.');
         if(p.conditionalZ||p.partial)add(row,'small','',p.partial?'Parte do lote':'Z-Move não informado');
       }
       if (!autoSnapshot.positions.length) add(list, 'p', 'small', 'Sem posições automáticas ainda.');
@@ -974,6 +1007,79 @@
     link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  const Trials=globalThis.__RotomTrials;
+  const tape=Trials.createTape();
+  let trialEngines=[], trialRows=[], trialError='', lastTrialPaint='';
+  function trialStatus() {
+    const data=GlobalCollector?.status();
+    if (!autoSnapshot?.enabled) return 'Simulação pausada em Ajustes.';
+    if (!data?.enabled || !data.history?.enabled) return 'Ative anúncios e vendas em Coleta para comparar.';
+    return '';
+  }
+  function renderTrials() {
+    const $=id=>shadowRoot?.getElementById(id);
+    if (!$('trial-rank') || !trialRows.length) return;
+    const status=location.hostname==='pokeidle.io' ? trialError || trialStatus() : 'Demonstração local · resultados fictícios.';
+    const started=trialRows[0].startedAt;
+    const elapsed=started ? Math.max(0,Date.now()-started) : 0;
+    const checkpoint=trialRows.every(r=>r.week);
+    const week=checkpoint && $('trial-period').value==='week';
+    $('trial-period').hidden=!checkpoint;
+    const rows=week?trialRows.map(r=>r.week):trialRows;
+    const hours=Math.floor(elapsed/3600000);
+    $('trial-age').textContent=started ? (week?'7 dias':Math.floor(hours/24)+' d '+hours%24+' h '+Math.floor(elapsed/60000)%60+' min'):'Aguardando ofertas';
+    $('trial-progress').value=Math.min(100,elapsed*100/(7*Core.DAY));
+    $('trial-note').textContent=status || (started?'Início em '+time.format(started)+' · '+(checkpoint?'Semana registrada':'Comparação em '+time.format(started+7*Core.DAY)):'Começa na próxima leitura em Coins.');
+    const selected=Number($('trial-select').value);
+    const stamp=JSON.stringify([rows,selected,week],(k,v)=>k==='elapsed'?undefined:v);
+    if(stamp===lastTrialPaint)return;
+    lastTrialPaint=stamp;
+    const signed=n=>(n>0?'+':'')+num.format(n);
+    const metric=n=>n==null?'—':signed(n);
+    const tone=n=>n>0?'good':n<0?'bad':'';
+    const body=$('trial-rank');
+    body.replaceChildren();
+    const rank=rows.map((r,i)=>({...r,i})).sort((a,b)=>b.profit-a.profit || a.i-b.i);
+    for(const r of rank){
+      const tr=add(body,'tr','');
+      add(tr,'th','',Trials.strategies[r.i].label);
+      add(tr,'td',tone(r.profit),signed(r.profit));
+      add(tr,'td',tone(r.perHour),metric(r.perHour));
+      add(tr,'td','',r.sold+'/'+r.buys);
+    }
+    const best=rank[0];
+    $('trial-lead').textContent=!rows.some(r=>r.sold)?'Sem revendas ainda':best.profit===rank[1].profit?
+      'Empate no lucro líquido':'Maior lucro · '+Trials.strategies[best.i].label;
+    const r=rows[selected];
+    const stats=$('trial-stats');
+    stats.replaceChildren();
+    for(const [text,value] of [
+      ['Saldo disponível',num.format(r.available)],['Em reserva',num.format(r.reserved)],
+      ['Capital em estoque',num.format(r.invested)],['Revendas / compras',r.sellRate==null?'—':r.sellRate+'%'],
+      ['Tempo médio até vender',r.holdMinutes==null?'—':num.format(r.holdMinutes)+' min'],
+      ['Revendas com prejuízo',r.losses+' · '+signed(r.lossCoins)+' Coins']
+    ]){
+      add(stats,'dt','',text);add(stats,'dd','',value);
+    }
+  }
+  function updateTrialRows(values){
+    if(values.length===4)trialRows=values;
+    renderTrials();
+  }
+  function failTrial(){
+    trialError='Falha ao registrar o teste. Confira o armazenamento local.';
+    renderTrials();
+  }
+  function runTrials(method,...args){
+    return Promise.all(trialEngines.map(engine=>engine[method](...args))).then(updateTrialRows).catch(failTrial);
+  }
+  async function acceptSales(rows,now){
+    const added=tape.add(rows,now);
+    if(!added.length || !autoSnapshot?.enabled)return;
+    const main=autoEngine.settle(added,now).then(s=>{autoSnapshot=s;renderAutoStatus();});
+    await Promise.all([main,runTrials('settle',added,now)]);
+  }
+
   // The collector already deduplicates sales. Keep the derived index in memory only.
   let stoneCache = null;
   async function getStoneSales() {
@@ -981,10 +1087,10 @@
     if (!history?.records) return new Map();
     const revision=[history.records,history.itemCount,history.lastSuccessAt].join('/');
     if (stoneCache?.revision===revision) return stoneCache.index;
-    const rows=await GlobalCollector.exportHistoryRows();
-    const index=globalThis.__RotomStones.indexSales(rows);
+    const index=GlobalCollector.exportHistoryRows().then(rows=>globalThis.__RotomStones.indexSales(rows));
     stoneCache={revision,index};
-    return index;
+    try {return await index;}
+    catch(error){if(stoneCache?.index===index)stoneCache=null;throw error;}
   }
 
   async function replayStones() {
@@ -1024,16 +1130,34 @@
       get: key => storageGet(key), set: value => storageSet(value),
     } });
     autoSnapshot = await autoEngine.load();
+    const {participants,itemUnits}=autoSnapshot.options;
+    trialEngines=Trials.strategies.map(strategy=>AutoSim.createEngine({Core,model,sales,strategy,tape,getStoneSales,
+      options:{participants,itemUnits},storage:{get:storageGet,set:storageSet}}));
+    await runTrials('load');
+    await runTrials('setEnabled',autoSnapshot.enabled);
+    await runTrials('setItemsEnabled',autoSnapshot.itemsEnabled);
+    await runTrials('configure',{participants,itemUnits});
     addUI();
+    window.addEventListener('feira-lab:collector-sales',event=>{
+      void acceptSales(event.detail.rows,event.detail.observedAt).catch(failTrial);
+    });
+    try {
+      const prior=await GlobalCollector.exportHistoryRows();
+      await acceptSales(prior,Date.now());
+    } catch { failTrial(); }
     window.addEventListener('feira-lab:collector-observations', event => {
       if (!autoEngine || !event.detail?.rows) return;
-      void autoEngine.observe(event.detail.rows, event.detail.observedAt || Date.now())
+      const at=event.detail.observedAt || Date.now();
+      if(!trialStatus())void runTrials('observe',event.detail.rows,at);
+      void autoEngine.observe(event.detail.rows, at)
         .then(snapshot => { autoSnapshot = snapshot; renderAutoStatus(); })
         .catch(() => setStatus('Falha ao salvar a simulação automática local.'));
     });
     setInterval(() => {
       if (!autoEngine) return;
-      void autoEngine.tick(Date.now()).then(snapshot => { autoSnapshot = snapshot; renderAutoStatus(); })
+      const now=Date.now();
+      if(autoSnapshot.enabled)void runTrials('tick',now);
+      void autoEngine.tick(now).then(snapshot => { autoSnapshot = snapshot; renderAutoStatus(); })
         .catch(() => {});
     }, 1000);
     setInterval(() => {

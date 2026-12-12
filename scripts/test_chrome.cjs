@@ -197,6 +197,16 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{
   console.log('Monthly prize slot, pagination, PR gap, Tracker results and preferences OK');
   frames.length=0;
   await call('feira','#toggle');
+  await call('feira','[data-tab=trial]');
+  await until(async()=> (await call('feira','#trial-rank','children.length'))===4);
+  assert.match(await call('feira','#trial-note','textContent'),/Ative anúncios/);
+  assert.match(await call('feira','#trial-stats','textContent'),/90.000.000/);
+  await call('feira','#trial-select','value="3"');
+  await call('feira','#trial-select','dispatchEvent(new Event("change"))');
+  const trialKeys=await popup.evaluate(async()=>Object.keys(await chrome.storage.local.get(null)).filter(k=>k.startsWith('rotom:trial:v1:')));
+  assert.equal(trialKeys.length,4);
+  console.log('Independent trial wallets, dynamic strategy and collection controls OK');
+  await call('feira','[data-tab=auto]');
   await call('feira','#stone-run');
   await until(async()=> (await call('feira','#stone-results','textContent')).includes('5 vendas'));
   assert.match(await call('feira','#stone-results','textContent'),/teto 73.913/);

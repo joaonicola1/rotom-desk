@@ -91,6 +91,7 @@
     if (data.temMais == null) next.gaps++;
     await set({ ...batch, [HISTORY_INDEX_KEY]: next });
     history = next;
+    emit('sales',{rows:Object.values(batch),observedAt:now});
     stats.history = historySummary(); publish();
     if (history.pagesRead % 20 === 0) await pruneSales();
   }
