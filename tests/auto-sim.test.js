@@ -37,6 +37,15 @@ test('auto simulator exports CommonJS and keeps wallet separate from manual key'
   assert.equal(db.values['feira-lab:simulation:v1'], undefined);
   assert.equal(typeof sim.setItemsEnabled, 'function');
   assert.equal(typeof sim.exportRows, 'function');
+  assert.equal(sim.snapshot().draws.total,0);
+  await sim.tick(now+60000);
+  const {draws,inventory}=sim.snapshot();
+  assert.equal(draws.total,1);
+  assert.equal(draws.last.item,false);
+  assert.equal(draws.won,inventory);
+  assert.equal(draws.last.won,inventory===1);
+  await sim.tick(now+62000);
+  assert.deepEqual(sim.snapshot().draws,draws);
 });
 
 test('new tmElemental blocks acquisition and missing marker stays conditional', async () => {

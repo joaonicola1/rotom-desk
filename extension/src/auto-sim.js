@@ -225,7 +225,17 @@ const AutoSim = (() => {
     function snapshot() {
       if (strategy) return {strategy:strategy.id,week:state.week,...Trials.summary(state,Date.now())};
       const positions = Object.values(state.positions);
-      return { enabled: state.enabled, wallet: state.wallet, reserved: state.reserved,
+      // Count only recent lottery outcomes. Direct fills and reservations are separate events.
+      const draws={total:0,won:0,last:null};
+      for(const e of state.ledger.slice(-200)){
+        if(!/^(item-)?draw-(won|lost)-virtual$/.test(e.type))continue;
+        const won=e.type.endsWith('won-virtual');
+        draws.total++;
+        if(won)draws.won++;
+        if(!draws.last||e.at>=draws.last.at)
+          draws.last={at:e.at,item:e.type.startsWith('item-'),won,participants:e.participants};
+      }
+      return { draws, enabled: state.enabled, wallet: state.wallet, reserved: state.reserved,
         available: state.wallet - state.reserved, inventory: positions.filter(p => ['inventory','expired-inventory'].includes(p.status)).length,
         itemInventory: positions.filter(p => p.kind === 'item' && p.status === 'inventory').length,
         itemCandidates: Object.values(state.candidates).filter(c => c.kind === 'item').length,

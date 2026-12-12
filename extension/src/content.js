@@ -18,6 +18,10 @@
   let index = null;
   let autoEngine = null;
   let autoSnapshot = null;
+  globalThis.RotomMarketSummary=()=>autoSnapshot&&({
+    enabled:autoSnapshot.enabled,collecting:globalCollectionEnabled,profit:autoSnapshot.realizedProfit,
+    inventory:autoSnapshot.inventory,bids:autoSnapshot.candidates
+  });
   let lastAutoRenderKey = '';
   let state = { virtualCoins: STARTING_WALLET, sightings: {}, positions: [], events: [] };
   let host = null;
@@ -192,6 +196,8 @@
           </div>
           <div class="line"><span>Em disputa</span><b id="pi-bids">—</b></div>
           <div class="line"><span>Em estoque</span><b id="pi-stock">—</b></div>
+          <div class="line"><span>Sorteios recentes</span><b id="auto-draws">—</b></div>
+          <p class="small" id="auto-last-draw"></p>
           <h3>Últimas posições</h3>
           <div id="auto-positions"></div>
           <details><summary>Pedras · testar filtro no histórico</summary>
@@ -241,13 +247,13 @@
           <p class="status" id="status"></p>
           <h3>Simular Pokémon</h3>
         <div class="fields">
-          <label class="wide">Espécie/forma exata<input id="species" value="Furious Scizor" maxlength="70"></label>
-          <label>Nível<input id="level" type="number" min="1" max="9999" value="100"></label>
+          <label class="wide">Espécie/forma exata<input id="species" placeholder="Pesquisar espécie ou forma" maxlength="70"></label>
+          <label>Nível<input id="level" type="number" min="1" max="9999"></label>
           <label>Potência P<input id="power" type="number" min="1" max="5" value="1"></label>
-          <label>IV total<input id="iv" type="number" min="6" max="192" value="129"></label>
-          <label>Nota N<input id="note" value="3,570" inputmode="decimal"></label>
-          <label>Qualidade Q<input id="quality" value="1,787" inputmode="decimal"></label>
-          <label>Preço de compra<input id="purchase" type="number" min="1" value="23000000"></label>
+          <label>IV total<input id="iv" type="number" min="6" max="192"></label>
+          <label>Nota N<input id="note" inputmode="decimal"></label>
+          <label>Qualidade Q<input id="quality" inputmode="decimal"></label>
+          <label>Preço de compra<input id="purchase" type="number" min="1"></label>
           <label>Dias pagos<input id="days" type="number" min="1" max="30" value="3"></label>
         </div>
         <div class="checks">
@@ -491,6 +497,11 @@
   function evaluateManual() {
     if (!model || !index || !panel) return;
     const query = manualQuery();
+    if(!query.species){
+      resultsNode.textContent='Escolha uma espécie e preencha a ficha ou carregue o exemplo.';
+      manualEvaluation=null;
+      return;
+    }
     const started = performance.now();
     manualEvaluation = evaluateQuery(query, currentOffers(), Date.now());
     const elapsed = performance.now() - started;
@@ -686,7 +697,7 @@
     const renderKey = JSON.stringify([autoSnapshot.enabled, autoSnapshot.itemsEnabled, autoSnapshot.wallet,
       autoSnapshot.reserved, autoSnapshot.candidates, autoSnapshot.itemCandidates, autoSnapshot.inventory,
       autoSnapshot.itemInventory, autoSnapshot.realizedProfit, autoSnapshot.projectedProfit,
-      autoSnapshot.options, autoSnapshot.positions.map(p => [p.id,p.status,p.resalePrice,p.partial,p.ahead])]);
+      autoSnapshot.options, autoSnapshot.draws, autoSnapshot.positions.map(p => [p.id,p.status,p.resalePrice,p.partial,p.ahead])]);
     if (renderKey === lastAutoRenderKey) return;
     lastAutoRenderKey = renderKey;
     const a=autoSnapshot;
@@ -703,6 +714,12 @@
     const kinds=(all,n)=> (all-n)+' Pokémon · '+n+' '+(n===1?'item':'itens');
     show('pi-bids',kinds(a.candidates,a.itemCandidates));
     show('pi-stock',kinds(a.inventory,a.itemInventory));
+    const draws=a.draws,last=draws?.last;
+    const tally=show('auto-draws',draws?.total?draws.won+' de '+draws.total+' ganhos':'Sem sorteios');
+    tally.title='Sorteios nos últimos 200 eventos da carteira. Compras diretas ficam de fora.';
+    show('auto-last-draw',last?(last.item?'Item':'Pokémon')+' · '+(last.won?'ganhou':'perdeu')+
+      ' entre '+last.participants+' participantes simulados · '+time.format(last.at):
+      a.enabled?'Aguardando uma disputa virtual.':'Simulação pausada nos ajustes.');
     const check = shadowRoot.querySelector('#auto-sim-enabled'); if (check) check.checked = autoSnapshot.enabled;
     const itemCheck = shadowRoot.querySelector('#items-sim-enabled'); if (itemCheck) itemCheck.checked = autoSnapshot.itemsEnabled;
     const participants = shadowRoot.querySelector('#auto-participants'); if (participants) participants.value = autoSnapshot.options.participants;
