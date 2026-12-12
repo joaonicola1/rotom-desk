@@ -1,6 +1,6 @@
 # Rotom Desk · Chrome Web Store
 
-Candidata 1.3.0 em português do Brasil. Use apenas o ZIP com sufixo **Chrome** em [Enviar novo item](https://chrome.google.com/webstore/devconsole). O ZIP **Loja** é material de apoio. A visibilidade sugerida para a primeira rodada é **Não listado**. Um link não listado pode ser instalado por qualquer pessoa que o receba e passa pela revisão da Google.
+Candidata 1.5.0 em português do Brasil. Use apenas o ZIP com sufixo **Chrome** em [Enviar novo item](https://chrome.google.com/webstore/devconsole). O ZIP **Loja** é material de apoio. A visibilidade sugerida para a primeira rodada é **Não listado**. Um link não listado pode ser instalado por qualquer pessoa que o receba e passa pela revisão da Google.
 
 ## Ficha da extensão
 
@@ -16,7 +16,7 @@ Monte seu time no PokéIdle, compare confrontos e acompanhe o mercado na mesma b
 
 • Feira — teste uma revenda de Pokémon ou itens em Coins numa carteira fictícia. Compare quatro estratégias de margem pelo lucro simulado por hora e pelo capital em estoque. A extensão não compra, não vende e não entra em sorteios reais.
 
-• Radar — crie alertas por nome, moeda, preço unitário, nota mínima e shiny. Veja anúncios observados em Coins ou Gemas e o histórico coletado de vendas em Coins. Uma oferta observada pode já ter saído da vitrine.
+• Alertas — crie alertas por nome, moeda, preço unitário, nota mínima e shiny. Veja anúncios observados em Coins ou Gemas e o histórico coletado de vendas em Coins. Uma oferta observada pode já ter saído da vitrine.
 
 • Bolas e PvP — planeje a reposição de Ultra e Beast Balls, acompanhe o corte do ranking mensal e consulte partidas recentes.
 
@@ -44,7 +44,7 @@ Revise as declarações de dados no formulário vigente. O apelido é um identif
 
 ## Instruções de revisão
 
-1. O Guia funciona sem login pelo ícone da extensão. Em **Meu elenco**, clique em **Ver exemplo** e **Salvar elenco**. Confira a formação sugerida em **Time**. Expanda o elenco e pesquise por tipo ou espécie.
+1. O Guia funciona sem login pelo ícone da extensão. Em **Meu elenco**, clique em **Ver exemplo** e **Salvar e ver time**. Confira a formação sugerida em **Time**. Expanda o elenco e pesquise por tipo ou espécie.
 2. Para a integração completa, abra [PokéIdle](https://pokeidle.io/app) com um perfil de teste permitido pelo jogo. A barra aparece dentro do jogo após a entrada. Mantenha a sessão principal do autor privada. Informe eventual acesso de revisão somente no campo privado do painel da loja.
 3. Abra **Feira → Coleta** para ativar a coleta. Feche a vitrine do jogo durante a leitura. Desmarque os controles após o teste. Uma regra de preço não inicia compras.
 4. Em **PvP**, expanda o Tracker para consultar partidas públicas. A ausência de partidas é possível.

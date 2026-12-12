@@ -42,7 +42,7 @@ const {pathToFileURL}=require('url');
   await page.screenshot({path:path.join(dir,name+'.png')});
   if(copy){
    const bar=await page.locator('#pi-tools-dock').boundingBox(),end=await tool.locator('.panel').boundingBox();
-   await page.screenshot({path:'docs/img/'+copy+'.png',clip:{x:bar.x-10,y:bar.y-10,width:bar.width+20,height:end.y+end.height-bar.y+20}})
+   await page.screenshot({path:'docs/img/'+copy+'.png',clip:{x:Math.min(bar.x,end.x)-10,y:bar.y-10,width:Math.max(bar.x+bar.width,end.x+end.width)-Math.min(bar.x,end.x)+20,height:end.y+end.height-bar.y+20}})
   }
  };
  assert.equal(await page.locator('[data-rotom-tool]').count(),4);
@@ -54,6 +54,9 @@ const {pathToFileURL}=require('url');
  await tool('feira').locator('[data-tab=data]').click();
  await snap('04-vendas',tool('feira'),'vendas');
  await g.locator('#toggle').click();
+ await g.locator('#go-team').waitFor();
+ await g.locator('#guide').screenshot({path:'docs/img/inicio.png'});
+ await g.locator('#go-team').click();
  await g.locator('#roster summary').click();
  await g.locator('#lookup').fill('eletri');
  await snap('01-elenco',g);
@@ -62,10 +65,13 @@ const {pathToFileURL}=require('url');
  await snap('02-time',g,'time');
  await g.locator('#price').click();await g.locator('#name').fill('Leaf Stone');await g.locator('#name').press('Enter');await g.locator('#check').click();
  await g.locator('#prices').getByText(/Mediana · Coins/).waitFor();
+ await g.locator('#guide').screenshot({path:'docs/img/precos.png'});
+ await g.locator('#calculator summary').click();
  await g.locator('#cost').fill('40000');await g.locator('#ask').fill('61000');
  assert.match(await g.locator('#net').innerText(),/11.850/);
  await g.locator('#radar').click();await g.locator('#name').fill('Magneton');await g.locator('#name').press('Enter');await g.locator('#limit').fill('2000000');await g.locator('#watch').click();
  await g.locator('#rules').getByText(/Magneton/).waitFor();
+ await g.locator('#guide').screenshot({path:'docs/img/alertas.png'});
  await page.locator('#use').evaluate(btn=>btn.click());await page.waitForTimeout(550);
  await snap('05-bolas',tool('bolas'),'bolas');
  const balls=tool('bolas');

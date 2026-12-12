@@ -20,9 +20,13 @@ Se estiver migrando de **Feira Lab, Shiny Swap e Top 2000 PvP**, preserve as pas
 
 ## Guia
 
-**Meu elenco** permite escolher até 12 espécies e 5 rivais. Busque por nome ou tipo e use as setas e Enter ou clique no resultado. Uma espécie marcada aparece acima da busca. Clique no × para removê-la. Alterne entre **Meu elenco** e **Rivais** e clique em **Salvar elenco** ao terminar.
+Em **Início**, escolha uma tarefa. A parte de cima reúne time, preços e alertas. A de baixo resume Top Catch, Feira virtual e PvP. Abrir o Guia não inicia coletas nem lança bolas. Em uma aba separada, o Guia começa por **Time**.
 
-Na barra do jogo, **Adicionar equipe** inclui as espécies reconhecidas na equipe visível. **Só os meus visíveis** limita a lista à equipe e aos Pokémon da página aberta do depósito que a extensão consegue identificar. Abra os painéis antes da busca. Não percorremos o depósito automaticamente. A Pokédex completa também inclui espécies que você ainda não capturou. A aba separada usa os elencos salvos e o catálogo local.
+<img src="img/inicio.png" width="360" alt="Tela inicial do Guia com seis atalhos">
+
+**Meu elenco** permite escolher até 12 espécies e 5 rivais. Busque por nome ou tipo e use as setas e Enter ou clique no resultado. Uma espécie marcada aparece acima da busca. Clique no × para removê-la. Alterne entre **Meu elenco** e **Rivais** e clique em **Salvar e ver time** ao terminar.
+
+Na barra do jogo, **Importar equipe** inclui as espécies reconhecidas na equipe visível. **Só os meus** limita a lista à equipe e aos Pokémon da página aberta do depósito que a extensão consegue identificar. Abra os painéis antes da busca. Não percorremos o depósito automaticamente. A Pokédex completa também inclui espécies que você ainda não capturou. A aba separada usa os elencos salvos e o catálogo local.
 
 <img src="img/seletor.png" width="360" alt="Busca por tipo Elétrico, com os Pokémon selecionados e o filtro de equipe visível">
 
@@ -30,13 +34,17 @@ Para comparar locais de caça e XP, use o `/hunt` do jogo. A Rotom Desk não env
 
 **Time** escolhe até cinco integrantes desse elenco. Inclua até cinco espécies rivais para comparar tipos, conferir o posicionamento por alcance e rodar 200 duelos aproximados. A escalação não altera a equipe do jogo.
 
-O Radar, Preços e a Feira manual também oferecem sugestões de espécies durante a digitação. O Radar e Preços aceitam nomes de itens fora das sugestões.
+Alertas, Preços e a Feira manual também oferecem sugestões de espécies durante a digitação. Alertas e Preços aceitam nomes de itens fora das sugestões.
 
-**Radar** recebe até 30 regras por nome exato, valor unitário, moeda, nota mínima e exigência de shiny. Ao observar a próxima oferta compatível, exibe um aviso por dez segundos e guarda os últimos 30 avisos. Remova a regra pelo ×. Para receber alertas, mantenha o Guia visível na barra, a coleta de anúncios ativa e o jogo conectado. A outra aba serve para consultar e editar o plano. O alerta aparece no jogo.
+**Alertas** aceita até 30 regras por nome exato, valor unitário, moeda, nota mínima e exigência de shiny. Ao observar a próxima oferta compatível, exibe um aviso por dez segundos e guarda os últimos 30 avisos. Remova a regra em **Excluir**. Para receber alertas, mantenha o Guia visível na barra, a coleta de anúncios ativa e o jogo conectado. A outra aba serve para consultar e editar o plano. O alerta aparece no jogo.
 
-**Preços** compara as vendas coletadas dos últimos 14 dias em Coins e os anúncios vistos em 24 horas na moeda escolhida. A mediana inclui todas as potências e todos os níveis que passam no filtro. Use a Feira para modelar atributos. Em Gemas o simulador mantém a pensão separada em Coins.
+**Preços** compara as vendas coletadas dos últimos 14 dias em Coins e os anúncios vistos em 24 horas na moeda escolhida. A mediana inclui todas as potências e todos os níveis que passam no filtro. Use a Feira para modelar atributos. Use **Criar alerta** para levar o nome, a moeda e os filtros à aba de alertas. Para descontar comissão, custo e pensão, abra **Calcular lucro de uma venda**. Em Gemas o simulador mantém a pensão separada em Coins.
+
+<img src="img/precos.png" width="340" alt="Histórico de vendas"> <img src="img/alertas.png" width="340" alt="Configuração de alertas">
 
 ## Feira
+
+Na **Carteira**, o campo **Sorteios recentes** resume os sorteios dos últimos 200 eventos da simulação. Compras diretas e reservas sem resultado ficam de fora. O valor projetado para o estoque só entra no lucro realizado quando uma revenda virtual é confirmada.
 
 | Aba | O que acompanhar |
 | --- | --- |
@@ -96,7 +104,7 @@ A ordem privilegia a chance por bola. Se cada alvo tiver pelo menos três interv
 
 ### Piloto automático do Hubzy
 
-Disponível no pacote **Hubzy 1.4.4**. A edição para a Chrome Web Store e a demonstração continuam em simulação.
+Disponível no pacote **Hubzy 1.5.0**. A edição para a Chrome Web Store e a demonstração continuam em simulação.
 
 1. Entre numa hunt comum de uma espécie, deixe o mapa sem filtros e desligue os dois lançamentos automáticos de bolas do jogo. Mantenha mais de 300 Ultra Balls.
 2. Abra **Bolas → Top Catch → Simular rota**. Aguarde a leitura do ranking, da lista semanal e do estoque. Simular não ativa o piloto.
