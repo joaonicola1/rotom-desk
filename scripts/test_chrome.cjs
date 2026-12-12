@@ -12,8 +12,10 @@ async function until(fn,ms=4500){
   do {if(await fn()) return;await pause(90);}while(Date.now()<end);
   throw Error('Timeout: '+fn.toString().slice(0,130));
 }
-const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{background:#251a23;margin:24px}.dir{width:368px;margin-left:auto}</style><main id="app"><span id="tr-nick">Teste</span><aside class="col dir"></aside></main><script>window.gameSocket=new WebSocket("wss://pokeidle.io/mock")</script></html>';
+const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{background:#251a23;margin:24px}.dir{width:368px;margin-left:auto}</style><main id="app"><span id="tr-nick">Teste</span><div id="time"><div class="pl-nome">✨ Venusaur <span class="tm-selo">GRASS</span> <span class="tm-selo aoe">AoE</span> <span class="pl-lv">Nv 100</span></div><div class="pl-nome">Magneton</div></div><div id="centro-depot-modal"><div id="depot-guardados"><div class="pl-nome">Onix</div></div></div><aside class="col dir"></aside></main><script>window.gameSocket=new WebSocket("wss://pokeidle.io/mock")</script></html>';
 (async()=>{
+ const metrics=require('../extension/src/pvp/metrics');
+ const testMonth=metrics.monthOf(Date.now());
  const ctx=await chromium.launchPersistentContext('',{channel:'chrome',headless:true,viewport:{width:1280,height:800},
    args:['--enable-unsafe-extension-debugging','--disable-background-networking','--no-first-run'],ignoreDefaultArgs:['--disable-extensions']});
  try{
@@ -26,7 +28,7 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{
     const url=new URL(route.request().url());
     if(url.origin==='https://pokeidle.io' && url.pathname==='/app') return route.fulfill({contentType:'text/html',body:html});
     if(url.origin==='https://pokeidle.io' && url.pathname==='/tracker/api/partidas'){
-      requests.push(url.searchParams.get('nick'));return route.fulfill({json:{nick:'Teste',partidas:[]}});
+      requests.push(url.searchParams.get('nick'));return route.fulfill({json:{nick:'Teste',partidas:[{at:Date.now()-1000,win:true,delta:15}]}});
     }
     if(url.pathname==='/favicon.ico')return route.fulfill({status:204});
     unexpected.push(url.origin+url.pathname);return route.abort();
@@ -36,6 +38,14 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{
     ws.onMessage(raw=>{
       const msg=JSON.parse(raw);
       frames.push(msg);
+      if(msg.t==='pvp.mensal'){
+        const month = testMonth;
+        const ok=msg.pagina===20;
+        ws.send(JSON.stringify({t:'pvpMensal',mes:month,eu:{pontos:3456,validas:40},partidasMin:10,
+          tabela:{pagina:msg.pagina,porPagina:100,total:3500,
+            linhas:ok?[[2015,2000,'Other',14500]]:[[2000,1985,'Other',14600]]}}));
+        return;
+      }
       const query=msg.pedidos?.[0];
       if(query?.t==='market.listar'){
         ws.send(JSON.stringify({t:'market',aba:'vitrine',pagina:query.pagina,moeda:query.moeda,total:1,
@@ -76,17 +86,38 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{
   await page.locator('[data-rotom-tool=guia]').waitFor({state:'visible',timeout:3000});
   await guide('#toggle');
   await until(()=>run('!!tool("guia","#example")'));
+  await guide('#import-team');
+  assert.match(await guide('#chips','textContent'),/Venusaur.*Magneton/);
+  await guide('#mine');
+  assert.equal(await run('tool("guia",".rd-scroll").children.length'),3);
+  await guide('#mine');
+  const search=async text=>{
+    await fill('lookup',text);
+    await guide('#lookup','dispatchEvent(new Event("input"))');
+  };
+  await search('Gyarad');
+  await guide('.rd-entry');
+  assert.match(await guide('#chips','textContent'),/Gyarados/);
+  await guide('#chips button');
+  assert.doesNotMatch(await guide('#chips','textContent'),/Venusaur/);
+  await guide('#rivals');await search('chariz');
+  await guide('#lookup','dispatchEvent(new KeyboardEvent("keydown",{key:"Enter"}))');
+  await guide('#apply');
+  await until(async()=> (await popup.evaluate(async()=> (await chrome.storage.local.get('rotom:plan'))['rotom:plan']?.pool.length))===2);
+  assert.deepEqual(await popup.evaluate(async()=> (await chrome.storage.local.get('rotom:plan'))['rotom:plan']?.rivals),['Charizard']);
+  console.log('Visible team, depot, multi-select, removal, keyboard and saving OK');
+  await guide('#roster summary');
   await guide('#example');await guide('#apply');
-  await fill('level',100);await guide('#level','dispatchEvent(new Event("change"))');
-  await fill('search','Onix');await guide('#search','dispatchEvent(new Event("input"))');
-  assert.match(await guide('#routes','textContent'),/Onix/);
-  await guide('[data-record]');await fill('xp',10000);await fill('coins',500);await fill('attempts',45);
-  await guide('#record');
-  assert.match(await guide('#samples','textContent'),/60.000 XP/);
+  assert.equal(await guide('#team','getAttribute("aria-pressed")'),'true');
+  assert.equal(await run('!!tool("guia","#hunt") || !!tool("guia","#level")'),false);
   await guide('#team');assert.match(await guide('#body','textContent'),/200 duelos/);
-  await guide('#radar');await fill('name','Magneton');await fill('limit',2000000);await guide('#watch');
+  await guide('#radar');await fill('name','magn');
+  await guide('#name','dispatchEvent(new Event("input"))');
+  await run(`Array.from(tool('guia','.rd-scroll').children).find(el=>el.querySelector('.rd-title').firstChild.textContent==='Magneton').click()`);
+  assert.equal(await guide('#name','value'),'Magneton');
+  await fill('limit',2000000);await guide('#watch');
   await until(async()=> (await guide('#rules','textContent')).includes('Magneton'));
-  console.log('Hunts, sample, team, radar rule OK');
+  console.log('Team landing page and radar rule OK');
   for(const width of [375,1280,320,430,768,1280]){
     await page.setViewportSize({width,height:740});
     await page.locator('.dir').evaluate((node,w)=>node.style.width=w<500?'290px':'368px',width);
@@ -97,9 +128,39 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{
   await call('pvp','#toggle');
   assert.equal(await guide('#toggle','getAttribute("aria-expanded")'),'false');
   await pause(300);assert.equal(requests.length,0);
+  await until(async()=> (await call('pvp','[data-value=player]','textContent'))==='3.456');
+  assert.equal(await call('pvp','[data-value=cutoff]','textContent'),'—');
   await call('pvp','.top2000-tracker summary');
   await until(()=>requests.length===1);
   assert.deepEqual(requests,['Teste']);
+  await until(async()=> (await call('pvp','#score','textContent'))==='+15 PR');
+  await until(async()=> (await call('pvp','[data-value=cutoff]','textContent'))==='14.500',13000);
+  assert.deepEqual(frames,[{t:'pvp.mensal',pagina:19},{t:'pvp.mensal',pagina:20}]);
+  assert.equal(await call('pvp','#gap','textContent'),'11.045 PR');
+  assert.equal(await call('pvp','#auto','checked'),false);
+  assert.match(await call('pvp','#standing','textContent'),/40 partidas/);
+  await call('pvp','#auto');
+  await until(()=>popup.evaluate(async()=> (await chrome.storage.local.get('rotom:pvp:auto:teste'))['rotom:pvp:auto:teste']===true));
+  await call('pvp','#close');
+  const shift=async ms=>{
+    await page.evaluate(n=>{window.actualNow ||= Date.now;Date.now=()=>window.actualNow()+n;},ms);
+    await run('globalThis.actualNow ||= Date.now;Date.now=()=>actualNow()+'+ms+';document.dispatchEvent(new Event("visibilitychange"));true');
+  };
+  await shift(305000);
+  await until(()=>frames.length===3 && requests.length===2);
+  assert.equal(frames.at(-1).pagina,20);
+  await call('pvp','#toggle');
+  await call('pvp','#auto');
+  await call('pvp','#close');
+  await shift(1080000);
+  await until(async()=> (await call('pvp','#pi-mini','textContent'))==='Atualizar');
+  assert.equal(frames.length,3);
+  assert.equal(requests.length,2);
+  assert.equal(await call('pvp','#gap','textContent'),'—');
+  await shift(0);
+  console.log('Background opt-in, reuse of last page, suspended projections and opt-out OK');
+  console.log('Monthly prize slot, pagination, PR gap, Tracker results and preferences OK');
+  frames.length=0;
   await call('bolas','#toggle');
   await call('feira','#toggle');
   await call('feira','[data-tab=data]');

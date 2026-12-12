@@ -1,398 +1,342 @@
 (() => {
   'use strict';
-
-  const { DAY, SAMPLE_INTERVAL, HISTORY_RETENTION, parseInteger, seasonEnd, record,
-    calculate, normalizeMatches, summarizeMatches, mergeMatches, summarizeWindow, weekStart } = PvpMetrics;
-  const format = new Intl.NumberFormat('pt-BR');
-  const timestamp = new Intl.DateTimeFormat('pt-BR', {
-    dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo'
-  });
-  const cutoffPlace = 2000;
-  const ageText = milliseconds => {
-    const minutes = Math.max(0, Math.floor(milliseconds / 60000));
-    return minutes < 60 ? minutes + ' min atrás'
-      : Math.floor(minutes / 60) + ' h atrás';
-  };
-  const durationText = milliseconds => {
-    const minutes = Math.max(0, Math.floor(milliseconds / 60000));
-    return minutes < 60 ? minutes + ' min'
-      : Math.floor(minutes / 60) + ' h ' + (minutes % 60) + ' min';
-  };
-  const prefix = 'pvp-top2000:';
-  const emptyHistory = () => ({ player: [], cutoff: [] });
-  let state = emptyHistory();
-  let activeKey = null;
-  let loadVersion = 0;
-  let search = null;
-  let message = '';
-  let lastTable = null;
-  let lastTableSignature = '';
-  let lastTableRead = 0;
-  const TRACKER_REFRESH = 4 * 60000;
-  const emptyMatches = () => ({ matches: [], gaps: [], coverageFrom: null, fetchedAt: null });
-  const tracker = { nick: null, seasonStart: null, after: 0, report: null, fetched: null, error: false, history: emptyMatches() };
-
+  if (document.querySelector('[data-rotom-tool=pvp]')) return;
+  const {DAY, SAMPLE_INTERVAL, STALE, monthOf, seasonEnd, weekStart, nextPage,
+    record, calculate, normalizeMatches, summarizeMatches, mergeMatches, summarizeWindow} = PvpMetrics;
+  const fmt = new Intl.NumberFormat('pt-BR').format;
+  const date = new Intl.DateTimeFormat('pt-BR', {
+    dateStyle:'short', timeStyle:'short', timeZone:'America/Sao_Paulo'
+  }).format;
+  const signed = n => (n>0?'+':'') + fmt(n);
+  function age(ms) {
+    const minutes = Math.max(0,Math.floor(ms/60000));
+    return minutes<1 ? 'agora' : minutes<60 ? 'há '+minutes+' min'
+      : minutes<1440 ? 'há '+Math.floor(minutes/60)+' h' : 'há '+Math.floor(minutes/1440)+' d';
+  }
   const host = document.createElement('div');
   host.id = document.getElementById('pvp-top2000-panel') ? 'rotom-ranking' : 'pvp-top2000-panel';
   const root = host.attachShadow({mode:'closed'});
+  const $ = id => root.getElementById(id);
   root.innerHTML = `
-    <style>${PiTools.css}</style>
+    <style>${PiTools.css}
+      #ranking .line{flex-wrap:wrap;gap:4px}
+      #ranking .line strong{margin-left:auto}
+      #ranking #sync{font-size:12px;padding:6px 12px}
+      #ranking .screen time{display:block;clear:both;font-size:11px;font-weight:bold;margin-top:3px}
+      #ranking .screen [data-sprite] time{padding-left:41px}
+      #ranking .screen .old{color:#93213d}
+      #ranking #standing:empty,#ranking #hint:empty{display:none}
+      #ranking #standing{margin:8px 0;color:var(--accent);font-weight:bold}
+      #ranking #form{display:flex;gap:3px;margin:9px 0}
+      #form span{flex:1 1 0;min-width:0;text-align:center;border-radius:3px;font:bold 10px/19px Tahoma;color:#261a26}
+      #form .win{background:#92dcb3}#form .loss{background:#ff9982}
+      #ranking table{border-collapse:collapse;width:100%;font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
+      #ranking th,#ranking td{padding:5px 2px;border-bottom:1px solid var(--edge)}
+      #ranking th:first-child,#ranking td:first-child{text-align:left}
+      #ranking summary{font-size:13px}
+      #ranking #sync-state{font-size:12px;font-weight:bold}
+      #ranking label{margin:10px 0 4px}
+      @media(max-width:380px){#ranking .screen svg{display:none}#ranking .screen [data-sprite] time{padding-left:0}}
+    </style>
     <button id="toggle" type="button" aria-expanded="false"></button>
     <section id="ranking" class="panel" hidden aria-label="Top 2.000 PvP">
       <div class="head">Rotom Desk <small>PvP mensal</small><button id="close" aria-label="Fechar">×</button></div>
       <div class="inside">
         <div class="pair screen">
-          <div data-sprite="pvp"><small>Seu PR mensal</small><b data-value="player">—</b></div>
-          <div><small>Corte da vaga 2.000</small><b data-value="cutoff">—</b></div>
+          <div data-sprite="pvp"><small>Seu PR mensal</small><b data-value="player">—</b><time id="you"></time></div>
+          <div><small>Corte da vaga 2.000</small><b data-value="cutoff">—</b><time id="cut"></time></div>
         </div>
+        <div class="line"><span id="target">Para superar o corte</span><strong id="gap">—</strong></div>
         <progress id="progress" aria-label="Progresso até o corte" max="100" value="0"></progress>
-        <div class="line"><span id="target">PR para ultrapassar o corte</span><strong data-value="gap">—</strong></div>
-        <p class="small" id="pvp-top2000-source"></p>
-        <button class="action" type="button" id="pvp-top2000-find">Localizar vaga 2.000</button>
-        <p id="pvp-top2000-hint" class="small" role="status"></p>
-        <h3>Ritmo necessário</h3>
+        <p id="standing"></p>
+        <div class="line"><span id="sync-state" role="status"></span><button class="action" type="button" id="sync">Atualizar</button></div>
+        <p id="hint" class="small"></p>
+        <h3>Ritmo até o fechamento</h3>
         <dl><dt>PR/dia com corte fixo</dt><dd data-value="basePerDay">—</dd>
-          <dt>PR/dia com a tendência atual</dt><dd data-value="projectedPerDay">—</dd>
-          <dt id="pvp-top2000-player-period"></dt><dd data-value="player24h">—</dd>
-          <dt id="pvp-top2000-cutoff-period"></dt><dd data-value="cutoff24h">—</dd></dl>
-        <p class="small" id="pvp-top2000-deadline"></p>
-        <p class="small">Ao expandir Partidas recentes, você consulta o Tracker do PokéIdle com seu apelido. O histórico fica neste perfil.</p>
+          <dt>PR/dia se o corte seguir subindo</dt><dd data-value="projectedPerDay">—</dd>
+          <dt>Seu saldo em 24 h</dt><dd data-value="player24h">—</dd>
+          <dt>Variação do corte em 24 h</dt><dd data-value="cutoff24h">—</dd></dl>
+        <p class="small" id="deadline"></p>
         <details class="top2000-tracker">
-          <summary id="pvp-top2000-recent">Partidas recentes</summary>
-          <p class="small" id="pvp-top2000-tracker-note"></p>
-          <p id="pvp-top2000-tracker-total"></p>
-          <div id="pvp-top2000-windows"></div>
-          <a id="pvp-top2000-tracker-link" target="_blank" rel="noopener noreferrer">Abrir Tracker oficial ↗</a>
+          <summary id="recent">Partidas recentes · Tracker</summary>
+          <div class="line"><strong id="score"></strong><span id="winrate"></span></div>
+          <div id="form" aria-label="Resultados em ordem cronológica"></div>
+          <p class="small" id="last"></p>
+          <table><thead><tr><th>Período</th><th>V / D</th><th>Vitórias</th><th>Saldo PR</th></tr></thead>
+          <tbody id="windows"></tbody></table>
+          <p class="small" id="coverage"></p>
+          <p id="tracker-note" class="small"></p>
+          <a id="tracker-link" target="_blank" rel="noopener noreferrer">Abrir Tracker oficial ↗</a>
         </details>
-        <details><summary>Sobre o ranking</summary><p class="small" id="pvp-top2000-samples"></p>
-          <p class="small">A meta usa o PR mensal. O painel lateral do jogo mostra a semana.</p></details>
+        <label><input id="auto" type="checkbox" disabled>Monitorar com o painel fechado</label>
+        <p class="small">O ranking é consultado a cada 5 min. Abrir as partidas ou ativar o monitoramento envia seu apelido ao Tracker do PokéIdle a cada minuto.</p>
+        <details><summary>Como interpretar</summary>
+          <p class="small">A meta usa o PR mensal e a última vaga premiada. Um ponto acima do corte evita o empate. O jogo decide a elegibilidade.</p>
+          <p class="small">A projeção usa a alta do corte nas últimas 24 h. Sem duas leituras recentes e uma referência de ontem, os campos sem base ficam em branco.</p>
+          <p class="small">O Tracker mostra partidas da semana, da mais antiga à última. Os saldos das partidas ficam separados do placar mensal. O monitoramento depende do jogo conectado e pode pausar se a aba for suspensa.</p>
+          <p id="samples" class="small"></p>
+        </details>
       </div>
     </section>`;
-  const find = root.querySelector('#pvp-top2000-find');
-  const toggle = root.querySelector('#toggle'), panel = root.querySelector('#ranking');
-  function setOpen(open) {
-    panel.hidden = !open;
-    toggle.setAttribute('aria-expanded',String(open));
-    if (open) void sample();
-  }
-  root.querySelector('.top2000-tracker').addEventListener('toggle',()=>void sample());
-  toggle.addEventListener('click',()=>setOpen(panel.hidden));
-  root.querySelector('#close').addEventListener('click',()=>setOpen(false));
-
-  function gameMonthly() {
-    return document.querySelector('#pvpm-corpo .pvpm-tabela');
-  }
-
+  const panel = $('ranking'), details = root.querySelector('.top2000-tracker');
+  const demo = location.protocol==='file:' || location.hostname!=='pokeidle.io';
   function playerName() {
-    const nick = document.querySelector('#tr-nick')?.textContent.trim();
-    return nick && nick !== '—' ? nick : null;
+    const name = document.querySelector('#tr-nick')?.textContent.trim();
+    return name && name!=='—' ? name : null;
   }
-
-  // Each Hubzy account has its own extension session. Use the visible nickname when available.
-  async function loadSeason(now) {
-    const nick = playerName();
-    if (!nick) {
-      activeKey = null;
-      state = emptyHistory();
-      lastTable = null;
-      lastTableSignature = '';
-      lastTableRead = 0;
-      Object.assign(tracker, { nick: null, seasonStart: null, report: null, fetched: null,
-        error: false, history: emptyMatches() });
-      return false;
-    }
-    const key = prefix + encodeURIComponent(nick.toLocaleLowerCase()) + ':' + seasonEnd(now);
-    if (activeKey === key) return true;
-    const version = ++loadVersion;
-    const weekKey='pvp-top2000-tracker:' + encodeURIComponent(nick.toLocaleLowerCase()) + ':' + weekStart(now);
-    await Promise.all([RotomHistory.restore(key),RotomHistory.restore(weekKey)]).catch(()=>{
-      message='Histórico anterior indisponível. A coleta atual continua.';
+  const empty = () => ({player:[],cutoff:[]});
+  let account = null, history = empty(), tracker = {}, search = null, notice = '';
+  let after = 0, lastRequest = 0, queue = [], ignoreUntil = 0;
+  function enabled() {
+    return account && host.isConnected && host.style.display!=='none' &&
+      ($('auto').checked || (!panel.hidden && document.visibilityState==='visible'));
+  }
+  async function load(now) {
+    const name = playerName(), month = monthOf(now), week = weekStart(now);
+    if (account && name===account.name && month===account.month && week===account.week) return;
+    if (!name && !account) return;
+    const sameTrainer = account?.name===name;
+    // A response does not identify its requester. Drain pending traffic on a profile switch.
+    if (account && !sameTrainer) ignoreUntil=Math.max(ignoreUntil,lastRequest+18000);
+    account = null;
+    search = null;
+    history = empty();
+    tracker = {};
+    notice = '';
+    after = 0;
+    $('auto').disabled = true;
+    $('auto').checked = false;
+    if (!sameTrainer) details.open = false;
+    paint(now);
+    if (!name) return;
+    const id = encodeURIComponent(name.toLocaleLowerCase());
+    const key = 'pvp-top2000:'+id+':'+seasonEnd(now);
+    const weekly = 'pvp-top2000-tracker:'+id+':'+week;
+    const pref = 'rotom:pvp:auto:'+id;
+    await Promise.all([RotomHistory.restore(key),RotomHistory.restore(weekly)]).catch(()=>{
+      notice='O histórico anterior não pôde ser importado.';
     });
-    const saved = await chrome.storage.local.get(key);
-    if (version !== loadVersion) return false;
-    const stored = saved[key] ?? emptyHistory();
-    state = {
-      player: Array.isArray(stored.player) ? stored.player : [],
-      cutoff: Array.isArray(stored.cutoff) ? stored.cutoff : []
-    };
-    activeKey = key;
-    lastTable = null;
-    lastTableSignature = '';
-    lastTableRead = 0;
-    return true;
-  }
-
-  function readTable(table) {
-    const rows = [...table.querySelectorAll('.pvpm-l[data-pvpm-pos]')].map(row => ({
-      element: row,
-      pos: parseInteger(row.dataset.pvpmPos),
-      place: parseInteger(row.querySelector('.pvpm-l-num')?.textContent),
-      points: parseInteger(row.querySelector('.pvpm-l-pts')?.textContent)
-    }));
-    // A player without eligibility can appear in the table without a numbered prize slot.
-    return rows;
+    const [saved,extra] = await Promise.all([chrome.storage.local.get(key),chrome.storage.local.get([weekly,pref])]);
+    if (name!==playerName() || week!==weekStart(Date.now())) return;
+    account = {name,key,weekly,pref,month,week};
+    const old = saved[key];
+    if (Array.isArray(old?.player) && Array.isArray(old?.cutoff)) history = old;
+    const cache = extra[weekly] || {};
+    tracker = {history:cache, after:(cache.fetchedAt || 0)+60000};
+    $('auto').checked = extra[pref]===true;
+    $('auto').disabled = demo;
+    after = Math.min(history.player.at(-1)?.at || 0,history.cutoff.at(-1)?.at || 0)+SAMPLE_INTERVAL;
   }
 
   async function refreshTracker(now) {
-    const nick = playerName();
-    if (!nick || !root.querySelector(".top2000-tracker").open || panel.hidden || document.visibilityState !== 'visible') return;
-    const seasonStart = weekStart(now);
-    const key = 'pvp-top2000-tracker:' + encodeURIComponent(nick.toLocaleLowerCase()) + ':' + seasonStart;
-    const changed = nick !== tracker.nick || seasonStart !== tracker.seasonStart;
-    if (!changed && now < tracker.after) return;
-    if (changed) {
-      Object.assign(tracker, { nick, seasonStart, report: null, fetched: null, error: false, apiLimited: false, history: emptyMatches() });
-    }
-    tracker.after = now + TRACKER_REFRESH;
+    if (!enabled() || (!details.open && !$('auto').checked) || tracker.loading || now<tracker.after) return;
+    const current = account, t = tracker;
+    t.loading = true;
+    t.after = now + 60000;
     try {
-      if (changed) {
-        const saved = await chrome.storage.local.get(key);
-        if (tracker.nick !== nick) return;
-        tracker.history = saved[key] ?? emptyMatches();
+      const url = new URL('/tracker/api/partidas',location.origin);
+      url.searchParams.set('nick',current.name);
+      const response = await fetch(url,{headers:{Accept:'application/json'},credentials:'omit',
+        cache:'no-store',signal:AbortSignal.timeout(8000)});
+      if (response.status===429) {
+        const delay=response.headers?.get('Retry-After');
+        t.after = Math.max(now+900000,Number(delay)*1000+now || Date.parse(delay) || 0);
+        t.limited = true;
       }
-      const url = new URL('/tracker/api/partidas', location.origin);
-      url.searchParams.set('nick', nick);
-      const response = await fetch(url, {
-        headers: { Accept: 'application/json' },
-        credentials: 'omit',
-        signal: AbortSignal.timeout(8000)
-      });
-      if (tracker.nick !== nick) return;
-      if (response.status === 429) tracker.after = now + 15 * 60000;
-      if (!response.ok) throw new Error('Tracker indisponível');
+      if (!response.ok) throw Error('Tracker');
       const data = await response.json();
-      if (tracker.nick !== nick) return;
-      if (String(data.nick).toLowerCase() !== nick.toLowerCase() || !Array.isArray(data.partidas)) {
-        throw new Error('Resposta inesperada do Tracker');
-      }
-      const matches = normalizeMatches(data.partidas);
-      const checkedAt = Date.now();
-      const updated = mergeMatches(tracker.history, matches, checkedAt);
-      await chrome.storage.local.set({ [key]: updated });
-      if (tracker.nick !== nick) return;
-      tracker.history = updated;
-      tracker.report = summarizeMatches(matches.slice(-20));
-      tracker.apiLimited = matches.length >= 20;
-      tracker.fetched = checkedAt;
-      tracker.error = false;
-    } catch {
-      if (tracker.nick === nick) tracker.error = true;
+      if (current!==account || current.name!==playerName() || current.week!==weekStart(Date.now())) return;
+      if (String(data.nick).toLowerCase()!==current.name.toLowerCase() || !Array.isArray(data.partidas)) throw Error('Conta');
+      const rows = normalizeMatches(data.partidas);
+      if (data.partidas.length && !rows.length) throw Error('Formato');
+      const updated = mergeMatches(t.history,rows.filter(m=>m.at>=current.week),Date.now());
+      await chrome.storage.local.set({[current.weekly]:updated});
+      t.history = updated;
+      t.error = t.limited = false;
+    } catch { t.error = true; }
+    finally {
+      t.loading = false;
+      if (current===account && current.name===playerName()) paintTracker(Date.now());
     }
-    paintTracker();
   }
 
-  function paintTracker() {
-    const summary = root.querySelector('#pvp-top2000-recent');
-    const note = root.querySelector('#pvp-top2000-tracker-note');
-    const link = root.querySelector('#pvp-top2000-tracker-link');
-    const total = root.querySelector('#pvp-top2000-tracker-total');
-    const windows = root.querySelector('#pvp-top2000-windows');
-    const nick = playerName();
-    link.href = nick ? '/tracker/j/' + encodeURIComponent(nick) : '/tracker';
-    const report = tracker.nick === nick ? tracker.report : null;
-    const matches = tracker.nick === nick ? (tracker.history.matches || []) : [];
-    const saved = summarizeMatches(matches);
-    if (saved) {
-      const sign = saved.pr > 0 ? '+' : '';
-      total.textContent = 'Acumulado desde ' + timestamp.format(saved.firstMatch) + ' · '
-        + saved.count + ' partidas · ' + saved.wins + 'V · ' + saved.losses + 'D · '
-        + sign + format.format(saved.pr) + ' PR no histórico salvo.';
-    } else {
-      total.textContent = '';
-    }
-    const now = Date.now();
-    const windowsToShow = [
-      ['1h', 3600000],
-      ['6h', 6 * 3600000],
-      ['24h', DAY]
-    ];
-    windows.innerHTML = windowsToShow.map(([label, span]) => {
-      const window = summarizeWindow(tracker.history, now, span);
-      const sign = window.pr > 0 ? '+' : '';
-      const sample = window.partial
-        ? ' · parcial, cobertura ' + durationText(window.coveredMs)
-        : ' · janela completa';
-      return '<div class="top2000-window"><strong>' + label + '</strong><span>'
-        + window.count + ' jogos · ' + window.wins + 'V/' + window.losses + 'D · '
-        + sign + format.format(window.pr) + ' PR' + sample + '</span></div>';
-    }).join('');
-    if (!report) {
-      summary.textContent = 'Partidas recentes · Tracker semanal';
-      note.textContent = tracker.error ? 'Tracker indisponível. A próxima tentativa será automática.'
-        : tracker.fetched ? 'O Tracker ainda não retornou partidas nesta temporada semanal.'
-        : 'Consultando o histórico público…';
-      return;
-    }
-    const sign = report.pr > 0 ? '+' : '';
-    summary.textContent = 'Semana desde ' + timestamp.format(tracker.seasonStart) + ' · ' + report.count + (tracker.apiLimited ? '/20' : '') + ' partidas · ' + sign + format.format(report.pr) + ' PR';
-    const span = report.minutes > 0 ? ' em ' + report.minutes + ' min' : '';
-    note.textContent = report.wins + 'V · ' + report.losses + 'D' + span
-      + '. Última partida em ' + timestamp.format(report.lastMatch)
-      + ' de Brasília. Atualizado ' + (tracker.fetched ? ageText(now - tracker.fetched) : '—')
-      + (tracker.apiLimited ? '. A resposta oficial contém no máximo as 20 mais recentes; as janelas marcam amostras parciais.' : '.')
-      + (tracker.error ? ' O Tracker está temporariamente indisponível.' : '');
+  const rate = r => r?.count ? Math.round(100*r.wins/r.count)+'%' : '—';
+  function paintTracker(now) {
+    const h = tracker.history ?? {}, matches = h.matches ?? [];
+    const recent = matches.slice(-20), report = summarizeMatches(recent);
+    $('tracker-link').href = account ? '/tracker/j/'+encodeURIComponent(account.name) : '/tracker';
+    $('recent').textContent = report ? 'Últimas '+report.count+' · '+report.wins+'V / '+report.losses+'D · '+signed(report.pr)+' PR'
+      : 'Partidas recentes · Tracker';
+    if (h.fetchedAt && now-h.fetchedAt>STALE) $('recent').textContent+=' · antigo';
+    if (!details.open) return;
+    $('score').textContent = report ? signed(report.pr)+' PR' : '';
+    $('winrate').textContent = report ? rate(report)+' de vitórias' : '';
+    const form = recent.map(m=>'<span class="'+(m.win?'win':'loss')+'" title="'+date(m.at)+' · '+signed(m.delta)+' PR">'+(m.win?'V':'D')+'</span>').join('');
+    if ($('form').innerHTML!==form) $('form').innerHTML=form;
+    $('last').textContent = report ? 'Última partida '+age(now-report.lastMatch)+' · '+date(report.lastMatch) : h.fetchedAt?'Sem partidas nesta semana.':'';
+    const periods = [['1 h',3600000],['6 h',21600000],['24 h',DAY],['Semana',now-(account?.week ?? now)]];
+    let partial = false;
+    $('windows').innerHTML = h.fetchedAt ? periods.map(([label,span])=>{
+      const w = summarizeWindow(h,now,span);
+      partial ||= w.partial;
+      return '<tr><td>'+label+(w.partial?' *':'')+'</td><td>'+w.wins+' / '+w.losses+'</td><td>'+rate(w)+'</td><td class="'+(w.pr>0?'good':w.pr<0?'bad':'')+'">'+(w.count?signed(w.pr):'—')+'</td></tr>';
+    }).join('') : '';
+    $('coverage').textContent = partial?'* Parcial. Há períodos sem coleta ou anteriores ao início da semana.':'';
+    $('tracker-note').textContent = (h.fetchedAt?'Tracker consultado '+age(now-h.fetchedAt)+'. ':'')
+      +(tracker.loading?'Consultando…':tracker.error?'Indisponível. Nova tentativa às '+date(tracker.after)+'.':'');
   }
 
   function paint(now) {
-    const end = seasonEnd(now);
-    const data = calculate(state, now, end);
-    const values = {
-      ...data, player: data.player?.value, cutoff: data.cutoff?.value,
-      player24h: data.player24h, cutoff24h: data.cutoff24h
-    };
-    root.querySelector('#pvp-top2000-player-period').textContent = data.player24h !== null
-      ? 'Seu ganho líquido em 24 h' : 'Seu ganho líquido em 24 h';
-    root.querySelector('#pvp-top2000-cutoff-period').textContent = data.cutoff24h !== null
-      ? 'Variação do corte em 24 h' : 'Variação do corte em 24 h';
-    for (const field of root.querySelectorAll('[data-value]')) {
-      const key = field.dataset.value;
-      const value = values[key];
-      const signed = key.endsWith('24h') && value > 0 ? '+' : '';
-      field.textContent = value == null ? '—' : signed + format.format(value);
+    const end = seasonEnd(now), d = calculate(history,now,end);
+    const values = {...d,player:d.player?.value,cutoff:d.cutoff?.value};
+    if (!d.fresh) values.player24h=values.cutoff24h=null;
+    for (const el of root.querySelectorAll('[data-value]')) {
+      const k=el.dataset.value, n=values[k];
+      el.textContent = n==null ? '—' : k.endsWith('24h') ? signed(n) : fmt(n);
     }
-    root.querySelector('#pvp-top2000-deadline').textContent = 'Fechamento em ' + timestamp.format(end) + ' de Brasília.';
-    root.querySelector('#pi-mini').textContent=data.player ? format.format(data.player.value)+' PR' : 'Mensal';
-    root.querySelector('#progress').value=data.cutoff?.value ? Math.min(100,100*(data.player?.value||0)/(data.cutoff.value+1)) : 0;
-    root.querySelector('#target').textContent=data.gap===0 ? 'Acima do corte' : 'PR para ultrapassar o corte';
-    const p = data.player ? 'Seu PR em ' + timestamp.format(data.player.at) : '';
-    const c = data.cutoff ? 'Corte em ' + timestamp.format(data.cutoff.at) : '';
-    const first = state.player[0] ? 'Coleta iniciada em ' + timestamp.format(state.player[0].at) : '';
-    const age = data.player && data.cutoff
-      ? 'Fonte: PvP Mensal · seu PR atualizado ' + ageText(now - data.player.at)
-        + ' · corte atualizado ' + ageText(now - data.cutoff.at) + '.'
-      : 'Fonte: PvP Mensal · aguardando dados da tabela mensal.';
-    root.querySelector('#pvp-top2000-source').textContent = age;
-    const partial = data.player24h === null && data.sessionGain !== null
-      ? 'Amostra parcial: ' + format.format(data.sessionGain) + ' PR em '
-        + durationText(data.player.at - state.player[0].at) + '; ainda sem janela completa de 24 h.'
-      : data.player24h === null ? 'Ainda sem amostra completa de 24 h para seu PR.'
-        : 'Leituras de 24 h comparadas com tolerância de ±20 min.';
-    const trend = data.cutoff24h === null
-      ? ' Ritmo com corte em alta aparece após leituras completas de 24 h.'
-      : '';
-    root.querySelector('#pvp-top2000-samples').textContent = [p, c, first, partial + trend]
-      .filter(Boolean).join(' · ');
-    const table = gameMonthly();
-    find.disabled = !table;
-    find.textContent = search ? 'Parar busca' : 'Localizar vaga 2.000';
-    const stale = data.player && data.cutoff && !data.fresh;
-    root.querySelector('#pvp-top2000-hint').textContent = stale
-      ? 'Uma das leituras tem mais de 2 h. Atualize na tabela mensal.'
-      : !playerName() ? 'Aguardando o nome do treinador para separar os dados por conta.'
-      : message || (!table
-        ? 'Abra o ranking mensal no PvP para atualizar os dados.'
-        : 'O placar mensal é lido na tabela PvP Mensal; PR semanal do card lateral não entra nos cálculos.');
+    for (const [id,s] of [['you',d.player],['cut',d.cutoff]]) {
+      const old = s && now-s.at>STALE;
+      $(id).textContent = s ? (old?'Antigo · ':'')+age(now-s.at) : 'Sem leitura';
+      $(id).title = s ? date(s.at)+' BRT' : '';
+      $(id).classList.toggle('old',!!old);
+    }
+    const mini = d.player && now-d.player.at<=STALE ? fmt(d.player.value)+' PR' : d.player?'Atualizar':'Mensal';
+    if ($('pi-mini').textContent!==mini) $('pi-mini').textContent=mini;
+    $('progress').hidden = !d.fresh;
+    $('progress').value = d.fresh ? Math.min(100,100*d.player.value/(d.cutoff.value+1)) : 0;
+    const above = d.gap===0;
+    $('gap').textContent = d.fresh ? fmt(above ? d.player.value-d.cutoff.value : d.gap)+' PR' : '—';
+    $('target').textContent = above ? 'Margem sobre o corte' : 'Para superar o corte';
+    const info = history.info || {};
+    const reason = {conta:'Tempo de conta insuficiente',equipe:'Equipe inelegível',partidas:'Faltam partidas válidas',pontos:'Falta PR positivo'}[info.reason];
+    $('standing').textContent = [
+      info.slot ? fmt(info.slot)+'ª vaga' : reason,
+      info.valid!=null ? fmt(info.valid)+' partidas válidas'+(info.minimum && info.valid<info.minimum?' de '+fmt(info.minimum):'') : ''
+    ].filter(Boolean).join(' · ');
+    $('deadline').textContent = 'Fecha em '+date(end)+' (Brasília).';
+    $('samples').textContent = history.player.length+' leituras de PR e '+history.cutoff.length+' do corte nos últimos 7 dias.';
+    const native = !!document.getElementById('pvpm-corpo');
+    $('sync-state').textContent = !account ? 'Aguardando treinador' : search ? 'Buscando vaga · pág. '+(search.page+1)
+      : d.fresh ? 'Ranking atualizado' : 'Aguardando dados recentes';
+    $('sync-state').className = d.fresh && !search ? 'good':'';
+    $('sync').disabled = demo || !account || native || !!search || now-lastRequest<15000;
+    $('hint').textContent = native ? 'Coleta automática pausada enquanto você navega no ranking do jogo.'
+      : notice || (!d.fresh && (d.player || d.cutoff) ? 'Projeções pausadas até atualizar o PR e o corte.' : '');
+    if (!panel.hidden) paintTracker(now);
   }
 
-  function stopSearch(text) {
-    search = null;
-    message = text;
+  function finish(now,text,delay=SAMPLE_INTERVAL) {
+    search=null;
+    notice=text;
+    after=now+delay;
   }
-
-  function navigate(table, rows, now) {
-    if (!search) return;
-    const found = rows.find(row => row.place === cutoffPlace && row.points !== null);
-    if (found) {
-      found.element.scrollIntoView({ block: 'center', inline: 'nearest' });
-      stopSearch('Vaga 2.000 localizada. Deixe esta página aberta para atualizar o corte.');
-      return;
-    }
-    if (now > search.deadline || search.visited.size >= 45) {
-      stopSearch('Busca interrompida. Abra uma página mais próxima da vaga 2.000 e tente de novo.');
-      return;
-    }
-    const current = Number(table.querySelector('[data-pvpm-pag][aria-current="page"]')?.dataset.pvpmPag);
-    if (!Number.isInteger(current) || !rows.length || current === search.lastPage) return;
-    search.visited.add(current);
-    const places = rows.filter(row => row.place !== null).map(row => row.place);
-    const firstRaw = rows[0].pos;
-    const target = places.length && Math.min(...places) > cutoffPlace
-      ? current - 1
-      : !places.length && firstRaw > cutoffPlace ? current - 1 : Math.max(19, current + 1);
-    const options = [...table.querySelectorAll('button[data-pvpm-pag]:not(:disabled)')]
-      .map(button => ({ button, page: Number(button.dataset.pvpmPag) }))
-      .filter(option => Number.isInteger(option.page) && !search.visited.has(option.page)
-        && (target < current ? option.page < current : option.page > current))
-      .sort((a, b) => Math.abs(a.page - target) - Math.abs(b.page - target));
-    if (!options.length) {
-      stopSearch('A vaga 2.000 ainda não apareceu nas páginas disponíveis.');
-      return;
-    }
-    search.lastPage = current;
-    message = 'Buscando a vaga premiada 2.000 · página ' + (options[0].page + 1);
-    options[0].button.click();
-  }
-
-  async function tick() {
-    const now = Date.now();
-    if (!await loadSeason(now)) {
-      if (!host.isConnected && document.body) PiTools.mount(host,root,'pvp','PvP','Rotom Desk · Top 2.000 PvP');
-      paint(now);
-      paintTracker();
-      return;
-    }
-    if (!host.isConnected && document.body) PiTools.mount(host,root,'pvp','PvP','Rotom Desk · Top 2.000 PvP');
-    void refreshTracker(now);
-    const table = gameMonthly();
-    if (!table) {
-      lastTable = null;
-      lastTableSignature = '';
-      if (search) stopSearch('');
-      paint(now);
-      return;
-    }
-
-    const rows = readTable(table);
-    const player = parseInteger(document.querySelector('#pvpm-corpo .pvpm-eu-bloco:nth-child(2) b')?.textContent);
-    const cutoff = rows.find(row => row.place === cutoffPlace)?.points ?? null;
-    const nick = playerName() || '';
-    const signature = [nick.toLocaleLowerCase(), player, cutoff].join('|');
-    if (signature !== lastTableSignature || now - lastTableRead >= SAMPLE_INTERVAL) {
-      const nextPlayer = player === null ? state.player : record(state.player, player, now);
-      const nextCutoff = cutoff === null ? state.cutoff : record(state.cutoff, cutoff, now);
-      const changed = JSON.stringify(nextPlayer) !== JSON.stringify(state.player)
-        || JSON.stringify(nextCutoff) !== JSON.stringify(state.cutoff);
-      if (changed) {
-        const next = { player: nextPlayer, cutoff: nextCutoff };
-        await chrome.storage.local.set({ [activeKey]: next });
-        state = next;
-      }
-      lastTable = table;
-      lastTableSignature = signature;
-      lastTableRead = now;
-    }
-    navigate(table, rows, now);
-    paint(now);
-  }
-
-  let busy = false;
-  async function sample() {
-    if (busy) return;
-    busy = true;
-    try {
-      await tick();
-    } catch (error) {
-      message = 'A leitura falhou. Recarregue a página para tentar novamente.';
-      paint(Date.now());
-      console.warn('Top 2000 PvP', error);
-    } finally {
-      busy = false;
-    }
-  }
-
-  find.addEventListener('click', () => {
-    if (search) {
-      stopSearch('Busca pausada.');
-      paint(Date.now());
-      return;
-    }
-    if (!gameMonthly()) return;
-    search = { visited: new Set(), deadline: Date.now() + 120000, lastPage: null };
+  window.addEventListener('feira-lab:monthly-result',event=>{
+    let row;
+    try { row=JSON.parse(event.detail); } catch { return; }
+    const name=playerName();
+    if (!name || !row || Date.now()<ignoreUntil || queue.length>=10) return;
+    queue.push({row,name,at:Date.now()});
     void sample();
   });
-
-  if (document.querySelector('[data-rotom-tool=pvp]')) return;
+  const integer = n=>Number.isSafeInteger(n) && n>=0;
+  async function consume({row:r,name,at}) {
+    if (name!==account.name || (search && search.name!==name)) return;
+    if (r.failed) {
+      if (search) finish(at,'Ranking indisponível. Nova tentativa em 1 min.',60000);
+      return;
+    }
+    if (r.month!==account.month || ![r.page,r.size,r.total,r.highest].every(integer) ||
+        r.size<1 || r.page>500 || r.highest>2000) return;
+    const found = integer(r.cutoff) && r.cutoff>0 && r.highest===2000;
+    const player = Number.isSafeInteger(r.player);
+    const next = {...history};
+    if (player) {
+      next.player = record(history.player,r.player,at);
+      next.info = {slot:integer(r.slot)?r.slot:null,valid:integer(r.valid)?r.valid:null,
+        minimum:integer(r.minimum)?r.minimum:null,reason:['equipe','conta','partidas','pontos'].includes(r.reason)?r.reason:''};
+    }
+    if (found) {
+      next.cutoff=record(history.cutoff,r.cutoff,at);
+      next.page=r.page;
+    }
+    if (player || found) {
+      await chrome.storage.local.set({[account.key]:next});
+      history=next;
+    }
+    if (found) finish(at,player?'':'O jogo ainda não informou seu PR mensal.');
+    else if (search?.waiting && (search.page===r.page || r.total<2000)) {
+      const n=nextPage(search,r);
+      if (n===null) finish(at,r.total<2000?'O ranking ainda tem menos de 2.000 jogadores.':'Vaga não localizada nesta consulta. Vou tentar novamente em 5 min.');
+      else Object.assign(search,{page:n,waiting:false});
+    }
+  }
+  function sync(now) {
+    if (demo || now<ignoreUntil || !enabled() || document.getElementById('pvpm-corpo')) {
+      search=null;
+      return;
+    }
+    if (!search && now>=after) {
+      notice='';
+      search={name:account.name,seen:new Set(),low:0,high:500,page:integer(history.page)?history.page:19};
+    }
+    if (!search) return;
+    if (search.waiting) {
+      if (now-lastRequest>18000) finish(now,'Sem resposta do jogo. Confira a conexão. Nova tentativa em 1 min.',60000);
+      return;
+    }
+    if (now-lastRequest<7200) return;
+    search.waiting=true;
+    search.seen.add(search.page);
+    lastRequest=now;
+    window.dispatchEvent(new CustomEvent('feira-lab:monthly-read',{detail:JSON.stringify(search.page)}));
+  }
+  let busy=false,again=false;
+  async function sample() {
+    if (busy) { again=true; return; }
+    busy=true;
+    try {
+      if (!host.isConnected && document.body) PiTools.mount(host,root,'pvp','PvP','Rotom Desk · Top 2.000 PvP');
+      await load(Date.now());
+      if (account && playerName()===account.name) {
+        for (const item of queue.splice(0)) await consume(item);
+        if (account.name!==playerName()) return;
+        sync(Date.now());
+        void refreshTracker(Date.now());
+      }
+      paint(Date.now());
+    } catch (error) {
+      notice='Falha na leitura local. Recarregue a extensão se persistir.';
+      paint(Date.now());
+      console.warn('Rotom PvP',error);
+    } finally {
+      busy=false;
+      if (again) { again=false; void sample(); }
+    }
+  }
+  function setOpen(open) {
+    panel.hidden=!open;
+    $('toggle').setAttribute('aria-expanded',String(open));
+    void sample();
+  }
+  $('toggle').addEventListener('click',()=>setOpen(panel.hidden));
+  $('close').addEventListener('click',()=>setOpen(false));
+  details.addEventListener('toggle',()=>void sample());
+  document.addEventListener('visibilitychange',()=>void sample());
+  $('sync').addEventListener('click',()=>{
+    after=0;
+    if (!tracker.limited && Date.now()>=tracker.after-45000) tracker.after=0;
+    void sample();
+  });
+  $('auto').addEventListener('change',async()=>{
+    const current=account;
+    if (!current) return;
+    try { await chrome.storage.local.set({[current.pref]:$('auto').checked}); }
+    catch {
+      if (current===account) { $('auto').checked=false; notice='Não foi possível salvar a preferência.'; }
+    }
+    void sample();
+  });
   PiTools.mount(host,root,'pvp','PvP','Rotom Desk · Top 2.000 PvP');
   void sample();
-  setInterval(sample, 2500);
+  setInterval(sample,2500);
 })();

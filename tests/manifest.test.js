@@ -18,8 +18,8 @@ test('extension is scoped to PokeIdle and has no action/network permissions', ()
   assert.deepEqual(externalFetches, []);
 });
 
-test('global reader is an opt-in MAIN-world bridge with only fixed market reads', () => {
-  assert.equal(manifest.version, '1.1.0');
+test('MAIN-world bridge restricts the market and monthly ranking reads', () => {
+  assert.equal(manifest.version, '1.1.2');
   assert.equal(manifest.content_scripts[0].world, 'MAIN');
   assert.equal(manifest.content_scripts[0].run_at, 'document_start');
   assert.ok(manifest.permissions.includes('unlimitedStorage'));

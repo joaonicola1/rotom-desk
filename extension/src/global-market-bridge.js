@@ -11,6 +11,39 @@
   const MIN_INTERVAL = 7000;
   const emit = (name, value = {}) => window.dispatchEvent(new CustomEvent(`feira-lab:${name}`, { detail: JSON.stringify(value) }));
 
+  // The only PvP request supported here is the game's own monthly leaderboard.
+  let lastMonthly = -Infinity;
+  window.addEventListener('feira-lab:monthly-read', event => {
+    let page;
+    try { page = JSON.parse(event.detail); } catch { return; }
+    if (!Number.isInteger(page) || page < 0 || page > 500 || Date.now()-lastMonthly < MIN_INTERVAL
+      || !socket || socket.readyState !== WebSocket.OPEN) return;
+    lastMonthly = Date.now();
+    try { socket.send(JSON.stringify({ t:'pvp.mensal', pagina:page })); }
+    catch { emit('monthly-result', { failed:true }); }
+  });
+
+  function monthly(msg) {
+    const tb = msg.tabela;
+    if (msg.erro) return emit('monthly-result', { failed:true });
+    if (!Array.isArray(tb?.linhas) || !Number.isInteger(tb.pagina) || tb.pagina < 0
+      || !Number.isSafeInteger(tb.total) || tb.total < 0 || !/^\d{4}-\d\d$/.test(msg.mes)) return;
+    let highest = 0, cutoff = null;
+    for (const row of tb.linhas) {
+      // Position and prize slot differ when some players are ineligible.
+      const slot = Array.isArray(row) ? row[1] : row?.vaga;
+      const points = Array.isArray(row) ? row[3] : row?.pontos;
+      if (!Number.isInteger(slot) || slot < 1 || slot > 2000) continue;
+      highest = Math.max(highest,slot);
+      if (slot === 2000 && Number.isSafeInteger(points) && points > 0) cutoff = points;
+    }
+    const num = n => Number.isSafeInteger(n) ? n : null;
+    emit('monthly-result', { month:msg.mes, page:tb.pagina, size:num(tb.porPagina) || 100,
+      total:tb.total, highest, cutoff, player:num(msg.eu?.pontos), slot:num(msg.eu?.vaga),
+      valid:num(msg.eu?.validas), minimum:num(msg.partidasMin),
+      reason:['conta','equipe','partidas','pontos'].includes(msg.eu?.motivo) ? msg.eu.motivo : '' });
+  }
+
   function track(ws) {
     let socketUrl;
     try { socketUrl = new URL(ws.url); } catch { return; }
@@ -22,8 +55,14 @@
     ws.addEventListener('close', () => { if (socket === ws) { socket = null; outstanding = null; emit('bridge-status', { state: 'disconnected' }); } });
     ws.addEventListener('error', () => { if (socket === ws) emit('bridge-status', { state: 'error' }); });
     ws.addEventListener('message', event => {
-      if (socket !== ws || !outstanding || typeof event.data !== 'string') return;
-      // Gate before JSON parsing: ignore all non-market game traffic, including chat and account events.
+      if (socket !== ws || typeof event.data !== 'string') return;
+      if (/"t"\s*:\s*"pvpMensal"/.test(event.data)) {
+        let data;
+        try { data = JSON.parse(event.data); } catch { return; }
+        if (data?.t === 'pvpMensal') monthly(data);
+        return;
+      }
+      if (!outstanding) return;
       if (!/"t"\s*:\s*"market(?:\.historicoGlobal)?"/.test(event.data)) return;
       let msg;
       try { msg = JSON.parse(event.data); } catch { return; }

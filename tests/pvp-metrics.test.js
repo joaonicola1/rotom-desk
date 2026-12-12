@@ -71,3 +71,38 @@ test('flags missing intervals between successive Tracker snapshots', () => {
   assert.equal(next.gaps.length, 1);
   assert.equal(M.summarizeWindow(next, now, M.DAY).partial, true);
 });
+
+test('the game month changes at the season boundary, including New Year',()=>{
+  const end=Date.UTC(2026,11,27,3);
+  assert.equal(M.monthOf(end-1),'2026-12');
+  assert.equal(M.monthOf(end),'2027-01');
+});
+test('coalesced valid responses renew age, stale readings suspend projections',()=>{
+  const t=Date.now(), player=M.record(M.record([],80,t-30000),80,t);
+  assert.equal(player.length,1);
+  assert.equal(player[0].at,t);
+  const old=M.calculate({player,cutoff:[{at:t-M.STALE-1,value:90}]},t,t+M.DAY);
+  assert.equal(old.gap,null);
+  assert.equal(old.projectedPerDay,null);
+  assert.equal(old.basePerDay,null);
+});
+test('cutoff search skips ineligible players and corrects a stale page hint',()=>{
+  const q={low:0,high:500,seen:new Set()};
+  function step(page,highest,total=5000) {
+    q.seen.add(page);
+    return M.nextPage(q,{page,size:100,total,highest});
+  }
+  assert.equal(step(19,1820),21);
+  assert.equal(step(23,0),21);
+  assert.equal(step(21,1990),22);
+  assert.equal(step(22,0),null);
+  assert.equal(step(0,100,123),null);
+});
+test('a full Tracker response without overlap and a stale tail both signal partial windows',()=>{
+  const t=Date.now(), history={coverageFrom:t-2*M.DAY,fetchedAt:t-60000,matches:[]};
+  const rows=Array.from({length:20},(_,i)=>({at:t-i*1000,delta:5,win:true}));
+  const fresh=M.mergeMatches(history,rows,t);
+  assert.equal(M.summarizeWindow(fresh,t,M.DAY).partial,true);
+  assert.equal(M.summarizeWindow(history,t+M.STALE,M.DAY).partial,true);
+  assert.equal(M.summarizeWindow(fresh,t,M.DAY).coveredMs,M.DAY-60000);
+});

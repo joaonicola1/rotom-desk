@@ -4,7 +4,7 @@ const PvpMetrics = (() => {
   const DAY = 86400000;
   const SAMPLE_INTERVAL = 5 * 60000;
   const WINDOW_TOLERANCE = 20 * 60000;
-  const STALE = 2 * 3600000;
+  const STALE = 10 * 60000;
   const SAO_PAULO_OFFSET = 3 * 3600000;
   const HISTORY_RETENTION = 7 * DAY;
 
@@ -37,6 +37,33 @@ const PvpMetrics = (() => {
       local.getUTCDate() - local.getUTCDay()) + SAO_PAULO_OFFSET;
   }
 
+  function monthOf(now) {
+    return new Date(seasonEnd(now)-SAO_PAULO_OFFSET).toISOString().slice(0,7);
+  }
+
+  // Start at the last successful page. A page with no paid slots can be past the cutoff.
+  function nextPage(search, {page, size, total, highest}) {
+    if (total < 2000 || size <= 0 || search.seen.size >= 8) return null;
+    const first = Math.floor(1999 / size);
+    search.high = Math.min(search.high, Math.ceil(total / size)-1);
+    search.low = Math.max(first,search.low);
+    if (highest > 0 && highest < 2000) {
+      search.low = Math.max(search.low,page+Math.ceil((2000-highest)/size));
+    } else if (page > first) {
+      search.high = Math.min(search.high,page-1);
+    }
+    if (search.low > search.high) return null;
+    const target = search.backtrack || !highest
+      ? Math.floor((search.low+search.high)/2) : search.low;
+    if (!highest) search.backtrack = true;
+    for (let i=0; i<=search.high-search.low; i++) {
+      for (const n of [target-i,target+i]) {
+        if (n>=search.low && n<=search.high && !search.seen.has(n)) return n;
+      }
+    }
+    return null;
+  }
+
   function cleanSamples(series, now) {
     if (!Array.isArray(series)) return [];
     return series.filter(sample => Number.isSafeInteger(sample?.value)
@@ -48,8 +75,8 @@ const PvpMetrics = (() => {
     if (!Number.isSafeInteger(value) || !Number.isFinite(now)) return cleanSamples(series, now);
     const samples = cleanSamples(series, now);
     const latest = samples.at(-1);
-    if (!latest || now - latest.at >= SAMPLE_INTERVAL) return [...samples, { value, at: now }];
-    if (latest.value === value) return samples;
+    if (!latest || now - (latest.firstAt ?? latest.at) >= SAMPLE_INTERVAL) return [...samples, { value, at: now }];
+
     const firstAt = latest.firstAt ?? latest.at;
     return [...samples.slice(0, -1), { value, at: now, firstAt }];
   }
@@ -89,7 +116,7 @@ const PvpMetrics = (() => {
     const basePerDay = gap !== null && daysLeft > 0 ? Math.ceil(gap / daysLeft) : null;
     const cutoffRisePerDay = cutoffDelta ? Math.max(0, cutoffDelta.value) : null;
     const projectedPerDay = gap !== null && daysLeft > 0 && cutoffRisePerDay !== null
-      ? Math.ceil(gap / daysLeft + cutoffRisePerDay) : null;
+      ? Math.max(0, Math.ceil((cutoff.value + 1 - player.value) / daysLeft + cutoffRisePerDay)) : null;
     return { player, cutoff, player24h: playerDelta?.value ?? null,
       cutoff24h: cutoffDelta?.value ?? null, playerWindow: playerDelta,
       cutoffWindow: cutoffDelta, sessionGain, cutoffGain, basePerDay,
@@ -137,7 +164,8 @@ const PvpMetrics = (() => {
       .map(normalizeGap).filter(Boolean).filter(gap => gap.to >= threshold);
 
     // Gaps describe missed polling coverage, not inactivity between matches.
-    if (oldFetchedAt !== null && now - oldFetchedAt > 10 * 60000) {
+    if (oldFetchedAt !== null && (now - oldFetchedAt > 10 * 60000
+      || (recent.length >= 20 && recent[0].at > oldFetchedAt))) {
       gaps.push({ from: oldFetchedAt, to: now });
     }
     for (const match of recent) known.set(match.at, match);
@@ -160,10 +188,12 @@ const PvpMetrics = (() => {
       ? history.coverageFrom : all[0]?.at ?? null;
     const gapList = (Array.isArray(history?.gaps) ? history.gaps : [])
       .map(normalizeGap).filter(Boolean);
-    const uncovered = coverageFrom === null || coverageFrom > from
+    const uncovered = !history?.fetchedAt || now-history.fetchedAt > 10*60000 || coverageFrom === null || coverageFrom > from
       || gapList.some(gap => gap.to > from && gap.from < now);
     const coveredFrom = coverageFrom === null ? now : Math.max(from, coverageFrom);
-    const coveredMs = Math.max(0, now - coveredFrom);
+    const end = Math.min(now,history?.fetchedAt ?? coveredFrom);
+    const missing = gapList.reduce((sum,g) => sum + Math.max(0, Math.min(end,g.to)-Math.max(coveredFrom,g.from)),0);
+    const coveredMs = Math.max(0, end - coveredFrom - missing);
     const wins = matches.filter(match => match.win).length;
     return {
       from, to: now, count: matches.length, wins, losses: matches.length - wins,
@@ -173,7 +203,7 @@ const PvpMetrics = (() => {
   }
 
   return { DAY, SAMPLE_INTERVAL, WINDOW_TOLERANCE, STALE, SAO_PAULO_OFFSET,
-    HISTORY_RETENTION, parseInteger, monthEndFor, seasonEnd, weekStart, record, nearest,
+    HISTORY_RETENTION, monthOf, nextPage, parseInteger, monthEndFor, seasonEnd, weekStart, record, nearest,
     calculate, normalizeMatches, summarizeMatches, mergeMatches, summarizeWindow };
 })();
 

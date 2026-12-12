@@ -78,3 +78,25 @@ test('bridge allows only a sequenced public global-history read and matching res
   assert.equal(seen[0].data.kind, 'history-page');
   assert.equal(JSON.stringify(seen[0]).includes('market.atualizar'), false);
 });
+
+test('monthly read is isolated, rate limited and exposes no other players', () => {
+  const w = setupBridge(), ws = new w.WebSocket('wss://pokeidle.io/app'), results=[];
+  w.addEventListener('feira-lab:monthly-result', e => results.push(JSON.parse(e.detail)));
+  for(const page of [-1,0.2,'1',501,{t:'other'},19,20]) {
+    w.dispatchEvent(new DetailEvent('feira-lab:monthly-read',{detail:JSON.stringify(page)}));
+  }
+  assert.deepEqual(ws.sent.map(v=>JSON.parse(v)),[{t:'pvp.mensal',pagina:19}]);
+  const reply = m=>ws.dispatchEvent(new MessageEvent('message',{data:JSON.stringify(m)}));
+  const msg={t:'pvpMensal',mes:'2026-12',eu:{pontos:1234,validas:20},tabela:{
+    pagina:19,total:3000,linhas:[[2000,1988,'PRIVATE',9999]]}};
+  reply({...msg,t:'pvpMensalPremio'});
+  reply({...msg,tabela:null});
+  assert.equal(results.length,0);
+  reply(msg);
+  assert.equal(results[0].cutoff,null);
+  assert.equal(results[0].player,1234);
+  msg.tabela.linhas=[[2015,2000,'PRIVATE',9800]];
+  reply(msg);
+  assert.equal(results[1].cutoff,9800);
+  assert.ok(!JSON.stringify(results).includes('PRIVATE'));
+});
