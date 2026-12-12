@@ -1,6 +1,6 @@
 # Rotom Desk · Chrome Web Store
 
-Candidata 1.1.4 em português do Brasil. Use apenas o ZIP com sufixo **Chrome** em [Enviar novo item](https://chrome.google.com/webstore/devconsole). O ZIP **Loja** é material de apoio. A visibilidade sugerida para a primeira rodada é **Não listado**. Um link não listado pode ser instalado por qualquer pessoa que o receba e passa pela revisão da Google.
+Candidata 1.2.0 em português do Brasil. Use apenas o ZIP com sufixo **Chrome** em [Enviar novo item](https://chrome.google.com/webstore/devconsole). O ZIP **Loja** é material de apoio. A visibilidade sugerida para a primeira rodada é **Não listado**. Um link não listado pode ser instalado por qualquer pessoa que o receba e passa pela revisão da Google.
 
 ## Ficha da extensão
 
@@ -14,7 +14,7 @@ Monte seu time no PokéIdle, compare confrontos e acompanhe o mercado na mesma b
 
 • Guia — compare coberturas de tipos e fileiras de até cinco Pokémon. Experimente um duelo simplificado contra espécies que você escolher. O resultado é uma estimativa de treino.
 
-• Feira — teste uma revenda de Pokémon ou itens em Coins numa carteira fictícia. Examine vendas por unidade, comissão e pensão. A extensão não compra, não vende e não entra em sorteios reais.
+• Feira — teste uma revenda de Pokémon ou itens em Coins numa carteira fictícia. Compare quatro estratégias de margem pelo lucro simulado por hora e pelo capital em estoque. A extensão não compra, não vende e não entra em sorteios reais.
 
 • Radar — crie alertas por nome, moeda, preço unitário, nota mínima e shiny. Veja anúncios observados em Coins ou Gemas e o histórico coletado de vendas em Coins. Uma oferta observada pode já ter saído da vitrine.
 

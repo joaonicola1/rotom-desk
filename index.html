@@ -51,6 +51,18 @@ for(const [name,count,cost,ref] of [['Leaf Stone',4,40000,62000],['Water Stone',
 }
 auto.positions.demo={id:'demo',species:'Magneton',purchasePrice:4515000,resalePrice:7000000,pensionPaid:300000,paidDays:3,status:'inventory',projectedNet:1135000,boughtAt:now};
 db['feiraLab:auto-sim:v1']=auto;
+// Sample strategies for the offline preview only.
+for(const [id,roi,net,inventory] of [
+ ['five',.05,[55000,72000,-9000],45000],['ten',.10,[75000,125000],0],
+ ['fifteen',.15,[135000],55000],['dynamic',.15,[88000,125000],32000]
+]){
+ const positions={};
+ const profit=net.reduce((a,b)=>a+b,0);
+ net.forEach((gain,i)=>{positions[i]={kind:'item',status:'sold-virtual',realizedNet:gain,boughtAt:now-(i+4)*hour,soldAt:now-(i+1)*hour}});
+ if(inventory)positions.hold={kind:'item',status:'inventory',purchaseTotal:inventory,boughtAt:now-hour};
+ db['rotom:trial:v1:'+id]={version:1,startedAt:now-30*hour,enabled:true,itemsEnabled:true,options:{roiTarget:roi},
+  wallet:90000000+profit-inventory,realizedProfit:profit,reserved:0,ledger:[],positions};
+}
 const deals=[['Leaf Stone',4,61000],['Magneton',1,7150000],['Water Stone',2,226000],['Kabuto',1,115000],['Fire Stone',6,70000],['Rhyhorn',1,148000]];
 const hist={ids:[],pagesRead:1,lastSuccessAt:now,enabled:false};
 deals.forEach(([name,q,price],i)=>{
@@ -2139,21 +2151,152 @@ if (typeof module!=='undefined') module.exports = StoneMarket;
 <script>
 'use strict';
 
+const MarketTrials = (() => {
+  const Protocol = globalThis.__FeiraLabMarketProtocol ??
+    (typeof module!=='undefined' ? require('./global-market-protocol.js') : null);
+  const minute=60000, day=1440*minute;
+  const strategies=[
+    {id:'five',label:'5%',roi:.05},{id:'ten',label:'10%',roi:.10},
+    {id:'fifteen',label:'15%',roi:.15},{id:'dynamic',label:'Dinâmica',roi:null}
+  ];
+  const key=s=>'rotom:trial:v1:'+s.id;
+  const clean=x=>String(x||'').trim().toLowerCase().replace(/\s+/g,' ');
+  const positive=n=>Number.isSafeInteger(n) && n>0;
+  const cost=p=>p.kind==='item'?p.purchaseTotal:p.purchasePrice+p.pensionPaid;
+  const group=t=>t.kind==='item'?'i:'+clean(t.itemName):'p:'+clean(t.pokemon?.species || t.species);
+  function normalize(raw){
+    if (!raw || raw.currency!=='Coins' || !positive(raw.at) || !positive(raw.observedAt) ||
+        !positive(raw.gross) || !['pokemon','item'].includes(raw.kind)) return null;
+    const t=Protocol.normalizeSale(raw);
+    const qty=t.kind==='item'?t.quantity:1;
+    if (!positive(qty) || group(t).length<=2 || /^\d+\s*[x×]/i.test(t.itemName||'')) return null;
+    const p=t.pokemon;
+    if (t.kind==='pokemon' && (!p || p.shiny!==false || p.tmAoe!==false || p.tmElemental ||
+      p.refinement!==0 || p.zMove || p.zState==='present')) return null;
+    const id=t.saleId?'id:'+t.saleId:'fp:'+JSON.stringify([group(t),t.at,t.gross,qty,p?.power,p?.level,p?.note,p?.quality,p?.ivTotal]);
+    return {id,kind:t.kind,itemName:t.itemName,itemId:t.itemId,pokemon:p,at:t.at,observedAt:t.observedAt,qty,unit:t.gross/qty};
+  }
+  function compatible(p,t) {
+    if(group(p)!==group(t))return false;
+    if(p.kind==='item')return !t.itemId || !p.itemId || Number(p.itemId)===Number(t.itemId);
+    const q=p.query || p, b=t.pokemon;
+    return !!b && b.power===q.power && positive(b.level) && positive(b.ivTotal) &&
+      Number.isFinite(b.note) && Number.isFinite(b.quality) &&
+      Math.abs(b.level-q.level)<=Math.max(10,q.level*.25) && Math.abs(b.ivTotal-q.iv)<=20 &&
+      Math.abs(b.quality-q.quality)<=.100000001 && Math.abs(b.note-q.note)<=.100000001;
+  }
+
+  // Keep the public history in memory once, shared between all experimental wallets.
+  function createTape(){
+    const groups=new Map();
+    function add(rows,now){
+      const added=[];
+      for(const raw of rows){
+        const t=normalize(raw);
+        if(!t || t.at>now || t.observedAt>now || t.at<now-7*day)continue;
+        const g=group(t);
+        if(!groups.has(g))groups.set(g,new Map());
+        const bucket=groups.get(g);
+        if(bucket.has(t.id)){
+          if(bucket.get(t.id).observedAt>t.observedAt)bucket.set(t.id,t);
+          continue;
+        }
+        bucket.set(t.id,t);
+        added.push(t);
+      }
+      for(const bucket of groups.values())for(const [k,t] of bucket)if(t.at<now-7*day)bucket.delete(k);
+      return added.sort((a,b)=>a.at-b.at);
+    }
+    function margin(p,now){
+      const minutes=new Set();
+      let n=0,last=0;
+      for(const t of groups.get(group(p))?.values()||[]){
+        if(t.at>=now || t.observedAt>=now || now-t.at>6*60*minute || !compatible(p,t))continue;
+        n++;minutes.add(Math.floor(t.at/minute));last=Math.max(last,t.at);
+      }
+      if(n<3 || minutes.size<2 || now-last>60*minute)return null;
+      if(n>=20 && minutes.size>=10 && now-last<=15*minute)return .10;
+      return n>=5 && minutes.size>=3 && now-last<=30*minute ? .15 : .25;
+    }
+    return {add,margin,all:()=>[...groups.values()].flatMap(m=>[...m.values()]).sort((a,b)=>a.at-b.at)};
+  }
+
+  // A public transaction supplies hypothetical demand, never proof that we were the seller.
+  function settle(state,events,now,record) {
+    const open=Object.values(state.positions).filter(p=>p.status==='inventory' || p.status==='expired-inventory')
+      .sort((a,b)=>a.boughtAt-b.boughtAt);
+    if(!open.length)return false;
+    const used=state.usedSales ||= {};
+    let changed=false;
+    for(const t of events){
+      if(used[t.id] || t.at>now || t.observedAt>now || t.at<now-7*day)continue;
+      for(const p of open){
+        if(p.status==='sold-virtual' || t.at<=Math.max(p.boughtAt+2*minute,p.quotedAt||0,state.evidenceStart||0) ||
+          t.unit<p.resalePrice || !compatible(p,t))continue;
+        const item=p.kind==='item';
+        if(!item && t.at>=p.boughtAt+p.paidDays*day)continue;
+        // One trade is assigned to one position per wallet. Consume older orders first.
+        const units=t.qty;
+        used[t.id]=t.at;changed=true;
+        const ahead=p.ahead||0;
+        p.ahead=Math.max(0,ahead-units);
+        p.matchedUnits=(p.matchedUnits||0)+Math.max(0,units-ahead);
+        const quantity=item?p.quantity:1;
+        if(p.matchedUnits>=quantity){
+          const proceeds=Math.floor(p.resalePrice*quantity*85/100);
+          const net=proceeds-cost(p);
+          state.wallet+=proceeds;state.realizedProfit+=net;
+          Object.assign(p,{status:'sold-virtual',soldAt:t.at,confirmedAt:now,saleProceeds:proceeds,realizedNet:net});
+          if(item)state.itemCooldowns[p.itemId]=now+30*minute;
+          record(item?'item-sale-virtual':'sale-virtual',{positionId:p.id,listingId:p.listingId,
+            itemName:p.itemName,species:p.species,quantity,salePrice:p.resalePrice,proceeds,realizedNet:net,
+            publicUnit:t.unit,observedAt:t.observedAt,method:'demanda pública compatível'},t.at);
+        }
+        break;
+      }
+    }
+    if(changed)for(const [id,at] of Object.entries(used))if(at<now-7*day)delete used[id];
+    return changed;
+  }
+  function summary(state,now){
+    const all=Object.values(state.positions);
+    const sold=all.filter(p=>p.status==='sold-virtual');
+    const held=all.filter(p=>p.status!=='sold-virtual');
+    const hours=state.startedAt?Math.max(0,(now-state.startedAt)/3600000):0;
+    return {startedAt:state.startedAt,elapsed:hours,profit:state.realizedProfit,
+      perHour:hours>0?Math.round(state.realizedProfit/hours):null,
+      invested:held.reduce((n,p)=>n+cost(p),0),buys:all.length,sold:sold.length,
+      losses:sold.filter(p=>p.realizedNet<0).length,
+      lossCoins:sold.reduce((n,p)=>n+Math.min(0,p.realizedNet),0),
+      sellRate:all.length?Math.round(100*sold.length/all.length):null,
+      holdMinutes:sold.length?Math.round(sold.reduce((n,p)=>n+p.soldAt-p.boughtAt,0)/sold.length/minute):null,
+      available:state.wallet-state.reserved,reserved:state.reserved,
+      pending:Object.keys(state.candidates).length};
+  }
+  return {strategies,key,createTape,normalize,compatible,summary,settle};
+})();
+globalThis.__RotomTrials=MarketTrials;
+if(typeof module!=='undefined')module.exports=MarketTrials;
+
+</script>
+<script>
+'use strict';
+
 const AutoSim = (() => {
   const Stones = globalThis.__RotomStones ??
     (typeof module !== 'undefined' ? require('./stone-market.js') : null);
+  const Trials = globalThis.__RotomTrials ??
+    (typeof module !== 'undefined' ? require('./market-trials.js') : null);
   const KEY = 'feiraLab:auto-sim:v1', MAX_LEDGER = 5000, HOLD_MS = 120000, DRAW_MS = 3000, DAY = 86400000;
-  const DEFAULTS = Object.freeze({ startingWallet: 90000000, participants: 5, resaleChance: .35, roiTarget: .15,
-    resaleDelayMs: DAY, paidDays: 3, seed: 'feira-lab-2026' });
+  const DEFAULTS = Object.freeze({ startingWallet: 90000000, participants: 5, roiTarget: .15,
+    paidDays: 3, seed: 'feira-lab-2026' });
   const hash = value => { let h = 2166136261; for (const c of String(value)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
   const random = value => hash(value) / 4294967296;
   const floor = value => Math.floor(Math.max(0, value));
   const cleanOptions = value => {
     const merged = { ...DEFAULTS, ...value };
     return { ...merged, participants: Math.max(1, Math.min(100, Math.floor(Number(merged.participants) || 5))),
-      resaleChance: Math.max(0, Math.min(1, Number(merged.resaleChance))),
       roiTarget: [0.05, 0.10, 0.15, 0.20].includes(Number(merged.roiTarget)) ? Number(merged.roiTarget) : 0.15,
-      resaleDelayMs: Math.max(0, Math.floor(Number(merged.resaleDelayMs) || DAY)),
       paidDays: Math.max(1, Math.min(30, Math.floor(Number(merged.paidDays) || 3))),
       itemUnits: Math.max(1, Math.min(100, Math.floor(Number(merged.itemUnits) || 1))),
       itemCooldownMs: 30 * 60000,
@@ -2163,17 +2306,20 @@ const AutoSim = (() => {
     candidates: {}, attempted: {}, comparables: {}, itemComparables: {}, itemCooldowns: {}, positions: {},
     itemsEnabled: true, ledger: [], rejections: {}, realizedProfit: 0, options: { ...cfg } });
 
-  function createEngine({ Core, model, sales, storage, getStoneSales = async () => new Map(), options = {} } = {}) {
+  function createEngine({ Core, model, sales, storage, getStoneSales = async () => new Map(), options = {}, strategy = null, tape = null } = {}) {
     if (!Core || !model || !Array.isArray(sales) || !storage?.get || !storage?.set)
       throw new TypeError('createEngine exige Core, model, sales e storage get/set.');
     let cfg = cleanOptions(options), state = freshState(cfg), loaded = false, dirty = false, queue = Promise.resolve();
+    const storageKey=strategy ? Trials.key(strategy) : KEY;
+    const margin=(p,now)=>strategy?.id==='dynamic' ? tape?.margin(p,now) : (strategy?.roi ?? cfg.roiTarget);
     let ledgerIds = new Set();
     let stoneSales = new Map();
     const stoneChecks = new Map();
     const index = Core.buildIndex(sales);
     const serial = fn => { const result = queue.then(fn); queue = result.catch(() => {}); return result; };
     const save = async () => { if (!dirty) return; state.options = { ...cfg }; state.updatedAt = Date.now();
-      await storage.set({ [KEY]: structuredClone(state) }); dirty = false; };
+      const copy={...state,comparables:{},itemComparables:{}};
+      await storage.set({ [storageKey]: structuredClone(copy) }); dirty = false; };
     const record = (type, fields, at) => {
       const id = `${type}:${fields.listingId || fields.positionId}:${at}`;
       if (ledgerIds.has(id)) return;
@@ -2242,21 +2388,23 @@ const AutoSim = (() => {
       const distinct = [...new Map(comparable.map(item => [String(item.listingId), item])).values()];
       if (distinct.length < cfg.minItemComparables)
         return reject(`só ${distinct.length} anúncios Coins válidos; mínimo ${cfg.minItemComparables}`);
+      const roi=margin(row,now);
+      if (roi==null) return reject('liquidez insuficiente para a carteira dinâmica');
       const asks = distinct.map(item => Number(item.price));
       const cheapest = Math.min(...asks), p25 = percentile(asks, .25);
       let resale = floor(Math.min(cheapest, p25, old?.resale ?? Infinity));
       let proof=null;
       if (Stones.isStone(row.itemName)) {
         if (!stoneChecks.has(itemId)) stoneChecks.set(itemId,Stones.evidence(stoneSales,row,now));
-        proof=Stones.evaluate(stoneChecks.get(itemId),Number(row.price),cfg.roiTarget,resale);
+        proof=Stones.evaluate(stoneChecks.get(itemId),Number(row.price),roi,resale);
         if (!proof.pass) return reject(proof.why || proof.p25<resale ? 'Pedras · '+proof.reason
-          : `sem margem mínima de ${Math.round(cfg.roiTarget * 100)}% após comissão`);
+          : `sem margem mínima de ${Math.round(roi * 100)}% após comissão`);
         resale=proof.resale;
       }
-      const maxBuy = floor(.85 * resale / (1 + cfg.roiTarget));
+      const maxBuy = floor(.85 * resale / (1 + roi));
       const unitCost = Number(row.price);
-      if (unitCost > maxBuy || floor(.85 * resale) - unitCost < Math.ceil(unitCost * cfg.roiTarget))
-        return reject(`sem margem mínima de ${Math.round(cfg.roiTarget * 100)}% após comissão`);
+      if (unitCost > maxBuy || floor(.85 * resale) - unitCost < Math.ceil(unitCost * roi))
+        return reject(`sem margem mínima de ${Math.round(roi * 100)}% após comissão`);
       if (state.itemCooldowns[itemId] > now) return reject('cooldown de 30 min após venda');
       if (Object.values(state.positions).some(p => p.kind === 'item' && p.itemId === itemId
         && ['inventory','expired-inventory'].includes(p.status))) return reject('já existe estoque virtual deste item');
@@ -2266,10 +2414,11 @@ const AutoSim = (() => {
       const quantity = Math.min(cfg.itemUnits, Number(row.quantity), Math.floor(available / unitCost));
       if (quantity < 1) return reject('saldo virtual insuficiente');
       const profit = floor(.85 * resale * quantity) - unitCost * quantity;
-      if (profit < Math.ceil(unitCost * quantity * cfg.roiTarget))
-        return reject(`margem agregada abaixo de ${Math.round(cfg.roiTarget * 100)}%`);
+      if (profit < Math.ceil(unitCost * quantity * roi))
+        return reject(`margem agregada abaixo de ${Math.round(roi * 100)}%`);
       return { listingId: id, kind: 'item', itemId, itemName: row.itemName || `Item ${itemId}`,
         category: row.category || null, price: unitCost, quantity, stock: Number(row.quantity), resale,
+        roi, ahead:distinct.filter(r=>r.price<=resale).reduce((n,r)=>n+Number(r.quantity),0),
         p25, cheapest, reserve: unitCost * quantity, projectedNet: profit,
         retainedUntil: retained,
         observedAt: old?.retainedUntil === retained ? old.observedAt : now, seed: cfg.seed,
@@ -2327,7 +2476,7 @@ const AutoSim = (() => {
     }
     async function hydrate() {
       if (loaded) return;
-      const old = (await storage.get(KEY))?.[KEY];
+      const old = (await storage.get(storageKey))?.[storageKey];
       if (old?.version === 1 && Number.isFinite(old.wallet)) {
         cfg = cleanOptions(old.options || cfg);
         state = { ...freshState(cfg), ...old, options: { ...cfg }, candidates: old.candidates || {},
@@ -2335,10 +2484,28 @@ const AutoSim = (() => {
         // Persisted asks are historical after a reload; only the next live response can renew competition.
         state.comparables = {}; state.itemComparables = {}; dirty = true;
       }
+      if (strategy) cfg.roiTarget=strategy.roi ?? .15;
+      if (!state.evidenceStart) {
+        state.evidenceStart=Date.now();
+        for (const p of Object.values(state.positions)) {
+          if (p.status==='sold-virtual') continue;
+          delete p.saleScheduled;
+          delete p.saleAt;
+          p.quotedAt=state.evidenceStart;
+          if (p.kind!=='item') p.kind='pokemon';
+          if (p.kind!=='item' && !p.query) {
+            const key='feira-lab:global:v1:listing:'+p.listingId;
+            const row=(await storage.get(key))?.[key];
+            if (row?.pokemon?.species===p.species && readExtras(row).ok) p.query=queryFor(row);
+          }
+        }
+      }
+      delete cfg.resaleChance;delete cfg.resaleDelayMs;
       ledgerIds = new Set(state.ledger.map(item => item.id));
       loaded = true;
     }
     function snapshot() {
+      if (strategy) return {strategy:strategy.id,week:state.week,...Trials.summary(state,Date.now())};
       const positions = Object.values(state.positions);
       return { enabled: state.enabled, wallet: state.wallet, reserved: state.reserved,
         available: state.wallet - state.reserved, inventory: positions.filter(p => ['inventory','expired-inventory'].includes(p.status)).length,
@@ -2353,6 +2520,10 @@ const AutoSim = (() => {
         ledgerCount: state.ledger.length, options: { ...cfg }, updatedAt: state.updatedAt };
     }
     function tickInner(now) {
+      if(strategy && state.startedAt && !state.week && now>=state.startedAt+7*DAY) {
+        state.week=Trials.summary(state,state.startedAt+7*DAY);
+        dirty=true;
+      }
       if (!state.enabled) return;
       for (const [id, seen] of Object.entries(state.comparables)) if (now - seen.lastSeenAt > 15 * 60000) { delete state.comparables[id]; dirty = true; }
       if (Object.keys(state.attempted).length > 20000) {
@@ -2368,7 +2539,7 @@ const AutoSim = (() => {
             continue;
           }
           if (!c.skipLottery) {
-            const won = random(`${c.seed}|${id}|${c.observedAt}|item-draw`) < 1 / c.participants;
+            const won = random(`${c.seed}|${id}|${c.retainedUntil}|item-draw`) < 1 / c.participants;
             state.attempted[id] = { at: c.drawAt, outcome: won ? 'item-won' : 'item-lost', price: c.price };
             record(won ? 'item-draw-won-virtual' : 'item-draw-lost-virtual', { listingId: id,
               itemId: c.itemId, participants: c.participants }, c.drawAt);
@@ -2382,20 +2553,18 @@ const AutoSim = (() => {
           }
           const positionId = `auto-item:${id}`, cost = c.price * c.quantity;
           state.wallet -= cost;
-          const saleAt = c.drawAt + cfg.resaleDelayMs;
-          const saleScheduled = random(`${c.seed}|${id}|${c.observedAt}|item-resale`) < cfg.resaleChance;
           state.positions[positionId] = { id: positionId, kind: 'item', listingId: id,
             itemId: c.itemId, itemName: c.itemName, category: c.category, quantity: c.quantity,
             status: 'inventory', boughtAt: c.drawAt, purchasePrice: c.price, purchaseTotal: cost, pensionPaid: 0,
-            resalePrice: c.resale, projectedNet: c.projectedNet, partial: c.partial, saleScheduled,
-            saleAt: saleScheduled ? saleAt : null, confidence: c.confidence, seed: c.seed };
+            resalePrice: c.resale, projectedNet: c.projectedNet, partial: c.partial,
+            ahead:c.ahead||0,roi:c.roi,quotedAt:c.drawAt,confidence: c.confidence, seed: c.seed };
           record('item-buy-virtual', { positionId, listingId: id, itemId: c.itemId,
             itemName: c.itemName, quantity: c.quantity, unitPrice: c.price, purchaseTotal: cost,
             resaleUnitPrice: c.resale, projectedNet: c.projectedNet, partial: c.partial,
             reference: c.reference || 'anúncios pedidos recentes; não vendas confirmadas' }, c.drawAt);
           continue;
         }
-        const won = random(`${c.seed}|${id}|${c.observedAt}|draw`) < 1 / c.participants;
+        const won = random(`${c.seed}|${id}|${c.retainedUntil}|draw`) < 1 / c.participants;
         state.attempted[id] = { at: c.drawAt, outcome: won ? 'won' : 'lost', price: c.price };
         dirty = true;
         record(won ? 'draw-won-virtual' : 'draw-lost-virtual', { listingId: id, participants: c.participants,
@@ -2403,31 +2572,17 @@ const AutoSim = (() => {
         if (!won) continue;
         const positionId = `auto:${id}`, cost = c.price + c.pension;
         state.wallet -= cost;
-        const saleAt = c.drawAt + cfg.resaleDelayMs;
-        const saleScheduled = random(`${c.seed}|${id}|${c.observedAt}|resale`) < cfg.resaleChance
-          && saleAt <= c.drawAt + cfg.paidDays * DAY;
         state.positions[positionId] = { id: positionId, listingId: id, species: c.species, status: 'inventory',
           conditionalZ: c.conditionalZ, zLabel: c.zLabel, boughtAt: c.drawAt, purchasePrice: c.price,
           pensionPaid: c.pension, paidDays: cfg.paidDays, resalePrice: c.resale,
-          projectedNet: c.projectedNet, saleScheduled, saleAt: saleScheduled ? saleAt : null,
+          projectedNet: c.projectedNet, kind: 'pokemon', query:c.query, roi:c.roi, ahead:c.ahead||0, quotedAt:c.drawAt,
           confidence: c.confidence, seed: c.seed };
         record('buy-virtual', { positionId, listingId: id, purchasePrice: c.price, pension: c.pension,
           conditionalZ: c.conditionalZ, zLabel: c.zLabel, resalePrice: c.resale, projectedNet: c.projectedNet }, c.drawAt);
       }
       for (const p of Object.values(state.positions)) {
         if (!['inventory','expired-inventory'].includes(p.status)) continue;
-        if (p.saleScheduled && now >= p.saleAt) {
-          const quantity = p.kind === 'item' ? p.quantity : 1;
-          const proceeds = floor(p.resalePrice * quantity * .85);
-          const net = proceeds - (p.kind === 'item' ? p.purchaseTotal : p.purchasePrice + p.pensionPaid);
-          state.wallet += proceeds; state.realizedProfit += net;
-          p.status = 'sold-virtual'; p.soldAt = p.saleAt; p.saleProceeds = proceeds; p.realizedNet = net; dirty = true;
-          if (p.kind === 'item') state.itemCooldowns[p.itemId] = p.saleAt + cfg.itemCooldownMs;
-          record(p.kind === 'item' ? 'item-sale-virtual' : 'sale-virtual', { positionId: p.id,
-            listingId: p.listingId, itemId: p.itemId, itemName: p.itemName, quantity,
-            salePrice: p.resalePrice, proceeds, realizedNet: net, conditionalZ: p.conditionalZ,
-            cooldownUntil: p.kind === 'item' ? state.itemCooldowns[p.itemId] : null }, p.saleAt);
-        } else if (p.kind !== 'item' && p.status === 'inventory' && now >= p.boughtAt + p.paidDays * DAY) {
+        if (p.kind !== 'item' && p.status === 'inventory' && now >= p.boughtAt + p.paidDays * DAY) {
           p.status = 'expired-inventory'; p.expiredAt = p.boughtAt + p.paidDays * DAY; dirty = true;
           record('inventory-expired', { positionId: p.id, listingId: p.listingId,
             remainingInventory: true }, p.expiredAt);
@@ -2455,13 +2610,18 @@ const AutoSim = (() => {
         if (!Number.isFinite(retainedUntil) || retainedUntil <= 0
           || retainedUntil < now + 1000 && !(old && retainedUntil === old.retainedUntil && now < old.drawAt))
           return reject('sem retenção futura verificável');
-        const query = queryFor(row), result = Core.evaluate(query, { index, model, offers: recent, now });
-        if (!result.valid || Number(row.price) > result.maxBuy) return reject(result.reasons.join(' ') || 'preço acima do teto');
+        const query=queryFor(row),roi=margin(query,now);
+        if (roi==null) return reject('liquidez insuficiente para a carteira dinâmica');
+        query.roiTarget=roi;
+        const result=Core.evaluate(query, { index, model, offers:recent,now });
+        const total=Number(row.price)+cfg.paidDays*Core.DAILY_PENSION;
+        if (!result.valid || floor(result.conservativePrice)*85 < total*(100+Math.round(roi*100))) return reject(result.reasons.join(' ') || 'preço acima do teto');
         const pension = cfg.paidDays * Core.DAILY_PENSION, reserve = floor(Number(row.price) + pension);
         const available = state.wallet - (state.reserved - (old?.reserve || 0));
         if (available < reserve) return reject('saldo virtual insuficiente');
         return { listingId: id, kind: 'pokemon', price: Number(row.price), retainedUntil, species: (row.pokemon || row).species,
-          row: structuredClone(row), query, resale: floor(result.conservativePrice),
+          row: structuredClone(row), query, resale: floor(result.conservativePrice),roi,
+          ahead:Core.similarVisibleOffers(recent,query).filter(r=>r.price<=result.conservativePrice).length,
           projectedNet: floor(.85 * result.conservativePrice - Number(row.price) - pension), reserve, pension,
           conditionalZ: extra.conditional, zLabel: extra.label, participants: cfg.participants,
           drawAt: retainedUntil + DRAW_MS, observedAt: old?.retainedUntil === retainedUntil ? old.observedAt : now, seed: cfg.seed,
@@ -2522,6 +2682,14 @@ const AutoSim = (() => {
         }
         if (!Number.isSafeInteger(next) || next <= 0 || next >= p.resalePrice) continue;
         const previous = p.resalePrice; p.resalePrice = next;
+        p.quotedAt=now;
+        p.matchedUnits=0;
+        p.ahead=p.kind==='item' ? Object.values(state.itemComparables)
+          .filter(r=>r.itemId===p.itemId && String(r.listingId)!==String(p.listingId) && r.price<=next &&
+            r.observedState==='aberto' && now-r.lastSeenAt<=900000)
+          .reduce((n,r)=>n+(Number(r.quantity)||1),0) :
+          Core.similarVisibleOffers(Object.values(state.comparables).filter(r=>now-r.lastSeenAt<=900000),p.query)
+            .filter(r=>r.price<=next).length;
         p.projectedNet = p.kind === 'item' ? floor(.85 * next * p.quantity) - p.purchaseTotal
           : floor(.85 * next - p.purchasePrice - p.pensionPaid);
         p.resaleAdjustedAt = now; dirty = true;
@@ -2530,10 +2698,23 @@ const AutoSim = (() => {
       }
     }
     return {
-      key: KEY,
+      key: storageKey,
+      settle: (events,now=Date.now()) => serial(async()=>{
+        await hydrate();
+        if(state.enabled){
+          tickInner(now);
+          if (Trials.settle(state,events,now,record)) dirty=true;
+        }
+        await save();
+        return snapshot();
+      }),
       load: () => serial(async () => { await hydrate(); tickInner(Date.now()); dirty = true; await save(); return snapshot(); }),
       observe: (rows, now = Date.now()) => serial(async () => {
         await hydrate();
+        if (strategy && !state.startedAt && rows.some(r=>r.currency==='Coins')) {
+          state.startedAt=now;
+          dirty=true;
+        }
         stoneChecks.clear();
         if (state.enabled && state.itemsEnabled && rows?.some(r=>r?.kind==='item' &&
             r.currency==='Coins' && Stones.isStone(r.itemName))) {
@@ -2687,6 +2868,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.__FeiraLabMarketS
     if (data.temMais == null) next.gaps++;
     await set({ ...batch, [HISTORY_INDEX_KEY]: next });
     history = next;
+    emit('sales',{rows:Object.values(batch),observedAt:now});
     stats.history = historySummary(); publish();
     if (history.pagesRead % 20 === 0) await pruneSales();
   }
@@ -3706,6 +3888,15 @@ if(typeof module!=='undefined') module.exports=globalThis.RotomPicker;
     shadow.innerHTML = `
       <style>${PiTools.css}
         .pair b{font-size:16px}.position>.line{margin-top:0}.position .line strong{flex:none}
+        #trial-stats{font-variant-numeric:tabular-nums}
+        #trial-table{width:100%;border-collapse:collapse;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
+        #trial-table td,#trial-table th{padding:6px 2px;border-bottom:1px solid var(--edge)}
+        #trial-table th:first-child{text-align:left;color:var(--accent)}
+        #trial-table th{font-size:11px}
+        #trial-lead{font-size:16px}
+        #trial-stats{font-size:12px}
+        #trial-note{min-height:18px}
+        @media(max-width:420px){.tabs{display:grid;grid-template-columns:repeat(3,1fr)}}
         #auto-positions:empty::before{content:"Aguardando carteira…"}
         .status:empty{display:none}.history small{display:block}.wallet{background:var(--slot);padding:8px;border-radius:5px}
         .number{display:block;color:var(--accent);font-weight:bold;font-size:22px}
@@ -3715,6 +3906,7 @@ if(typeof module!=='undefined') module.exports=globalThis.RotomPicker;
         <div class="head">Rotom Desk <small>Feira virtual</small><button id="close" aria-label="Recolher">×</button></div>
         <div class="tabs" role="group" aria-label="Seções">
           <button data-tab="auto" aria-pressed="true">Carteira</button>
+          <button data-tab="trial" aria-pressed="false">Teste</button>
           <button data-tab="data" aria-pressed="false">Coleta</button>
           <button data-tab="manual" aria-pressed="false">Manual</button>
           <button data-tab="prefs" aria-pressed="false">Ajustes</button>
@@ -3738,6 +3930,25 @@ if(typeof module!=='undefined') module.exports=globalThis.RotomPicker;
             <div class="small" id="stone-results" role="status"></div>
           </details>
           <p class="small">Valores líquidos em Coins. Todas as operações são virtuais.</p>
+        </div>
+        <div data-page="trial" hidden>
+          <div class="screen">
+            <div class="line"><span>4 carteiras · 7 dias</span><strong id="trial-age">—</strong></div>
+            <div class="number" data-sprite="coin"><b id="trial-lead">Sem revendas ainda</b></div>
+            <progress id="trial-progress" value="0" max="100" aria-label="Progresso do teste de 7 dias"></progress>
+          </div>
+          <p class="small" id="trial-note"></p>
+          <select id="trial-period" aria-label="Período" hidden><option value="all">Desde o início</option><option value="week">Primeiros 7 dias</option></select>
+          <h3>Lucro líquido simulado · Coins</h3>
+          <table id="trial-table"><thead><tr><th>Margem</th><th>Lucro</th><th>Por hora</th><th>Vendas / compras</th></tr></thead><tbody id="trial-rank"></tbody></table>
+          <label class="small">Detalhar carteira<select id="trial-select"><option value="0">Agressiva · 5%</option><option value="1">Moderada · 10%</option><option value="2">Conservadora · 15%</option><option value="3">Dinâmica · 10%, 15% ou 25%</option></select></label>
+          <dl id="trial-stats"></dl>
+          <details><summary>Como comparar</summary>
+            <p class="small">Cada carteira começa com 90 milhões de Coins virtuais. As quatro recebem os mesmos anúncios e sorteios. A carteira original segue separada.</p>
+            <p class="small">Uma venda pública compatível pelo preço pedido ou acima dele pode simular a saída após 2 min, descontada a fila observada. A comissão é de 15%. O estoque sem saída fica imobilizado e não entra no lucro.</p>
+            <p class="small">A dinâmica usa vendas comparáveis em 6 h. Margem de 10% para alta liquidez, 15% para média e 25% para baixa. Sem amostra suficiente, a entrada é bloqueada.</p>
+            <p class="small">Lucro por hora usa tempo corrido, incluindo pausas. O teste guarda o resultado da primeira semana e continua. Poucas saídas e períodos sem coleta limitam a comparação.</p>
+          </details>
         </div>
         <div data-page="data" hidden>
           <h3>Mercado público</h3>
@@ -3791,16 +4002,14 @@ if(typeof module!=='undefined') module.exports=globalThis.RotomPicker;
         <label class="small"><input id="items-sim-enabled" type="checkbox"> Simular também itens em Coins</label>
         <div class="fields">
           <label>Participantes no sorteio<input id="auto-participants" type="number" min="1" max="100" value="5"></label>
-          <label>Chance de revenda (%)<input id="auto-sale-chance" type="number" min="0" max="100" value="35"></label>
-          <label>Margem mínima<select id="auto-roi"><option value="0.05">5%</option><option value="0.10">10%</option><option value="0.15" selected>15%</option><option value="0.20">20%</option></select></label>
-          <label>Prazo de revenda (dias)<input id="auto-sale-days" type="number" min="1" max="3" value="1"></label>
+          <label>Margem da carteira original<select id="auto-roi"><option value="0.05">5%</option><option value="0.10">10%</option><option value="0.15" selected>15%</option><option value="0.20">20%</option></select></label>
           <label>Unidades por item<input id="auto-item-units" type="number" min="1" max="100" value="1"></label>
         </div>
 
           <p class="small">Pedras exigem 5 vendas em Coins em 3 minutos distintos nas últimas 6 h, uma na última hora. Ative Vendas em Coleta.</p>
           <details><summary>Como funciona</summary>
             <p>As alterações valem para as próximas simulações. A comissão é de 15%. A pensão dos Pokémon custa 100 mil por dia, com três dias pagos na entrada.</p>
-            <p>Para pedras, vale o menor preço entre a concorrência e o primeiro quartil das medianas por minuto vendido. Outros itens usam anúncios recentes. A probabilidade de revenda é uma hipótese.</p>
+            <p>Para pedras, vale o menor preço entre a concorrência e o primeiro quartil das medianas por minuto vendido. Outros itens usam anúncios recentes. Revendas simuladas dependem de negócios públicos posteriores e compatíveis. A carteira original usa a margem escolhida. O Teste usa margens próprias.</p>
             <p>O modelo considera 5.000 vendas anteriores. Um Z-Move não informado deixa o resultado condicional.</p>
           </details>
         </div></div>
@@ -3812,6 +4021,9 @@ if(typeof module!=='undefined') module.exports=globalThis.RotomPicker;
         shadow.querySelector('.inside').scrollTop=0;
       });
     }
+    for(const id of ['trial-select','trial-period']) shadow.getElementById(id).addEventListener('change',renderTrials);
+    lastTrialPaint='';
+    renderTrials();
     badge = shadow.querySelector('#toggle');
     panel = shadow.querySelector('#panel');
     statusNode = shadow.querySelector('#status');
@@ -3866,6 +4078,7 @@ if(typeof module!=='undefined') module.exports=globalThis.RotomPicker;
     autoCheck.addEventListener('change', async () => {
       if (!autoEngine) return;
       autoSnapshot = await autoEngine.setEnabled(autoCheck.checked);
+      await runTrials('setEnabled',autoSnapshot.enabled);
       renderAutoStatus();
     });
     const itemsCheck = shadow.querySelector('#items-sim-enabled');
@@ -3873,20 +4086,21 @@ if(typeof module!=='undefined') module.exports=globalThis.RotomPicker;
     itemsCheck.addEventListener('change', async () => {
       if (!autoEngine) return;
       autoSnapshot = await autoEngine.setItemsEnabled(itemsCheck.checked);
+      await runTrials('setItemsEnabled',autoSnapshot.itemsEnabled);
       renderAutoStatus();
     });
     const configureAuto = async () => {
       if (!autoEngine) return;
       autoSnapshot = await autoEngine.configure({
         participants: Number(shadow.querySelector('#auto-participants').value) || 5,
-        resaleChance: (Number(shadow.querySelector('#auto-sale-chance').value) || 0) / 100,
-        resaleDelayMs: (Number(shadow.querySelector('#auto-sale-days').value) || 1) * Core.DAY,
         itemUnits: Number(shadow.querySelector('#auto-item-units').value) || 1,
         roiTarget: Number(shadow.querySelector('#auto-roi').value),
       });
+      const {participants,itemUnits}=autoSnapshot.options;
+      await runTrials('configure',{participants,itemUnits});
       renderAutoStatus();
     };
-    for (const id of ['auto-participants', 'auto-sale-chance', 'auto-sale-days', 'auto-item-units', 'auto-roi'])
+    for (const id of ['auto-participants', 'auto-item-units', 'auto-roi'])
       shadow.querySelector('#' + id).addEventListener('change', configureAuto);
     shadow.querySelector('#export').addEventListener('click', () => { void exportLog(); });
     shadow.querySelector('#export-sales').addEventListener('click', () => { void exportSales(); });
@@ -4202,12 +4416,13 @@ if(typeof module!=='undefined') module.exports=globalThis.RotomPicker;
     const renderKey = JSON.stringify([autoSnapshot.enabled, autoSnapshot.itemsEnabled, autoSnapshot.wallet,
       autoSnapshot.reserved, autoSnapshot.candidates, autoSnapshot.itemCandidates, autoSnapshot.inventory,
       autoSnapshot.itemInventory, autoSnapshot.realizedProfit, autoSnapshot.projectedProfit,
-      autoSnapshot.options, autoSnapshot.positions.map(p => [p.id,p.status,p.resalePrice,p.partial])]);
+      autoSnapshot.options, autoSnapshot.positions.map(p => [p.id,p.status,p.resalePrice,p.partial,p.ahead])]);
     if (renderKey === lastAutoRenderKey) return;
     lastAutoRenderKey = renderKey;
     const a=autoSnapshot;
     const show=(id,value)=>{const el=shadowRoot.querySelector('#'+id);if(el)el.textContent=value;return el};
     show('pi-mini',a.enabled?(a.candidates?a.candidates+' disputa(s)':a.inventory+' pos.'):'Pausa');
+    renderTrials();
     show('auto-mode',(a.enabled?'Ativa':'Pausada')+' · '+Math.round(a.options.roiTarget*100)+'% mín.');
     show('auto-balance',money(a.wallet));
     node.textContent='Em reserva · '+money(a.reserved);
@@ -4221,8 +4436,6 @@ if(typeof module!=='undefined') module.exports=globalThis.RotomPicker;
     const check = shadowRoot.querySelector('#auto-sim-enabled'); if (check) check.checked = autoSnapshot.enabled;
     const itemCheck = shadowRoot.querySelector('#items-sim-enabled'); if (itemCheck) itemCheck.checked = autoSnapshot.itemsEnabled;
     const participants = shadowRoot.querySelector('#auto-participants'); if (participants) participants.value = autoSnapshot.options.participants;
-    const chance = shadowRoot.querySelector('#auto-sale-chance'); if (chance) chance.value = Math.round(autoSnapshot.options.resaleChance * 100);
-    const delay = shadowRoot.querySelector('#auto-sale-days'); if (delay) delay.value = Math.max(1, Math.round(autoSnapshot.options.resaleDelayMs / Core.DAY));
     const itemUnits = shadowRoot.querySelector('#auto-item-units'); if (itemUnits) itemUnits.value = autoSnapshot.options.itemUnits;
       const roi = shadowRoot.querySelector('#auto-roi'); if (roi) roi.value = Number(autoSnapshot.options.roiTarget ?? .15).toFixed(2);
     const list = shadowRoot.querySelector('#auto-positions');
@@ -4237,6 +4450,8 @@ if(typeof module!=='undefined') module.exports=globalThis.RotomPicker;
         const cost=isItem?p.purchaseTotal:p.purchasePrice+p.pensionPaid;
         const state=sold?'Vendida':p.status==='expired-inventory'?'Pensão vencida':'Em estoque';
         add(row,'div','small',state+' · Custo '+num.format(cost)+' · '+(sold?'Venda ':'Ref. ')+num.format(p.resalePrice));
+        if (!sold && p.ahead>0) add(row,'small','',num.format(p.ahead)+' un. na fila estimada');
+        if (!sold && !isItem && !p.query) add(row,'small','', 'Sem ficha comparável para simular a saída.');
         if(p.conditionalZ||p.partial)add(row,'small','',p.partial?'Parte do lote':'Z-Move não informado');
       }
       if (!autoSnapshot.positions.length) add(list, 'p', 'small', 'Sem posições automáticas ainda.');
@@ -4522,6 +4737,79 @@ if(typeof module!=='undefined') module.exports=globalThis.RotomPicker;
     link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  const Trials=globalThis.__RotomTrials;
+  const tape=Trials.createTape();
+  let trialEngines=[], trialRows=[], trialError='', lastTrialPaint='';
+  function trialStatus() {
+    const data=GlobalCollector?.status();
+    if (!autoSnapshot?.enabled) return 'Simulação pausada em Ajustes.';
+    if (!data?.enabled || !data.history?.enabled) return 'Ative anúncios e vendas em Coleta para comparar.';
+    return '';
+  }
+  function renderTrials() {
+    const $=id=>shadowRoot?.getElementById(id);
+    if (!$('trial-rank') || !trialRows.length) return;
+    const status=location.hostname==='pokeidle.io' ? trialError || trialStatus() : 'Demonstração local · resultados fictícios.';
+    const started=trialRows[0].startedAt;
+    const elapsed=started ? Math.max(0,Date.now()-started) : 0;
+    const checkpoint=trialRows.every(r=>r.week);
+    const week=checkpoint && $('trial-period').value==='week';
+    $('trial-period').hidden=!checkpoint;
+    const rows=week?trialRows.map(r=>r.week):trialRows;
+    const hours=Math.floor(elapsed/3600000);
+    $('trial-age').textContent=started ? (week?'7 dias':Math.floor(hours/24)+' d '+hours%24+' h '+Math.floor(elapsed/60000)%60+' min'):'Aguardando ofertas';
+    $('trial-progress').value=Math.min(100,elapsed*100/(7*Core.DAY));
+    $('trial-note').textContent=status || (started?'Início em '+time.format(started)+' · '+(checkpoint?'Semana registrada':'Comparação em '+time.format(started+7*Core.DAY)):'Começa na próxima leitura em Coins.');
+    const selected=Number($('trial-select').value);
+    const stamp=JSON.stringify([rows,selected,week],(k,v)=>k==='elapsed'?undefined:v);
+    if(stamp===lastTrialPaint)return;
+    lastTrialPaint=stamp;
+    const signed=n=>(n>0?'+':'')+num.format(n);
+    const metric=n=>n==null?'—':signed(n);
+    const tone=n=>n>0?'good':n<0?'bad':'';
+    const body=$('trial-rank');
+    body.replaceChildren();
+    const rank=rows.map((r,i)=>({...r,i})).sort((a,b)=>b.profit-a.profit || a.i-b.i);
+    for(const r of rank){
+      const tr=add(body,'tr','');
+      add(tr,'th','',Trials.strategies[r.i].label);
+      add(tr,'td',tone(r.profit),signed(r.profit));
+      add(tr,'td',tone(r.perHour),metric(r.perHour));
+      add(tr,'td','',r.sold+'/'+r.buys);
+    }
+    const best=rank[0];
+    $('trial-lead').textContent=!rows.some(r=>r.sold)?'Sem revendas ainda':best.profit===rank[1].profit?
+      'Empate no lucro líquido':'Maior lucro · '+Trials.strategies[best.i].label;
+    const r=rows[selected];
+    const stats=$('trial-stats');
+    stats.replaceChildren();
+    for(const [text,value] of [
+      ['Saldo disponível',num.format(r.available)],['Em reserva',num.format(r.reserved)],
+      ['Capital em estoque',num.format(r.invested)],['Revendas / compras',r.sellRate==null?'—':r.sellRate+'%'],
+      ['Tempo médio até vender',r.holdMinutes==null?'—':num.format(r.holdMinutes)+' min'],
+      ['Revendas com prejuízo',r.losses+' · '+signed(r.lossCoins)+' Coins']
+    ]){
+      add(stats,'dt','',text);add(stats,'dd','',value);
+    }
+  }
+  function updateTrialRows(values){
+    if(values.length===4)trialRows=values;
+    renderTrials();
+  }
+  function failTrial(){
+    trialError='Falha ao registrar o teste. Confira o armazenamento local.';
+    renderTrials();
+  }
+  function runTrials(method,...args){
+    return Promise.all(trialEngines.map(engine=>engine[method](...args))).then(updateTrialRows).catch(failTrial);
+  }
+  async function acceptSales(rows,now){
+    const added=tape.add(rows,now);
+    if(!added.length || !autoSnapshot?.enabled)return;
+    const main=autoEngine.settle(added,now).then(s=>{autoSnapshot=s;renderAutoStatus();});
+    await Promise.all([main,runTrials('settle',added,now)]);
+  }
+
   // The collector already deduplicates sales. Keep the derived index in memory only.
   let stoneCache = null;
   async function getStoneSales() {
@@ -4529,10 +4817,10 @@ if(typeof module!=='undefined') module.exports=globalThis.RotomPicker;
     if (!history?.records) return new Map();
     const revision=[history.records,history.itemCount,history.lastSuccessAt].join('/');
     if (stoneCache?.revision===revision) return stoneCache.index;
-    const rows=await GlobalCollector.exportHistoryRows();
-    const index=globalThis.__RotomStones.indexSales(rows);
+    const index=GlobalCollector.exportHistoryRows().then(rows=>globalThis.__RotomStones.indexSales(rows));
     stoneCache={revision,index};
-    return index;
+    try {return await index;}
+    catch(error){if(stoneCache?.index===index)stoneCache=null;throw error;}
   }
 
   async function replayStones() {
@@ -4572,16 +4860,34 @@ if(typeof module!=='undefined') module.exports=globalThis.RotomPicker;
       get: key => storageGet(key), set: value => storageSet(value),
     } });
     autoSnapshot = await autoEngine.load();
+    const {participants,itemUnits}=autoSnapshot.options;
+    trialEngines=Trials.strategies.map(strategy=>AutoSim.createEngine({Core,model,sales,strategy,tape,getStoneSales,
+      options:{participants,itemUnits},storage:{get:storageGet,set:storageSet}}));
+    await runTrials('load');
+    await runTrials('setEnabled',autoSnapshot.enabled);
+    await runTrials('setItemsEnabled',autoSnapshot.itemsEnabled);
+    await runTrials('configure',{participants,itemUnits});
     addUI();
+    window.addEventListener('feira-lab:collector-sales',event=>{
+      void acceptSales(event.detail.rows,event.detail.observedAt).catch(failTrial);
+    });
+    try {
+      const prior=await GlobalCollector.exportHistoryRows();
+      await acceptSales(prior,Date.now());
+    } catch { failTrial(); }
     window.addEventListener('feira-lab:collector-observations', event => {
       if (!autoEngine || !event.detail?.rows) return;
-      void autoEngine.observe(event.detail.rows, event.detail.observedAt || Date.now())
+      const at=event.detail.observedAt || Date.now();
+      if(!trialStatus())void runTrials('observe',event.detail.rows,at);
+      void autoEngine.observe(event.detail.rows, at)
         .then(snapshot => { autoSnapshot = snapshot; renderAutoStatus(); })
         .catch(() => setStatus('Falha ao salvar a simulação automática local.'));
     });
     setInterval(() => {
       if (!autoEngine) return;
-      void autoEngine.tick(Date.now()).then(snapshot => { autoSnapshot = snapshot; renderAutoStatus(); })
+      const now=Date.now();
+      if(autoSnapshot.enabled)void runTrials('tick',now);
+      void autoEngine.tick(now).then(snapshot => { autoSnapshot = snapshot; renderAutoStatus(); })
         .catch(() => {});
     }, 1000);
     setInterval(() => {

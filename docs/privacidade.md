@@ -1,6 +1,6 @@
 # Privacidade
 
-Versão 1.1.4 · 12 de dezembro de 2026
+Versão 1.2.0 · 12 de dezembro de 2026
 
 Rotom Desk é um painel independente para analisar sua progressão no PokéIdle. A extensão atua em `https://pokeidle.io/app*`. O código e a avaliação de preços rodam no dispositivo, sem servidor do desenvolvedor, anúncios ou telemetria.
 
@@ -12,7 +12,7 @@ Rotom Desk é um painel independente para analisar sua progressão no PokéIdle.
 
 - Por padrão, a coleta global fica desligada. Em Feira → Coleta, você pode ativar consultas periódicas pela conexão da sessão com o PokéIdle. A extensão observa mensagens de mercado e guarda campos públicos de anúncios e, se escolhido, vendas em Coins. A coleta continua com a barra recolhida. Desmarque os controles para pausar. A simulação nunca envia ordens de compra ou venda.
 
-- Preferências, observações de mercado, carteira fictícia, alertas e planos são compartilhados entre treinadores do mesmo perfil da extensão. Use perfis separados em computadores compartilhados.
+- Preferências, observações de mercado, carteiras fictícias, resultados dos testes de estratégia, alertas e planos são compartilhados entre treinadores do mesmo perfil da extensão. Use perfis separados em computadores compartilhados.
 
 ## Armazenamento e exclusão
 

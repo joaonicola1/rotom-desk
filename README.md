@@ -2,7 +2,7 @@
 
 # Rotom Desk para PokéIdle
 
-**Quanto posso pagar por um Magneton? Quantas Ultra Balls faltam para oito horas? Quantos pontos faltam para o Top 2.000?** A Rotom Desk reúne essas decisões e um guia de times e preços acima das Automações do [PokéIdle](https://pokeidle.io/), no Chrome e no Hubzy Desktop.
+**Qual margem de revenda rende mais por hora? Quanto posso pagar por um Magneton? Quantas Ultra Balls faltam para oito horas? Quantos pontos faltam para o Top 2.000?** A Rotom Desk reúne essas decisões e um guia de times e preços acima das Automações do [PokéIdle](https://pokeidle.io/), no Chrome e no Hubzy Desktop.
 
 [Experimentar offline](#experimente-em-um-minuto) · [Instalar](docs/uso.md) · [Privacidade](docs/privacidade.md) · [Arquitetura](docs/arquitetura.md) · [Modelo de preços](docs/modelo.md) · [Testes](#testes)
 
@@ -34,6 +34,20 @@ Baixe o arquivo [**index.html**](index.html) e abra-o no navegador. Se estiver n
 <tr><td valign="top"><img src="docs/img/seletor.png" alt="Seletor de Pokémon com filtro por tipo"></td>
 <td valign="top"><img src="docs/img/time.png" alt="Fileiras e confrontos para cinco integrantes"></td></tr>
 </table>
+
+### Qual margem compensa?
+
+<table><tr>
+<td width="42%"><img src="docs/img/carteiras.png" alt="Demonstração das estratégias de revenda na Feira"></td>
+<td valign="top">
+
+Em <b>Feira → Teste</b>, quatro carteiras virtuais recebem as mesmas ofertas. Três pedem 5%, 10% ou 15% de margem. A quarta ajusta a margem conforme a frequência das vendas públicas.
+
+Compare o lucro por hora com o capital parado. Uma oferta só vira receita simulada se aparecer demanda posterior compatível com o preço e a concorrência observada.
+
+[Abrir a metodologia](docs/modelo.md) · Dados ilustrativos na imagem.
+
+</td></tr></table>
 
 <details>
 <summary>Ver vendas, partidas recentes e preferências</summary>

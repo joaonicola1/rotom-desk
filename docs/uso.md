@@ -41,9 +41,10 @@ O Radar, Preços e a Feira manual também oferecem sugestões de espécies duran
 | Aba | O que acompanhar |
 | --- | --- |
 | Carteira | Saldo virtual, valor reservado, posições e resultado depois dos custos |
+| Teste | Comparação de quatro estratégias com capital e sorteios equivalentes |
 | Coleta | Anúncios, vendas concluídas em Coins, horário, duplicações e lacunas |
 | Manual | Simulação isolada por espécie, atributos, preço e dias de pensão |
-| Ajustes | Margem automática, participantes, probabilidade de revenda, prazo e quantidade de itens |
+| Ajustes | Margem da carteira original, participantes e quantidade de itens |
 
 Na primeira atualização para a versão 1.1.1, o painel recupera a coleta de vendas registrada como ativa no histórico antigo quando falta a preferência separada. Uma escolha explícita de desligar permanece desligada. Em perfis novos, a coleta começa desligada.
 
@@ -54,6 +55,14 @@ Para iniciar a leitura, marque **Coleta global de anúncios** e **Vendas de Pok�
 - Ocultar a ferramenta no popup mantém o trabalho em segundo plano. Para parar a coleta, desmarque os controles na aba Coleta. Para pausar novas entradas virtuais, use Ajustes.
 
 O histórico público respeita limites de 30 dias, 20 mil vendas e 20 MB. O limite geral do coletor é de 50 MB. Arquive os dados antes de limpar qualquer armazenamento.
+
+### Comparar estratégias
+
+Em **Feira → Teste**, confira as carteiras de 5%, 10%, 15% e margem dinâmica. Cada uma começa com 90 milhões de Coins fictícios. A primeira leitura de anúncios em Coins com as duas coletas e a simulação habilitadas inicia a comparação. As reservas consomem saldo disponível, e o estoque fica imobilizado até uma saída simulada.
+
+O lucro por hora divide o lucro de revendas pelo tempo corrido desde o início, incluindo pausas. O seletor detalha capital, reservas, perdas, tempo médio até a saída e proporção de compras revendidas. A primeira semana fica registrada e a coleta continua. Falhas de coleta podem deixar saídas sem evidência. Uma liderança com poucas vendas é inconclusiva.
+
+A versão 1.2 preserva o saldo e as posições da carteira original. As saídas pendentes por sorteio de revenda foram substituídas pela demanda pública posterior à migração. Uma posição antiga de Pokémon sem ficha recuperável continua imobilizada. O saldo da carteira original fica fora da comparação.
 
 ### Simular o filtro de pedras
 

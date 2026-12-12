@@ -51,6 +51,18 @@ for(const [name,count,cost,ref] of [['Leaf Stone',4,40000,62000],['Water Stone',
 }
 auto.positions.demo={id:'demo',species:'Magneton',purchasePrice:4515000,resalePrice:7000000,pensionPaid:300000,paidDays:3,status:'inventory',projectedNet:1135000,boughtAt:now};
 db['feiraLab:auto-sim:v1']=auto;
+// Sample strategies for the offline preview only.
+for(const [id,roi,net,inventory] of [
+ ['five',.05,[55000,72000,-9000],45000],['ten',.10,[75000,125000],0],
+ ['fifteen',.15,[135000],55000],['dynamic',.15,[88000,125000],32000]
+]){
+ const positions={};
+ const profit=net.reduce((a,b)=>a+b,0);
+ net.forEach((gain,i)=>{positions[i]={kind:'item',status:'sold-virtual',realizedNet:gain,boughtAt:now-(i+4)*hour,soldAt:now-(i+1)*hour}});
+ if(inventory)positions.hold={kind:'item',status:'inventory',purchaseTotal:inventory,boughtAt:now-hour};
+ db['rotom:trial:v1:'+id]={version:1,startedAt:now-30*hour,enabled:true,itemsEnabled:true,options:{roiTarget:roi},
+  wallet:90000000+profit-inventory,realizedProfit:profit,reserved:0,ledger:[],positions};
+}
 const deals=[['Leaf Stone',4,61000],['Magneton',1,7150000],['Water Stone',2,226000],['Kabuto',1,115000],['Fire Stone',6,70000],['Rhyhorn',1,148000]];
 const hist={ids:[],pagesRead:1,lastSuccessAt:now,enabled:false};
 deals.forEach(([name,q,price],i)=>{

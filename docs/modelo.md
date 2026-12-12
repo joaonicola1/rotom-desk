@@ -17,7 +17,7 @@ O [treino em Python](../training/train_model.py) usa regressão quantílica com 
 
 Há informações ausentes na série histórica, incluindo Z-Move, TM de área e refinamento. Quando o estado de Z-Move é incerto, uma posição automática pode ser exibida como condicional. A avaliação não atribui um prêmio inventado a esse atributo.
 
-Itens seguem uma regra separada com pelo menos cinco ofertas recentes comparáveis, quantidade e preço unitário. O preço pedido não comprova revenda. O histórico público coletado pela extensão ainda não recalibra automaticamente a liquidez ou o modelo de Pokémon.
+Itens seguem uma regra separada com pelo menos cinco ofertas recentes comparáveis, quantidade e preço unitário. O preço pedido não comprova revenda. O histórico alimenta o filtro de pedras, a margem dinâmica e a demanda simulada. O modelo de preço de Pokémon continua dependendo da base de treino e perde validade após sete dias.
 
 ## Exemplo reproduzível
 
@@ -30,7 +30,24 @@ Resultado       = 21.250.000 − 15.300.000 = 5.950.000
 Retorno         = 5.950.000 ÷ 15.300.000 ≈ 38,89%
 ```
 
-O [motor JavaScript](../extension/src/core.js) calcula o teto com `floor(0,85 × revenda / (1 + margem) − pensão)`. A carteira automática aceita margens de 5%, 10%, 15% e 20%. O padrão é 15%. A chance de revenda inicial de 35% em 24 horas e os cinco participantes são hipóteses configuráveis. O tempo de espera simulado não mede a demanda real.
+O [motor JavaScript](../extension/src/core.js) calcula o teto com `floor(0,85 × revenda / (1 + margem) − pensão)`. A carteira automática aceita margens de 5%, 10%, 15% e 20%. O padrão é 15%. O número de participantes é uma hipótese configurável. Cada anúncio usa o mesmo resultado de sorteio nas quatro carteiras quando a retenção e o número de participantes são iguais.
+
+### Liquidez e revenda virtual
+
+A carteira dinâmica considera somente vendas em Coins já conhecidas e concluídas nas seis horas anteriores. A classificação usa a primeira linha aplicável.
+
+| Margem | Vendas mínimas | Minutos distintos | Última venda |
+| --- | ---: | ---: | ---: |
+| 10% | 20 | 10 | até 15 min |
+| 15% | 5 | 3 | até 30 min |
+| 25% | 3 | 2 | até 60 min |
+| Bloquear | Demais casos | | |
+
+Os critérios de entrada das pedras continuam obrigatórios. Na comparação de Pokémon, a espécie e a potência precisam coincidir, a tolerância de nível é o maior entre 10 níveis e 25%, a de IV é 20 e as de nota e qualidade são 0,1. São excluídos extras incompatíveis informados na venda. Os dados públicos podem omitir o Z-Move.
+
+A saída exige uma venda compatível após dois minutos da entrada e posterior à última mudança de preço. O preço público unitário precisa alcançar o pedido simulado. A demanda desconta primeiro as unidades concorrentes observadas à frente. Uma negociação só pode atender uma posição por carteira. O crédito usa o pedido simulado, deduz 15% de comissão e só entra quando há demanda para a quantidade inteira. A data da venda de Pokémon precisa estar dentro da pensão.
+
+A fila é uma aproximação baseada na vitrine parcial. Reprecificar reinicia a fila e a quantidade atendida. A tabela pública não informa se a nossa oferta seria escolhida, nem garante que um comprador aceitaria outra ficha.
 
 ## Validação temporal
 

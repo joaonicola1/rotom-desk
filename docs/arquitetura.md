@@ -30,7 +30,7 @@ O [coletor](../extension/src/global-market-collector.js) serializa as consultas.
 
 Um ID de venda público identifica o registro quando disponível. Sem ID, a assinatura combina horário, produto, quantidade, valor e atributos. Duas vendas idênticas no mesmo instante podem ser agrupadas. O número de duplicações e as lacunas conhecidas aparecem no painel. Mudanças no mercado entre páginas ainda podem causar perdas de cobertura.
 
-O [motor de simulação](../extension/src/auto-sim.js) usa uma carteira fictícia separada dos cenários manuais. Uma reserva bloqueia capital, um sorteio perdido libera a reserva e uma vitória virtual cria uma posição. A liquidação depende das hipóteses configuradas. Nenhuma dessas transições dispara uma ordem no jogo.
+O [motor de simulação](../extension/src/auto-sim.js) usa uma carteira fictícia separada dos cenários manuais. Uma reserva bloqueia capital, um sorteio perdido libera a reserva e uma vitória virtual cria uma posição. O [módulo de comparação](../extension/src/market-trials.js) consome os mesmos dados públicos para a carteira original e os quatro cenários. O coletor entrega as vendas novas depois da gravação e o carregamento inicial recupera o histórico local. A identificação de vendas usadas fica dentro de cada carteira para impedir crédito duplicado após recarga. A margem dinâmica e os limites estão descritos no [modelo](modelo.md). Nenhuma dessas transições dispara uma ordem no jogo.
 
 ### Preço e liquidez das pedras
 
