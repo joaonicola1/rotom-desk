@@ -38,7 +38,22 @@ Alertas, Preços e a Feira manual também oferecem sugestões de espécies duran
 
 **Alertas** aceita até 30 regras por nome exato, valor unitário, moeda, nota mínima e exigência de shiny. Ao observar a próxima oferta compatível, exibe um aviso por dez segundos e guarda os últimos 30 avisos. Remova a regra em **Excluir**. Para receber alertas, mantenha o Guia visível na barra, a coleta de anúncios ativa e o jogo conectado. A outra aba serve para consultar e editar o plano. O alerta aparece no jogo.
 
-**Preços** compara as vendas coletadas dos últimos 14 dias em Coins e os anúncios vistos em 24 horas na moeda escolhida. A mediana inclui todas as potências e todos os níveis que passam no filtro. Use a Feira para modelar atributos. Use **Criar alerta** para levar o nome, a moeda e os filtros à aba de alertas. Para descontar comissão, custo e pensão, abra **Calcular lucro de uma venda**. Em Gemas o simulador mantém a pensão separada em Coins.
+### Avaliar venda
+
+1. Em **Guia → Preços → Avaliar venda**, selecione uma espécie visível na equipe ou no depósito, ou um item do bolso aberto da mochila. Se trocou de página, pressione **Atualizar**. Também dá para pesquisar pelo nome exato, incluindo a variante.
+2. Confira os campos importados. Para Pokémon, complete nível, potência e shiny. Abra **Nota, IVs e melhorias** para preencher os demais dados conhecidos. Um campo vazio significa desconhecido. Para itens, informe quantas unidades deseja vender.
+3. Selecione **Avaliar em Coins e Gemas**. As duas colunas usam históricos independentes. **Ver vendas** traz até oito exemplos por moeda. Os anúncios vistos nas últimas 24 horas ficam separados das vendas.
+4. Clique em um preço da coluna para calcular o líquido. Em **Simular meu preço**, experimente outro valor, ajuste os dias de pensão e informe o custo por unidade se quiser calcular o lucro. Ao trocar de moeda, informe o custo novamente. A pensão sai em Coins mesmo quando a venda é em Gemas.
+
+<img src="img/avaliador.png" width="360" alt="Avaliação de quatro Leaf Stones com preços unitários em Coins e Gemas, usando dados fictícios">
+
+A venda rápida, a referência e o preço para quem pode esperar correspondem aos três quartis das vendas comparáveis. A projeção usa a faixa observada e não garante prazo. Com uma ficha parcial, confira os exemplos antes de anunciar. Um aviso aparece se o preço ficar abaixo do primeiro quartil e mais de 20% abaixo da referência. A ferramenta não altera anúncios nem movimenta moedas.
+
+Se aparecer **Amostra insuficiente**, confira os filtros e a coleta. Os dados de Gemas começam a se acumular ao carregar a nova versão com a coleta ligada. Veja os [critérios do avaliador](modelo.md#avaliador-de-venda).
+
+### Histórico
+
+**Preços → Histórico** compara as vendas coletadas dos últimos 14 dias em Coins ou Gemas e os anúncios vistos em 24 horas na moeda escolhida. A mediana inclui todas as potências e todos os níveis que passam no filtro. Use a Feira para modelar atributos. Use **Criar alerta** para levar o nome, a moeda e os filtros à aba de alertas. Para descontar comissão, custo e pensão, abra **Calcular lucro de uma venda**. Em Gemas o simulador mantém a pensão separada em Coins.
 
 <img src="img/precos.png" width="340" alt="Histórico de vendas"> <img src="img/alertas.png" width="340" alt="Configuração de alertas">
 
@@ -50,7 +65,7 @@ Na **Carteira**, o campo **Sorteios recentes** resume os sorteios dos últimos 2
 | --- | --- |
 | Carteira | Saldo virtual, valor reservado, posições e resultado depois dos custos |
 | Teste | Comparação de quatro estratégias com capital e sorteios equivalentes |
-| Coleta | Anúncios, vendas concluídas em Coins, horário, duplicações e lacunas |
+| Coleta | Anúncios, vendas concluídas em Coins e Gemas, horário, duplicações e lacunas |
 | Manual | Simulação isolada por espécie, atributos, preço e dias de pensão |
 | Ajustes | Margem da carteira original, participantes e quantidade de itens |
 
@@ -58,7 +73,7 @@ Na primeira atualização para a versão 1.1.1, o painel recupera a coleta de ve
 
 Para iniciar a leitura, marque **Coleta global de anúncios** e **Vendas de Pokémon e itens**. Mantenha a sessão conectada com a Comunidade e a tabela de preços fechadas. A barra pode ficar recolhida. As consultas são intercaladas, por isso as duas categorias não aparecem necessariamente ao mesmo tempo.
 
-- **Exportar vendas** inclui negócios da tabela pública em Coins. Passe o mouse no nome de uma venda recente para ver o valor total e a data.
+- **Exportar vendas** inclui negócios da tabela pública em Coins e Gemas. Leia a coluna `moeda` junto com `preco_total` e `preco_unitario`. Passe o mouse no nome de uma venda recente para ver o valor total e a data.
 - **Anúncios e log** inclui observações e eventos de simulação. Não é uma lista de negócios fechados.
 - Ocultar a ferramenta no popup mantém o trabalho em segundo plano. Para parar a coleta, desmarque os controles na aba Coleta. Para pausar novas entradas virtuais, use Ajustes.
 
@@ -104,7 +119,7 @@ A ordem privilegia a chance por bola. Se cada alvo tiver pelo menos três interv
 
 ### Piloto automático do Hubzy
 
-Disponível no pacote **Hubzy 1.5.0**. A edição para a Chrome Web Store e a demonstração continuam em simulação.
+Disponível no pacote **Hubzy 1.6.0**. A edição para a Chrome Web Store e a demonstração continuam em simulação.
 
 1. Entre numa hunt comum de uma espécie, deixe o mapa sem filtros e desligue os dois lançamentos automáticos de bolas do jogo. Mantenha mais de 300 Ultra Balls.
 2. Abra **Bolas → Top Catch → Simular rota**. Aguarde a leitura do ranking, da lista semanal e do estoque. Simular não ativa o piloto.

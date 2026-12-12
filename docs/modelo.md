@@ -2,6 +2,29 @@
 
 # Preço conservador e margem de revenda
 
+## Avaliador de venda
+
+**Guia → Preços** estima quanto pedir por unidade. A Feira responde a outra pergunta, quanto pagar para revender. Cada moeda tem sua própria amostra. Uma oferta ainda aberta, removida ou em retenção nunca entra no cálculo de vendas.
+
+O [avaliador](../extension/src/guide/valuation.js) usa os últimos 14 dias. Para Pokémon, compara a forma exata e filtra os atributos informados. A tolerância de nível é o maior valor entre 10 e 25% do nível. O IV total pode variar em 20 pontos, cada IV declarado em 12 e a nota e a qualidade em 0,1. Potência, shiny, tipo de TM informado, presença de Z-Move, AoE e refino precisam ser compatíveis. Atributos correlacionados ajudam a selecionar semelhantes. Não há acréscimos fixos ao preço por atributo.
+
+O CSV distribuído com a extensão complementa as vendas de Pokémon em Coins apenas antes do primeiro minuto já coberto pela coleta local. Faltam IVs individuais e alguns extras no CSV. Registros incompletos recebem peso menor quando faltam atributos consultados e não comprovam melhorias. Com uma amostra local suficiente de fichas compatíveis e completas para o filtro, o CSV sai do cálculo. A consulta de itens pondera a proximidade do tamanho dos lotes.
+
+- O peso cai pela metade a cada três dias e diminui com a distância entre fichas. Vendas do mesmo minuto dividem o peso para limitar o efeito de rajadas. O horário não identifica compradores nem prova automação.
+- Os percentis ponderados 25, 50 e 75 dão as três faixas. O painel mede a dispersão dividindo a diferença entre os quartis pela mediana. Para recomendar, exige 5 vendas em 3 minutos distintos, uma venda em até 72 horas e dispersão de até 100%.
+- A confiança é um indicador heurístico. É baixa para ficha parcial, uso do CSV, lacunas, menos de 6 minutos distintos, dispersão acima de 45%, variação acima de 35% ou mais de 24 horas sem vendas. Pode ser alta com 15 minutos distintos e dispersão de até 20%. A tendência compara a mediana ponderada das últimas 24 horas com o período anterior, com 3 vendas de cada lado.
+- O líquido parte do valor do lote. O Guia aplica a comissão por moeda e produto, com arredondamento conservador. A pensão é deduzida da receita em Coins ou exibida separadamente em vendas por Gemas. O custo de aquisição é opcional. O programa não converte moedas.
+
+### Validação temporal
+
+O [teste retrospectivo](../scripts/check_valuation.cjs) lê pela entrada padrão uma lista JSON de vendas normalizadas, no formato retornado pelo coletor. Para cada venda, só admite vendas anteriores já observadas pelo coletor. O relatório separa moeda, espécie ou item e volume nas últimas 24 horas. Mostra cobertura, erro percentual absoluto mediano e a proporção de estimativas abaixo da venda, inclusive por mais de 20%, em cada faixa.
+
+```sh
+node scripts/check_valuation.cjs < vendas-normalizadas.json
+```
+
+A opção `--archive-known-at=2026-12-12T01:57:24-03:00` inclui o arquivo distribuído a partir da primeira disponibilidade documentada nesta versão do repositório. A opção `--by-sale-time` permite comparar um cenário hipotético sem atraso de coleta. Nenhuma venda concluída permite inferir quanto tempo um anúncio levou para vender. As faixas em Gemas precisam de amostra própria para medir o erro nessa moeda.
+
 ## A pergunta do modelo
 
 A Feira precisa decidir quanto pagar por um Pokémon antes de saber por quanto ele será revendido. Superestimar o preço pode imobilizar capital e consumir a pensão. Por isso a regra usa o primeiro quartil dos preços comparáveis, o P25, como ponto de partida.

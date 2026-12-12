@@ -1,12 +1,12 @@
 [← Rotom Desk](../README.md)
 
-# Próximas melhorias
+# Entregas da Rotom Desk
 
 ## Sugestão de preço de venda em Coins e Gemas
 
-**Prioridade alta · Planejada para Guia → Preços**
+**Entregue na versão 1.6.0 · [Guia → Preços → Avaliar venda](uso.md#avaliar-venda)**
 
-Ao escolher um Pokémon da equipe ou do depósito, ou um item da mochila, o jogador deve conseguir decidir por quanto anunciar e quanto vai receber. A ferramenta apenas orienta. O jogador decide o preço e publica o anúncio no jogo.
+Ao escolher um Pokémon da equipe ou do depósito, ou um item da mochila, o jogador pode estimar por quanto anunciar e quanto vai receber. A ferramenta apenas orienta. O jogador decide o preço e publica o anúncio no jogo.
 
 ### O que mostrar
 
@@ -24,10 +24,10 @@ Ao escolher um Pokémon da equipe ou do depósito, ou um item da mochila, o joga
 | Itens e pedras | Tipo, quantidade, preço unitário, tamanho do lote e total do anúncio |
 | Mercado | Vendas concluídas recentes, tendência, volume, concorrência, diferença entre pedidos e vendas, eventos e concentração de negócios repetidos |
 
-### Ordem de implementação
+### Implementação e testes
 
-- [ ] Verificar se o jogo disponibiliza vendas concluídas em Gemas. Hoje o Guia tem vendas concluídas em Coins e anúncios nas duas moedas. Preservar moeda, data, quantidade e atributos disponíveis em cada registro.
-- [ ] Separar vendas de anúncios e comparar exemplares semelhantes. Tratar atributos ausentes como desconhecidos. O [teto de compra da Feira](modelo.md) responde a outra pergunta e não deve virar preço sugerido de venda.
-- [ ] Quando faltarem comparáveis recentes, exibir **amostra insuficiente** na moeda afetada. Mostrar os anúncios como referência separada, sem converter automaticamente Coins em Gemas.
-- [ ] Validar cada faixa com vendas posteriores, sem usar dados futuros na estimativa. Medir erro e frequência de preços abaixo do mercado por moeda, espécie e liquidez.
-- [ ] Testar um Pokémon comum, um shiny com extras, uma forma rara sem histórico, uma pedra em lote e um caso com vendas apenas em Coins.
+- [x] Verificar se o jogo disponibiliza vendas concluídas em Gemas. A tabela pública oferece filtros para as duas moedas. As consultas usam cursores separados. Preservar moeda, data, quantidade e atributos disponíveis em cada registro.
+- [x] Separar vendas de anúncios e comparar exemplares semelhantes. Tratar atributos ausentes como desconhecidos. O [teto de compra da Feira](modelo.md) responde a outra pergunta e não deve virar preço sugerido de venda.
+- [x] Quando faltarem comparáveis recentes, exibir **amostra insuficiente** na moeda afetada. Mostrar os anúncios como referência separada, sem converter automaticamente Coins em Gemas.
+- [x] Validar cada faixa com vendas posteriores, sem usar dados futuros na estimativa. Medir erro e frequência de preços abaixo do mercado por moeda, espécie e liquidez.
+- [x] Testar um Pokémon comum, um shiny com extras, uma forma rara sem histórico, uma pedra em lote e um caso com vendas apenas em Coins.

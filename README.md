@@ -4,7 +4,7 @@
 
 **Qual margem de revenda rende mais por hora? Quanto posso pagar por um Magneton? Quantas Ultra Balls faltam para oito horas? Quantos pontos faltam para o Top 2.000?** A Rotom Desk reúne essas decisões e um guia de times e preços acima das Automações do [PokéIdle](https://pokeidle.io/), no Chrome e no Hubzy Desktop.
 
-[Experimentar offline](#experimente-em-um-minuto) · [Instalar](docs/uso.md) · [Privacidade](docs/privacidade.md) · [Arquitetura](docs/arquitetura.md) · [Modelo de preços](docs/modelo.md) · [Testes](#testes) · [Próximas melhorias](docs/fila.md)
+[Experimentar offline](#experimente-em-um-minuto) · [Instalar](docs/uso.md) · [Privacidade](docs/privacidade.md) · [Arquitetura](docs/arquitetura.md) · [Modelo de preços](docs/modelo.md) · [Testes](#testes) · [Entregas](docs/fila.md)
 
 ## Experimente em um minuto
 
@@ -14,7 +14,8 @@ Baixe o arquivo [**index.html**](index.html) e abra-o no navegador. Se estiver n
 2. Clique em **Usar 50 Ultra Balls**. O painel Bolas abre e recalcula o consumo e o tempo restante.
 3. Abra **PvP** para consultar a vaga premiada 2.000. Com 1.930 PR e corte em 2.100, faltam 171 pontos para superar o corte. Expanda as partidas para conferir o saldo das últimas 20 e as janelas de 1 h, 6 h e 24 h.
 4. Em **Guia → Time**, pesquise por espécie ou tipo e compare a formação com os rivais do exemplo.
-5. Use **Reiniciar** para apagar as alterações da demonstração.
+5. Em **Guia → Preços → Avaliar venda**, escolha **Item**, pesquise Leaf Stone e informe 4 unidades. Compare os preços por moeda e clique numa faixa para ver o líquido do lote.
+6. Use **Reiniciar** para apagar as alterações da demonstração.
 
 <table>
   <tr>
@@ -53,7 +54,7 @@ Compare o lucro por hora com o capital parado. Uma oferta só vira receita simul
 <summary>Ver vendas, partidas recentes e preferências</summary>
 
 <table><tr>
-<td width="34%" valign="top"><img src="docs/img/vendas.png" alt="Histórico público em Coins"></td>
+<td width="34%" valign="top"><img src="docs/img/vendas.png" alt="Histórico de vendas por moeda"></td>
 <td width="34%" valign="top"><img src="docs/img/tracker.png" alt="Tracker com resultados por janela"></td>
 <td width="32%" valign="top"><img src="docs/img/ajustes.png" alt="Configuração dos atalhos e do alerta"></td>
 </tr></table>
@@ -70,6 +71,7 @@ O [normalizador](extension/src/global-market-protocol.js) agora reconhece o mult
 | Módulo | Dados observados | Resultado calculado |
 | --- | --- | --- |
 | [Guia](docs/img/inicio.png) | Elenco informado, tipos e rivais | Composição de até cinco Pokémon, duelos de treino e alertas de preços |
+| [Avaliar venda](docs/uso.md#avaliar-venda) | Ficha do Pokémon ou item, quantidade e vendas por moeda | [Faixas em Coins e Gemas](docs/img/avaliador.png), confiança e receita líquida |
 | Feira | Anúncios e vendas públicas em Coins | Teto de entrada, sorteio e resultado virtual após custos |
 | Top Catch | Espécies da semana, corte do Top 100 e estoque de Ultra | [Rota simulada](docs/img/top-catch.png) com meta pessoal ou Top 100, tempo e orçamento |
 | Bolas | Quedas e reposições de estoque durante a medição | Consumo por hora visível e autonomia por tipo de bola |

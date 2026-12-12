@@ -72,6 +72,13 @@ deals.forEach(([name,q,price],i)=>{
  const item=name.endsWith('Stone');hist.ids.push('mock'+i);
  db['feira-lab:history:v1:sale:mock'+i]={kind:item?'item':'pokemon',itemName:item?name:null,pokemon:item?null:{species:name},quantity:q,gross:q*price,unitPrice:price,at:now-i*60000,currency:'Coins',quantityInferred:false};
 });
+for(const [currency,values] of [['Coins',[58000,62000,60000,65500,59000,64000,61000]],['Gemas',[12,14,15,13,12,14,13]]]){
+ values.forEach((unitPrice,i)=>{
+  const id='demo-'+currency+i;hist.ids.push(id);
+  db['feira-lab:history:v1:sale:'+id]={kind:'item',itemName:'Leaf Stone',quantity:4,gross:unitPrice*4,
+    unitPrice,at:now-(i+1)*hour,currency};
+ });
+}
 db['feira-lab:history:v1:index']=hist;
 const index={ids:[],pages:{},species:{},itemIds:[],warmupDone:true,lastSuccessAt:now};
 for(let i=0;i<deals.length;i++){
@@ -2371,7 +2378,7 @@ globalThis.__FeiraLabMarketProtocol = (() => {
     if (task.kind === 'items-catalog') return true;
     if (task.kind === 'item-page') return positive(task.itemId) !== null && currencies.has(task.currency);
     if (task.kind === 'history-page') return ['pokemon','item'].includes(task.type)
-      && task.currency === 'gold' && integer(task.page) !== null && task.page <= 100000
+      && currencies.has(task.currency) && integer(task.page) !== null && task.page <= 100000
       && Number.isSafeInteger(task.seq) && task.seq < 0;
     return false;
   }
@@ -2391,7 +2398,7 @@ globalThis.__FeiraLabMarketProtocol = (() => {
       read = { t: 'market.itens', elementos: [], categoria: '' };
     } else {
       if (task.kind === 'history-page') return { t: 'market.historicoGlobal', pagina: task.page,
-        seq: task.seq, tipo: task.type, moeda: 'gold' };
+        seq: task.seq, tipo: task.type, moeda: task.currency };
       read = { t: 'market.item', itemId: Number(task.itemId), moeda: task.currency };
     }
     return { t: 'market.atualizar', pedidos: [read] };
@@ -2564,7 +2571,7 @@ globalThis.__FeiraLabMarketProtocol = (() => {
         if (row.leilao === true || row.ficha?.leilao === true) return null;
         const rowCurrency = row.moeda ?? row.moedaId ?? response.moeda ?? response.moedaId;
         const currency = currencyLabel(rowCurrency);
-        if (currency !== 'Coins') return null;
+        if (currency !== currencyLabel(task.currency)) return null;
         const gross = positive(row.bruto);
         const quantityRaw = positive(row.qtd ?? row.quantidade);
         const quantity = quantityRaw ?? 1;
@@ -2579,13 +2586,13 @@ globalThis.__FeiraLabMarketProtocol = (() => {
         const saleId = /^\d{1,32}$/.test(rawSaleId) ? rawSaleId : null;
         if (task.type === 'pokemon' && !pokemon || task.type === 'item' && !itemId && !itemName) return null;
         const safe = { saleId, dedupMethod: saleId ? 'id-publico' : 'composicao', at,
-          kind: task.type, currency: 'Coins', gross, quantity, quantityInferred: quantityRaw === null,
+          kind: task.type, currency, gross, quantity, quantityInferred: quantityRaw === null,
           unitPrice: gross / quantity, pokemon, itemId, itemName };
         if (!saleId) safe.fingerprint = [safe.at,safe.kind,safe.gross,safe.quantity,safe.itemId,itemName,
           pokemon?.speciesId,pokemon?.species,pokemon?.level,pokemon?.power,pokemon?.ivTotal,pokemon?.note,pokemon?.quality].join('|');
         return normalizeSale(safe);
       }).filter(Boolean) : [];
-      return { kind: 'history-page', type: task.type, currency: 'Coins', page: Number(task.page),
+      return { kind: 'history-page', type: task.type, currency: currencyLabel(task.currency), page: Number(task.page),
         seq: task.seq, rows, temMais: typeof response.temMais === 'boolean' ? response.temMais : null,
         rowCount: Array.isArray(response.linhas) ? response.linhas.length : 0,
         total: positive(response.total) ?? null, perPage: positive(response.porPagina) ?? null };
@@ -2607,14 +2614,11 @@ globalThis.__FeiraLabMarketProtocol = (() => {
 
   function sanitizeHistoryPokemon(ficha) {
     if (!ficha || typeof ficha !== 'object') return null;
-    const out = { speciesId: positive(ficha.speciesId), species: text(ficha.nome, 80),
-      level: positive(ficha.level), power: positive(ficha.potencia),
-      ivTotal: positive(ficha.iv ?? ficha.ivTotal), individualIVs: safeIVs(ficha.ivs),
-      note: Number.isFinite(Number(ficha.nota)) ? Number(ficha.nota) : null,
-      quality: Number.isFinite(Number(ficha.quality ?? ficha.qualidade)) ? Number(ficha.quality ?? ficha.qualidade) : null,
-      shiny: typeof ficha.shiny === 'boolean' ? ficha.shiny : null,
-      tmElemental: text(ficha.tmElemental, 30), tmAoe: ficha.tmAoe ?? null,
-      refinement: Number.isFinite(Number(ficha.refinoTotal ?? ficha.refino)) ? Number(ficha.refinoTotal ?? ficha.refino) : null };
+    const line=sanitizeLine({id:'history',preco:1,ficha},null,'pokemon').pokemon;
+    const {speciesId,species,level,power,ivTotal,individualIVs,note,quality,shiny,
+      zState,zMove,tmElemental,aoeTm,aoeState,refinement,refinementState}=line;
+    const out={speciesId,species,level,power,ivTotal,individualIVs,note,quality,shiny,
+      zState,zMove,tmElemental,tmAoe:aoeTm,aoeState,refinement,refinementState};
     return out.speciesId || out.species ? out : null;
   }
 
@@ -3416,21 +3420,25 @@ if (typeof module !== 'undefined') module.exports = globalThis.__FeiraLabMarketS
   function schedule(delay = MIN_MS) {
     clearTimeout(timer); timer = setTimeout(runNext, Math.max(MIN_MS, delay));
   }
-  function taskKey(t) { return t.kind === 'pokemon-page' ? `${t.currency}:${t.page}` : t.kind === 'item-page' ? `item:${t.itemId}:${t.currency}` : t.kind === 'history-page' ? `history:${t.type}:${t.page}` : t.kind; }
-  function taskLabel(t) { return t.kind === 'pokemon-page' ? `Pokémon ${t.currency}, página ${t.page + 1}` : t.kind === 'history-page' ? `Vendas ${t.type}, página ${t.page + 1}` : t.kind === 'items-catalog' ? 'Catálogo de itens' : `Item ${t.itemId} ${t.currency}`; }
+  function taskKey(t) { return t.kind === 'pokemon-page' ? `${t.currency}:${t.page}` : t.kind === 'item-page' ? `item:${t.itemId}:${t.currency}` : t.kind === 'history-page' ? `history:${t.currency}:${t.type}:${t.page}:${t.seq}` : t.kind; }
+  function taskLabel(t) { return t.kind === 'pokemon-page' ? `Pokémon ${t.currency}, página ${t.page + 1}` : t.kind === 'history-page' ? `Vendas ${t.type} · ${Protocol.currencyLabel(t.currency)}, página ${t.page + 1}` : t.kind === 'items-catalog' ? 'Catálogo de itens' : `Item ${t.itemId} ${t.currency}`; }
+  // Keep legacy gold keys intact. Each feed has its own pagination and rechecks.
+  const feedKey=(type,currency)=>currency==='orb'?type+'Orb':type;
   function historyTask(resumeTask) {
     const cursorBefore = { typeCursor: history.typeCursor, pages: { ...history.pages },
       started: { ...history.started }, recheckNext: { ...history.recheckNext } };
-    const type = ['pokemon','item'][history.typeCursor++ % 2];
-    const { page, recheck } = Protocol.nextHistoryPage(history, type);
+    const slot=history.typeCursor++ % 4;
+    const type=slot%2?'item':'pokemon',currency=slot<2?'gold':'orb';
+    const { page, recheck } = Protocol.nextHistoryPage(history, feedKey(type,currency));
     history.seq = Math.min(0, Number(history.seq) || 0) - 1;
-    return { kind: 'history-page', type, currency: 'gold', page, seq: history.seq, recheck, cursorBefore, resumeTask };
+    return { kind: 'history-page', type, currency, page, seq: history.seq, recheck, cursorBefore, resumeTask };
   }
   async function storeSales(data) {
     const now = Date.now(), batch = {}, added = [], next = { ...history, recent:[...(history.recent||[])], ids: [...history.ids] };
     for (const sale of data.rows || []) {
       if (!sale.saleId && !sale.fingerprint) continue;
-      const identity = sale.saleId ? `id:${sale.saleId}` : `fp:${sale.fingerprint}`;
+      if(sale.currency!==data.currency||sale.kind!==data.type)continue;
+      const identity = (sale.currency==='Gemas'?'orb:':'')+(sale.saleId ? `id:${sale.saleId}` : `fp:${sale.fingerprint}`);
       const key = HISTORY_RECORD_PREFIX + await digest(identity);
       const id = key.slice(HISTORY_RECORD_PREFIX.length);
       if (history.ids.includes(id) || added.includes(id)) { next.duplicates++; continue; }
@@ -3455,7 +3463,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.__FeiraLabMarketS
   function recentSale(list, row) {
     const sale=Protocol.normalizeSale(row);
     if (list.length===6 && sale.at<=list[5].at) return;
-    list.push({at:sale.at,kind:sale.kind, name:sale.itemName || sale.pokemon?.species || 'Pokémon',
+    list.push({at:sale.at,currency:sale.currency,kind:sale.kind, name:sale.itemName || sale.pokemon?.species || 'Pokémon',
       quantity:sale.quantity, unitPrice:sale.unitPrice, gross:sale.gross});
     list.sort((a,b)=>b.at-a.at); list.length=Math.min(list.length,6);
   }
@@ -3690,6 +3698,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.__FeiraLabMarketS
   function skipFailedTask(failedTask) {
     if (failedTask.kind === 'history-page') {
       restoreHistoryCursor(failedTask);
+      history.typeCursor++; // A failed feed must not block the other three.
       history.errors++; void set({ [HISTORY_INDEX_KEY]: history });
       return failedTask.resumeTask || firstTask();
     }
@@ -3713,12 +3722,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.__FeiraLabMarketS
 
   function nextTask(done, data) {
     if (done.kind === 'history-page') {
+      const feed=feedKey(done.type,done.currency);
       const noMore = data.temMais === false || (data.temMais == null && data.rowCount === 0);
       if (done.recheck) {
-        if (noMore) { history.pages[done.type] = 0; history.started[done.type] = false; }
+        if (noMore) { history.pages[feed] = 0; history.started[feed] = false; }
       } else if (noMore) {
-        history.pages[done.type] = 0; history.started[done.type] = false; history.recheckNext[done.type] = false;
-      } else history.pages[done.type] = Number(done.page) + 1;
+        history.pages[feed] = 0; history.started[feed] = false; history.recheckNext[feed] = false;
+      } else history.pages[feed] = Number(done.page) + 1;
       history.pagesRead = Math.max(history.pagesRead, 0);
       const resume = done.resumeTask || firstTask();
       history.turns = 0;
@@ -3859,6 +3869,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.__FeiraLabMarketS
         task = task.resumeTask || firstTask(); index.cursor = task; await saveIndex();
         setState('histórico pausado', 'Consulta em andamento ignorada após a pausa do histórico.'); schedule(MIN_MS); return;
       }
+      if (task.kind==='history-page' && (data.kind!==task.kind || data.seq!==task.seq ||
+          data.type!==task.type || data.currency!==Protocol.currencyLabel(task.currency)))throw Error('Página de vendas divergente.');
       if (data.kind === 'history-page') await storeSales(data);
       else await storeRows(data, task);
       if (data.kind === 'pokemon-page' || data.kind === 'item-page')
@@ -3887,6 +3899,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.__FeiraLabMarketS
           setState('histórico pausado: limite', `${message} A coleta de ofertas continua.`);
           task = task.resumeTask || firstTask(); index.cursor = task; await saveIndex().catch(() => {});
         } else {
+          history.typeCursor++;
           const failed = task; task = failed.resumeTask || firstTask(); index.cursor = task;
           await set({ [HISTORY_INDEX_KEY]: history, [INDEX_KEY]: index }).catch(() => {});
           setState('histórico adiado', `${message} Coleta de ofertas retomada; haverá nova tentativa no ciclo posterior.`);
@@ -3954,7 +3967,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.__FeiraLabMarketS
     const rows = [];
     for (let at = 0; at < history.ids.length; at += 250) {
       const got = await get(history.ids.slice(at, at + 250).map(id => HISTORY_RECORD_PREFIX + id));
-      for (const row of Object.values(got)) if (row && row.currency === 'Coins' && ['pokemon','item'].includes(row.kind)) rows.push(Protocol.normalizeSale(row));
+      for (const row of Object.values(got)) if (row && ['Coins','Gemas'].includes(row.currency) && ['pokemon','item'].includes(row.kind)) rows.push(Protocol.normalizeSale(row));
     }
     return rows.sort((a,b) => a.at - b.at);
   }
@@ -4308,6 +4321,410 @@ if(typeof module!=='undefined') module.exports=globalThis.RotomPicker;
 
 </script>
 <script>
+'use strict';
+
+// Selling advice is separate from the purchase model and has no trading API.
+globalThis.RotomValuation=(()=>{
+  const G=globalThis.RotomGuide??require('./engine');
+  const DAY=86400000,windowMs=14*DAY;
+  const currencies=['Coins','Gemas'];
+  const stats=['hp','atk','def','spatk','spdef','speed'];
+  const positive=n=>Number.isFinite(n)&&n>0;
+  const known=v=>v!==null&&v!==undefined&&v!=='';
+  function features(p){
+    const z=p.zState==='none'||p.zMove===false?false:
+      p.zState==='present'||p.zMove===true||p.tmElemental?true:null;
+    return {...p,zMove:z,aoeTm:p.aoeTm??p.tmAoe??null};
+  }
+  const fields=['level','power','note','quality','ivTotal','shiny','zMove','aoeTm','refinement'];
+  // Match the exact form and explicit upgrades. Do not assign premiums to
+  // correlated attributes already reflected in the grade.
+  function distance(q,source){
+    const p=features(source);
+    let penalty=0,unknown=false;
+    for(const key of ['power','shiny','zMove','aoeTm','refinement','tmElemental']){
+      if(!known(q[key]))continue;
+      if(!known(p[key])){
+        // Old exports omit some upgrades. Never use a plain sale as proof
+        // of a shiny, refined, elemental or AoE premium.
+        if(q[key]!==false&&q[key]!==0)return null;
+        unknown=true;continue;
+      }
+      if(key==='tmElemental'?G.normalize(q[key])!==G.normalize(p[key]):q[key]!==p[key])return null;
+    }
+    for(const [key,width] of [['level',Math.max(10,(q.level||0)*.25)],['ivTotal',20],['note',.10],['quality',.10]]){
+      if(!known(q[key]))continue;
+      if(!known(p[key]))return null;
+      const delta=Math.abs(p[key]-q[key])/width;
+      if(delta>1.000001)return null;
+      penalty+=delta;
+    }
+    const selected=stats.filter(k=>known(q.individualIVs?.[k]));
+    for(const k of selected){
+      if(!known(p.individualIVs?.[k])){
+        if(!known(q.ivTotal)||!known(p.ivTotal))return null;
+        unknown=true;penalty+=2/selected.length;continue;
+      }
+      const delta=Math.abs(p.individualIVs[k]-q.individualIVs[k]);
+      if(delta>12)return null;
+      penalty+=delta/(12*selected.length);
+    }
+    return {penalty,unknown};
+  }
+  function quantile(rows,f){
+    const sorted=[...rows].sort((a,b)=>a.value-b.value);
+    const total=sorted.reduce((n,r)=>n+r.weight,0);
+    let n=0;
+    for(const r of sorted){n+=r.weight;if(n>=total*f)return r.value;}
+    return null;
+  }
+  // CSV times are rounded to minutes. Never backfill any minute covered
+  // by a live row, nor use a CSV as evidence before its actual publication.
+  function withArchive(sales,archive,availableAt){
+    if(!positive(availableAt)||!Array.isArray(archive)||!archive.length)return sales;
+    let first=Infinity;
+    for(const r of sales)if(r.kind==='pokemon'&&r.currency==='Coins'&&positive(r.at))first=Math.min(first,r.at);
+    const boundary=Math.floor(first/60000)*60000;
+    const older=archive.filter(p=>p.at<boundary&&p.at<=availableAt&&positive(p.price)&&p.species)
+      .map(p=>({currency:'Coins',kind:'pokemon',at:p.at,observedAt:availableAt,
+        source:'CSV',unitPrice:p.price,quantity:1,pokemon:{...p,ivTotal:p.iv}}));
+    return [...sales,...older];
+  }
+  function evaluate(query,sales,offers,now=Date.now()){
+    const q=features(query),name=G.normalize(q.name),mon=q.kind==='pokemon';
+    const basic=mon&&(fields.some(k=>!known(q[k]))||!!q.zMove&&!q.tmElemental);
+    const matches=r=>name&&r.kind===q.kind&&G.normalize(G.label(r))===name;
+    const compare=r=>mon?distance(q,r.pokemon):{unknown:false,penalty:0};
+    const pool=sales.filter(r=>matches(r)&&(!r.observedAt||r.observedAt<=now)&&positive(r.at)&&r.at<now&&now-r.at<=windowMs&&positive(r.unitPrice));
+    const visible=offers.filter(r=>matches(r)&&r.lastSeenAt<=now&&now-r.lastSeenAt<DAY&&positive(r.lastPrice??r.price)
+      &&['aberto','retencao','desconhecido'].includes(G.normalize(r.observedState||'aberto')));
+    return Object.fromEntries(currencies.map(currency=>{
+      const rows=[],seen=new Set(),minutes=new Map();
+      for(const r of pool){
+        if(r.currency!==currency)continue;
+        const fit=compare(r);
+        if(!fit)continue;
+        const key=r.saleId?'id:'+r.saleId:r.fingerprint?'fp:'+r.fingerprint:JSON.stringify([r.at,r.unitPrice,r.quantity,r.pokemon]);
+        if(seen.has(key))continue;
+        seen.add(key);
+        const minute=Math.floor(r.at/60000);
+        minutes.set(minute,(minutes.get(minute)||0)+1);
+        const lot=mon?0:Math.abs(Math.log2((r.quantity||1)/(q.quantity||1)));
+        const weight=(fit.unknown ? .4 : 1)*2**(-(now-r.at)/(3*DAY))/(1+fit.penalty+lot*.2);
+        rows.push({row:r,value:r.unitPrice,minute,weight,unknown:fit.unknown});
+      }
+      // When there are enough resolved matches, don't dilute them with
+      // records whose extras or IV distribution were unavailable.
+      const resolved=rows.filter(x=>!x.unknown&&x.row.source!=='CSV');
+      if(resolved.length>=5&&new Set(resolved.map(x=>x.minute)).size>=3&&
+          resolved.some(x=>now-x.row.at<=3*DAY)){
+        rows.length=0;minutes.clear();
+        for(const x of resolved){
+          rows.push(x);minutes.set(x.minute,(minutes.get(x.minute)||0)+1);
+        }
+      }
+      rows.sort((a,b)=>b.row.at-a.row.at);
+      // Bound the influence of bursts, even for listings with different IDs.
+      for(const r of rows)r.weight/=minutes.get(r.minute);
+      const listings=visible.filter(r=>r.currency===currency&&compare(r))
+        .sort((a,b)=>(a.lastPrice??a.price)-(b.lastPrice??b.price));
+      const count=rows.length,distinct=minutes.size,last=rows[0]?.row.at??null;
+      const result={currency,count,distinct,last,archive:rows.filter(x=>x.row.source==='CSV').length,first:rows.at(-1)?.row.at??null,
+        examples:rows.slice(0,8).map(x=>x.row),offers:listings.slice(0,4),competition:listings.length,
+        countDay:rows.filter(r=>now-r.row.at<=DAY).length,
+        volume:rows.reduce((n,x)=>n+(x.row.quantity||1),0),basic,unknown:rows.some(r=>r.unknown),
+        confidence:'insuficiente',prices:null,trend:null};
+      if(count<5||distinct<3||now-last>3*DAY){
+        result.reason=count<5?'Menos de 5 vendas comparáveis':distinct<3?'Vendas concentradas em menos de 3 minutos distintos':'Última venda há mais de 72 h';
+        return [currency,result];
+      }
+      const [low,mid,high]=[.25,.5,.75].map(f=>Math.max(1,Math.round(quantile(rows,f))));
+      result.spread=(high-low)/mid;
+      if(result.spread>1){
+        result.reason='Preços muito dispersos. Refine a ficha.';
+        return [currency,result];
+      }
+      const recent=rows.filter(x=>now-x.row.at<DAY),prior=rows.filter(x=>now-x.row.at>=DAY);
+      if(recent.length>=3&&prior.length>=3)result.trend=quantile(recent,.5)/quantile(prior,.5)-1;
+      result.prices=[low,mid,high];
+      const limited=basic||result.unknown||result.archive>0||distinct<6||result.spread>.45||now-last>DAY||Math.abs(result.trend||0)>.35;
+      result.confidence=limited?'baixa':distinct>=15&&result.spread<=.2?'alta':'média';
+      return [currency,result];
+    }));
+  }
+  function proceeds({price,currency,kind,days=1,quantity=1,cost=null}){
+    const mon=kind==='pokemon';
+    if(!currencies.includes(currency)||!['pokemon','item'].includes(kind)||!Number.isSafeInteger(price)||price<=0||
+      !Number.isSafeInteger(quantity)||quantity<1||(mon&&quantity!==1)||
+      (cost!=null&&(!Number.isSafeInteger(cost)||cost<0||!Number.isSafeInteger(cost*quantity))))return null;
+    const gross=price*quantity;
+    const net=G.net(gross,currency,mon,mon?days:1);
+    if(!net)return null;
+    const liquid=net.after-(currency==='Coins'?net.pension:0);
+    return {gross,fee:gross-net.after,liquid,pension:net.pension,profit:cost==null?null:liquid-cost*quantity};
+  }
+  function warn(price,report){
+    return positive(price)&&!!report?.prices&&price<report.prices[0]&&price<report.prices[1]*.8;
+  }
+  return {currencies,stats,features,withArchive,evaluate,proceeds,warn};
+})();
+if(typeof module!=='undefined')module.exports=globalThis.RotomValuation;
+
+</script>
+<script>
+'use strict';
+
+// Everything in this view is local. No listing or purchase controls.
+globalThis.RotomSeller=(()=>{
+  const V=globalThis.RotomValuation;
+  const names={hp:'HP',atk:'Atk',def:'Def',spatk:'Sp. Atk',spdef:'Sp. Def',speed:'Vel.'};
+  function owned(dex){
+    const list=[],byName=new Map(dex.map(p=>[RotomGuide.normalize(p.name),p.name]));
+    for(const [source,selector] of [['Equipe','#time .pl-nome'],['Depósito','#centro-depot-modal:not(.hidden) #depot-guardados .pl-nome']]){
+      for(const el of document.querySelectorAll(selector)){
+        if(!el.getClientRects().length)continue;
+        const copy=el.cloneNode(true),level=Number(copy.querySelector('.pl-lv')?.textContent.replace(/\D/g,''))||null;
+        const shiny=/✨|^\s*shiny\b/i.test(el.textContent);
+        const aoe=!!copy.querySelector('.tm-selo.aoe');
+        copy.querySelectorAll('.pl-lv,.pl-colecao-marca,.tm-selo,.pk-medalha-top,img,svg,small,sup,i,[aria-hidden=true]').forEach(n=>n.remove());
+        const name=copy.textContent.replace(/^\s*(?:✨\s*)?(?:shiny\s+)?/i,'').trim();
+        if(name)list.push({name:byName.get(RotomGuide.normalize(name))||name,level,shiny,aoe,source,kind:'pokemon'});
+      }
+    }
+    for(const el of document.querySelectorAll('#bolsa-corpo .bolsa-card')){
+      const name=el.querySelector('.mk-nome')?.textContent.trim();
+      if(name&&el.getClientRects().length)list.push({name,kind:'item',source:'Mochila',
+        stock:el.querySelector('.bolsa-qtd b')?.textContent.trim()});
+    }
+    return list;
+  }
+  const css=`
+    #seller summary{cursor:pointer}
+    #seller .source{display:flex;gap:5px;align-items:center}
+    #seller .source select{flex:1;min-width:0}
+    #seller .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+    #seller .quotes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+    #seller .quote{padding:8px;border:1px solid #82515b;background:#412638;border-radius:6px;min-width:0}
+    #seller .quote h3{margin:1px 0 7px}
+    #seller .quote button{width:100%;margin-bottom:5px;padding:6px 2px;white-space:normal;overflow-wrap:anywhere}
+    #seller .quote button small{display:block;color:inherit;font-weight:normal;font-size:11px}
+    #seller .quote button.action b{color:#392217;text-shadow:none}
+    #seller .quote p{font-size:12px;line-height:1.45;margin:5px 0}
+    #seller .quote b{font-variant-numeric:tabular-nums}
+    #seller .warning{padding:7px;background:#57252d;color:#ffcb84;border-left:3px solid #ff9968}
+    #seller .net{color:#a9ebbd}
+    #seller .line{margin:0;flex-wrap:wrap}
+    #seller .line small{flex-basis:100%}
+    #seller .source button{font-size:11px}
+    #seller input:invalid{border-color:#ff9d7d}
+    #seller .hint{color:#ecc6a8;font-size:12px;margin:2px 0 8px}
+    #seller #sv-receipt .screen b{display:block;font-size:16px}
+    #seller #sv-receipt .screen small{display:block}
+    #seller .quote summary{font-size:12px}
+    #seller .quote .line{display:block;font-size:12px}
+    #seller .quote .line small{font-size:11px}
+    #seller [hidden]{display:none!important}
+    #seller .rd-title{font-size:12px}
+    @media(max-width:350px){#seller .quotes{gap:4px}#seller .quote{padding:5px}#seller .quote button{font-size:11px}}
+  `;
+  // Earliest verified availability of the bundled CSV in this repository.
+  let bundled;
+  async function supplement(rows){
+    try{
+      const archive=await (bundled??=fetch(chrome.runtime.getURL('data/sales.json')).then(r=>r.json()));
+      const end=Date.parse('2026-12-12T01:57:24-03:00');
+      return V.withArchive(rows,archive,end);
+    }catch{return rows;}
+  }
+  function mount(host,{dex,items,readMarket,esc,fmt,time}){
+    const $=id=>host.querySelector('#sv-'+id);
+    const num=(id,label,min,max,step=1,defaultValue='')=>`<label>${label}<input type="number" id="sv-${id}" min="${min}" max="${max}" step="${step}" value="${defaultValue}" placeholder="—"></label>`;
+    const yesNo=(id,label)=>`<label>${label}<select id="sv-${id}"><option value="">Não sei</option><option value="0">Não</option><option value="1">Sim</option></select></label>`;
+    host.innerHTML=`<style>${css}</style>
+      <h3>Por quanto vender?</h3>
+      <p class="hint">Compare vendas dos últimos 14 dias. Nada será anunciado.</p>
+      <div class="source"><select id="sv-owned" aria-label="Equipe, depósito ou mochila"></select>
+        <button id="sv-refresh">Atualizar</button></div>
+      <div class="tabs"><button id="sv-mon" aria-pressed="true">Pokémon</button><button id="sv-item" aria-pressed="false">Item</button></div>
+      <label>Nome exato ou variante<input id="sv-name" maxlength="100" placeholder="Buscar por nome"></label>
+      <div id="sv-mon-fields">
+        <div class="stats">${num('level','Nível',1,9999999)}${num('power','Potência',1,5)}${yesNo('shiny','Shiny')}</div>
+        <details id="sv-detail"><summary>Nota, IVs e melhorias</summary>
+          <div class="stats">${num('note','Nota',0,999,.001)}${num('quality','Qualidade',0,999,.001)}${num('ivTotal','IV total',0,192)}</div>
+          <div class="stats">${yesNo('zMove','Z-Move')}${yesNo('aoeTm','TM AoE')}${num('refinement','Refino',0,99999)}</div>
+          <label>TM elemental<input id="sv-tm" maxlength="30" placeholder="Ex. FIRE"></label>
+          <div class="stats">${V.stats.map(k=>num(k,names[k],0,32)).join('')}</div>
+          <small>Informe apenas o que souber. Com seis IVs, o total é calculado.</small>
+        </details>
+      </div>
+      <div id="sv-lot" hidden>${num('quantity','Quantidade do lote',1,9999999,1,1)}</div>
+      <div class="actions"><button class="action" id="sv-run">Avaliar em Coins e Gemas</button></div>
+      <p id="sv-status" role="status" class="hint"></p>
+      <div id="sv-results"></div>
+      <section id="sv-calc" hidden><h3>Simular meu preço</h3>
+        <div class="fields"><label>Moeda<select id="sv-currency"><option>Coins</option><option>Gemas</option></select></label>
+          ${num('ask','Preço por unidade',1,Number.MAX_SAFE_INTEGER)}
+          ${num('cost','Custo por unidade',0,Number.MAX_SAFE_INTEGER)}
+          ${num('days','Dias de pensão',1,30,1,1)}</div>
+        <div id="sv-receipt" aria-live="polite"></div>
+        <small>Custo opcional na moeda escolhida. Comissão estimada pelo total do lote. Vendas em partes podem mudar o arredondamento.</small>
+      </section>
+      <details><summary>Como ler a avaliação</summary><p>As faixas são os quartis das vendas comparáveis. O preço mais baixo pode ajudar a vender rápido, sem garantia de prazo. Anúncios ficam separados.</p>
+      <p>Vendas recentes pesam mais. Negócios no mesmo minuto dividem o peso. Exigimos 5 vendas em 3 minutos distintos e pelo menos uma nas últimas 72 h. Ative os dois coletores em Feira → Coleta.</p></details>`;
+    const field=$('name');
+    const picker=RotomPicker.mount(field,dex,{items});
+    const knownItems=new Set(items.map(RotomGuide.normalize));
+    const addItems=more=>{
+      for(const name of more)if(name)knownItems.add(RotomGuide.normalize(name));
+      for(const name of more)if(name&&!items.includes(name))items.push(name);
+      picker.addItems(items);
+    };
+    let choices=[],kind='pokemon',revision=0,reports=null,query=null;
+    function refresh(){
+      choices=owned(dex);
+      addItems(choices.filter(x=>x.kind==='item').map(x=>x.name));
+      $('owned').replaceChildren(new Option(choices.length?'Escolher entre os meus':'Abra a equipe, o depósito ou a mochila',''));
+      choices.forEach((x,i)=>$('owned').add(new Option(x.source+' · '+(x.shiny?'✨ ':'')+x.name+
+        (x.level?' Nv. '+x.level:x.stock?' × '+x.stock:''),String(i))));
+    }
+    function invalidate(){
+      revision++;reports=null;query=null;
+      $('results').replaceChildren();$('calc').hidden=true;$('status').textContent='';
+      $('ask').value='';$('run').disabled=false;
+    }
+    function switchKind(next){
+      kind=next;
+      $('mon').setAttribute('aria-pressed',String(kind==='pokemon'));
+      $('item').setAttribute('aria-pressed',String(kind==='item'));
+      $('lot').hidden=kind!=='item';$('mon-fields').hidden=kind==='item';
+      $('days').parentElement.hidden=kind==='item';
+      invalidate();
+    }
+    function resetAttributes(){
+      host.querySelectorAll('#sv-mon-fields input,#sv-mon-fields select').forEach(el=>el.value='');
+      $('quantity').value=1;$('cost').value='';$('days').value=1;
+    }
+    $('refresh').onclick=refresh;
+    $('owned').onchange=()=>{
+      const x=choices[$('owned').value];if(!x)return;
+      resetAttributes();switchKind(x.kind);field.value=x.name;
+      if(x.level)$('level').value=x.level;
+      if(x.shiny)$('shiny').value='1';
+      if(x.aoe)$('aoeTm').value='1';
+      $('status').textContent=x.kind==='item'?'Confira o tamanho do lote.':'Confira a ficha e complete os atributos que faltam.';
+    };
+    for(const id of ['item','mon'])$(id).onclick=()=>{
+      if($(id).getAttribute('aria-pressed')==='true')return;
+      $('owned').value=field.value='';resetAttributes();switchKind(id==='mon'?'pokemon':'item');
+    };
+    field.oninput=()=>{
+      $('owned').value='';resetAttributes();invalidate();
+      if(knownItems.has(RotomGuide.normalize(field.value)))switchKind('item');
+      else if(dex.some(p=>RotomGuide.normalize(p.name)===RotomGuide.normalize(field.value)))switchKind('pokemon');
+    };
+    for(const id of ['mon-fields','lot'])$(id).oninput=invalidate;
+    const number=id=>$(id).value===''?null:$(id).valueAsNumber;
+    const flag=id=>$(id).value===''?null:$(id).value==='1';
+    function read(){
+      const name=field.value.trim();
+      if(!name)throw Error('Escolha o nome do Pokémon ou do item.');
+      for(const el of $(kind==='item'?'lot':'mon-fields').querySelectorAll('input')){
+        if(!el.checkValidity()){ $('detail').open=true;el.reportValidity();throw Error('Confira os campos destacados.'); }
+      }
+      if(kind==='item'){
+        if(!number('quantity'))throw Error('Informe o tamanho do lote.');
+        return {kind,name,quantity:number('quantity')};
+      }
+      const q={name,kind,quantity:1,tmElemental:$('tm').value.trim(),individualIVs:{}};
+      for(const k of ['power','level','quality','note','ivTotal','refinement'])q[k]=number(k);
+      for(const k of ['shiny','aoeTm','zMove'])q[k]=flag(k);
+      if(q.tmElemental&&q.zMove===false)throw Error('Confira a TM elemental e o Z-Move.');
+      if(q.tmElemental)q.zMove=true;
+      for(const k of V.stats)if(number(k)!=null)q.individualIVs[k]=number(k);
+      const ivs=Object.values(q.individualIVs),sum=ivs.reduce((a,b)=>a+b,0);
+      if(q.ivTotal!=null&&(q.ivTotal<sum||q.ivTotal>sum+32*(6-ivs.length)))throw Error('O IV total não confere com os IVs informados.');
+      if(ivs.length===6)q.ivTotal=sum;
+      return q;
+    }
+    function receipt(){
+      if(!reports)return;
+      const currency=$('currency').value,price=number('ask'),r=reports[currency];
+      const args={price,currency,kind,days:number('days'),quantity:query.quantity,cost:number('cost')};
+      const n=V.proceeds(args);
+      if(!n){$('receipt').textContent=price==null?'Digite o preço para simular o líquido.':'Confira preço, custo e dias de pensão.';return;}
+      const money=x=>fmt(x)+' '+currency;
+      $('receipt').innerHTML=`${V.warn(price,r)?'<p class="warning">Preço abaixo do primeiro quartil e mais de 20% abaixo da referência. Confira o valor antes de anunciar.</p>':''}
+        <div class="screen"><small>Total ${money(n.gross)} · comissão ≈ ${fmt(n.fee)}</small>
+        <b>Líquido ≈ ${money(n.liquid)}</b>
+        ${n.profit!=null?'<b>Resultado ≈ '+money(n.profit)+'</b>':''}
+        ${n.pension?'<small>Pensão '+(currency==='Coins'?'já descontada':'à parte')+' · '+fmt(n.pension)+' Coins</small>':''}</div>`;
+    }
+    function choose(currency,price){
+      if($('currency').value!==currency)$('cost').value='';
+      $('currency').value=currency;$('ask').value=price??'';
+      receipt();
+    }
+    $('currency').onchange=()=>{
+      if(!reports)return;
+      $('cost').value='';choose($('currency').value,reports[$('currency').value].prices?.[1]);
+    };
+    for(const k of ['ask','cost','days'])$(k).oninput=receipt;
+    const amount=n=>n.toLocaleString('pt-BR',{maximumFractionDigits:2});
+    function quote(r){
+      const amounts=r.prices?.map((p,i)=>`<button data-currency="${r.currency}" data-price="${p}" class="${i===1?'action':''}"><small>${['Venda rápida','Referência','Sem pressa'][i]}</small><b>${fmt(p)}</b></button>`).join('');
+      const evidence=r.examples.map(x=>{
+        const p=x.pokemon;
+        const info=p?[p.level?'Nv. '+p.level:'',p.power?'P'+p.power:'',p.ivTotal!=null?'IV '+p.ivTotal:'',
+          p.note?'N '+p.note:'',p.quality?'Q '+p.quality:'',p.shiny?'Shiny':'',p.tmAoe?'AoE':'',p.tmElemental||'',p.refinement?'Ref. '+p.refinement:''].filter(Boolean).join(' · '):fmt(x.quantity||1)+' un.';
+        return '<div class="line">'+amount(x.unitPrice)+'<small>'+esc(info)+'</small><small>'+time(x.at)+(x.source==='CSV'?' · CSV':'')+'</small></div>';
+      }).join('');
+      const estimate=r.prices&&V.proceeds({kind,price:r.prices[1],quantity:query.quantity,currency:r.currency});
+      return `<div class="quote"><h3>${r.currency}</h3>
+        ${amounts||'<b>Amostra insuficiente</b><p>'+r.reason+'</p>'}
+        ${estimate?'<p class="net">Na referência, líquido ≈ '+fmt(estimate.liquid)+(kind==='item'?' pelo lote':r.currency==='Coins'?' com 1 dia':' e −100.000 Coins')+'</p>':''}
+        <p>${r.count} vendas · ${r.countDay} em 24 h</p>
+        ${r.archive?'<p>'+r.archive+' da base CSV · extras incompletos</p>':''}
+        ${query.kind==='item'&&r.count?'<p>'+fmt(r.volume)+' un. vendidas</p>':''}
+        ${r.last?'<p>Última · '+time(r.last)+'</p>':''}
+        ${r.prices?'<p>Confiança '+r.confidence+'<br>Dispersão '+fmt(r.spread*100)+'%</p>':''}
+        ${r.trend!=null?'<p>24 h vs. antes · '+(r.trend>=0?'+':'')+fmt(100*r.trend)+'%</p>':''}
+        <p>${r.competition} anúncios vistos em 24 h${r.offers.length?'<br>Desde '+fmt(r.offers[0].lastPrice??r.offers[0].price):''}</p>
+        ${evidence?'<details><summary>Ver vendas</summary>'+evidence+'</details>':''}</div>`;
+    }
+    $('run').onclick=async()=>{
+      invalidate();
+      try{query=read();}catch(e){$('status').textContent=e.message;return;}
+      const token=revision;
+      $('run').disabled=true;$('status').textContent='Comparando as vendas deste perfil…';
+      try{
+        const [ads,sales]=await readMarket();
+        if(token!==revision||!host.isConnected)return;
+        const sample=query.kind==='pokemon'?await supplement(sales):sales;
+        if(token!==revision||!host.isConnected)return;
+        reports=V.evaluate(query,sample,ads);
+        const list=Object.values(reports);
+        $('status').textContent=list.some(x=>x.basic)?'Ficha parcial. A faixa mistura atributos não informados.':
+          list.some(x=>x.unknown)?'Há vendas sem IVs individuais ou extras confirmados. Estimativa com ressalvas.':
+          'Preços por unidade. Toque em um valor para calcular o líquido.';
+        $('results').innerHTML='<div class="quotes">'+list.map(quote).join('')+'</div>';
+        $('results').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+          choose(b.dataset.currency,Number(b.dataset.price));$('receipt').scrollIntoView({block:'nearest'});
+        });
+        $('calc').hidden=false;
+        const first=list.find(x=>x.prices);
+        choose(first?.currency||'Coins',first?.prices[1]);
+        if(!first)$('receipt').textContent='Digite um valor para calcular o líquido sem recomendação.';
+      }catch(e){if(token===revision)$('status').textContent='Não foi possível avaliar. Confira os dados da coleta.';}
+      finally{if(token===revision)$('run').disabled=false;}
+    };
+    refresh();
+    return {addItems};
+  }
+  return {mount};
+})();
+
+</script>
+<script>
 (() => {
   'use strict';
   if (window.__feiraLabLoaded) return;
@@ -4538,7 +4955,7 @@ if(typeof module!=='undefined') module.exports=globalThis.RotomPicker;
         </div>
         <div data-page="data" hidden>
           <h3>Mercado público</h3>
-          <div class="pair screen"><div data-sprite="feira"><small>Anúncios únicos</small><b id="pi-ads">—</b></div><div><small>Vendas em Coins</small><b id="pi-sales">—</b></div></div>
+          <div class="pair screen"><div data-sprite="feira"><small>Anúncios únicos</small><b id="pi-ads">—</b></div><div><small>Vendas concluídas</small><b id="pi-sales">—</b></div></div>
           <div id="pi-types" class="line"></div>
           <p id="pi-time" class="small"></p>
           <p class="small">Com a coleta ativa, Rotom consulta o mercado do PokéIdle periodicamente pela sessão do jogo, mesmo com o painel fechado. Dados no perfil local. Nenhuma compra real.</p>
@@ -4546,7 +4963,7 @@ if(typeof module!=='undefined') module.exports=globalThis.RotomPicker;
           <label><input id="history-enabled" type="checkbox"> Vendas de Pokémon e itens</label>
           <p id="pi-health"></p>
           <div class="row"><button id="export-sales" class="action">Exportar vendas</button><button id="export">Anúncios e log</button></div>
-          <h3>Vendas recentes · Coins por unidade</h3><div id="recent"></div><details><summary>Detalhes da coleta</summary>
+          <h3>Vendas recentes · por unidade</h3><div id="recent"></div><details><summary>Detalhes da coleta</summary>
             <p id="history-status" class="small"></p><p id="global-status" class="small"></p>
             <p id="refresh-status" class="small"></p>
             <p class="small">Anúncios retirados não contam como venda. Vendas idênticas sem ID no mesmo instante podem ser agrupadas.</p>
@@ -4981,16 +5398,16 @@ if(typeof module!=='undefined') module.exports=globalThis.RotomPicker;
     for(const r of h.recent||[]){
       const line=add(recent,'div','line');
       const name=add(line,'span','',r.name+(r.kind==='item'?' × '+num.format(r.quantity):''));
-      name.title=time.format(r.at)+' · Total '+money(r.gross);
-      add(line,'b','',unitPrice.format(r.unitPrice));
+      name.title=time.format(r.at)+' · Total '+num.format(r.gross)+' '+(r.currency||'Coins');
+      add(line,'b','',unitPrice.format(r.unitPrice)+' '+(r.currency||'Coins'));
     }
     if(!recent.childElementCount)add(recent,'p','small','Aguardando a primeira venda pública.');
-    if (historyNode) historyNode.textContent = `Vendas ${h.enabled ? 'ativa' : 'pausada'} · ${num.format(h.records || 0)} registros · ${num.format(h.pages || 0)} páginas · Poké pág. ${h.pageByType?.pokemon || 0}, itens pág. ${h.pageByType?.item || 0} · sem ID ${h.rowsWithoutId || 0} · duplicadas ${h.duplicates || 0} · lacunas ${h.gaps || 0} · erros ${h.errors || 0} · ${((h.bytes || 0) / 1048576).toFixed(1)} MB · última ${h.lastSuccessAt ? time.format(h.lastSuccessAt) : '—'}`;
+    if (historyNode) historyNode.textContent = `Vendas ${h.enabled ? 'ativa' : 'pausada'} · ${num.format(h.records || 0)} registros · ${num.format(h.pages || 0)} páginas · Páginas Pokémon/itens · Coins ${h.pageByType?.pokemon||0}/${h.pageByType?.item||0} · Gemas ${h.pageByType?.pokemonOrb||0}/${h.pageByType?.itemOrb||0} · sem ID ${h.rowsWithoutId || 0} · duplicadas ${h.duplicates || 0} · lacunas ${h.gaps || 0} · erros ${h.errors || 0} · ${((h.bytes || 0) / 1048576).toFixed(1)} MB · última ${h.lastSuccessAt ? time.format(h.lastSuccessAt) : '—'}`;
   }
 
   async function exportSales() {
     const rows = await GlobalCollector?.exportHistoryRows?.() || [];
-    const header = ['id_venda_publico','metodo_deduplicacao','data','tipo','moeda','preco_total_coins','quantidade','quantidade_inferida','preco_unitario_coins','pokemon_json','item_id','item_nome'];
+    const header = ['id_venda_publico','metodo_deduplicacao','data','tipo','moeda','preco_total','quantidade','quantidade_inferida','preco_unitario','pokemon_json','item_id','item_nome'];
     const quote = value => `"${String(value ?? '').replace(/"/g, '""')}"`;
     const lines = [header, ...rows.map(r => [r.saleId || '', r.dedupMethod || '', time.format(r.at), r.kind,
       r.currency, r.gross, r.quantity, r.quantityInferred, r.unitPrice,
@@ -5722,7 +6139,7 @@ if(typeof module!=='undefined') module.exports=globalThis.RotomPicker;
       !rules.length?'Consulte um preço e crie um alerta para a próxima oferta.':
       'Confira o time salvo e os resultados dos seus painéis.');
     set('info-team',plan.pool.length?plan.pool.length+' no elenco · '+plan.rivals.length+' rivais':'Importar equipe ou buscar na Pokédex');
-    set('info-price','Ver vendas e calcular o lucro líquido');
+    set('info-price','Avaliar venda em Coins e Gemas');
     set('info-radar',rules.length?rules.length+' de 30 alertas ativos':'Definir quanto você quer pagar');
     set('info-bolas',(weekly?.score!=null?weekly.score+' / '+(weekly.goal??'—')+' espécies':'Simular rota')+
       (weekly?.stock!=null?' · '+fmt(weekly.stock)+' Ultra':'')+(weekly?.practice?' · treino':''));
@@ -5911,7 +6328,11 @@ if(typeof module!=='undefined') module.exports=globalThis.RotomPicker;
       read('feira-lab:history:v1','sale',C.normalizeSale)]);
   }
   function priceView(){
-    $('view').innerHTML=`<h3>Quanto vale?</h3>
+    $('view').innerHTML=`<div class="tabs">
+      <button id="sell-tab" aria-pressed="true">Avaliar venda</button>
+      <button id="history-tab" aria-pressed="false">Histórico</button></div>
+      <section id="seller"></section>
+      <section id="history-view" hidden><h3>Quanto vale?</h3>
       <p class="intro">Consulte as vendas dos últimos 14 dias e os anúncios vistos nas últimas 24 horas.</p>
       ${filterFields()}
       <div class="buttons"><button id="check" class="action">Consultar preços</button><button id="to-alert">Criar alerta</button></div>
@@ -5923,7 +6344,22 @@ if(typeof module!=='undefined') module.exports=globalThis.RotomPicker;
         <label>Custo por unidade<input id="cost" type="number" min="0" value="0"></label>
         <label>Preço de venda<input id="ask" type="number" min="1"></label>
       </div><div id="net"></div>
-      <small>Valores por unidade na moeda selecionada. Comissão estimada com arredondamento conservador. Pensão de Pokémon sempre em Coins.</small></details>`;
+      <small>Valores por unidade na moeda selecionada. Comissão estimada com arredondamento conservador. Pensão de Pokémon sempre em Coins.</small></details></section>`;
+    const seller=RotomSeller.mount($('seller'),{dex:data.dex,readMarket,esc,fmt,time,
+      items:['Leaf Stone','Fire Stone','Water Stone','Earth Stone','Enigma Stone']});
+    const sellerHost=$('seller');
+    db.get('feira-lab:history:v1:index').then(result=>{
+      if(sellerHost.isConnected)seller.addItems((result['feira-lab:history:v1:index']?.recent||[])
+        .filter(x=>x.kind==='item').map(x=>x.name));
+    }).catch(()=>{});
+    function showSeller(sell){
+      $('seller').hidden=!sell;$('history-view').hidden=sell;
+      $('sell-tab').setAttribute('aria-pressed',String(sell));
+      $('history-tab').setAttribute('aria-pressed',String(!sell));
+      notice('');
+    }
+    $('sell-tab').onclick=()=>showSeller(true);
+    $('history-tab').onclick=()=>showSeller(false);
     marketPicker();
     $('to-alert').onclick=()=>{
       const r=rule();
@@ -5969,12 +6405,12 @@ if(typeof module!=='undefined') module.exports=globalThis.RotomPicker;
         $('prices').innerHTML=`
         <h3>${esc(r.name)} · vendas em 14 dias</h3>
         ${stats.count?`<div class="pair screen"><div><small>Vendas</small><b>${fmt(stats.count)}</b></div>
-          <div><small>Mediana · Coins</small><b>${fmt(stats.median)}</b></div></div>
+          <div><small>Mediana · ${esc(r.currency)}</small><b>${fmt(stats.median)}</b></div></div>
           <div class="chart" role="img" aria-label="Medianas em 14 intervalos de 24 horas">
           ${stats.daily.map((v,i)=>`<i class="${v?'':'empty'}" title="${13-i} dias atrás · ${v?fmt(v):'sem dados'}" style="height:${100*v/peak}%"></i>`).join('')}</div>
           <small>Da mais antiga até agora · dias sem amostra em marrom.</small>
           <p>Mediana bruta, sem ajuste por IV, nível, potência ou extras. ${last?'':'Menos de 5 vendas.'}</p>`:
-          '<p>'+(r.currency==='Gemas'?'Vendas concluídas disponíveis apenas em Coins.':'Nenhuma venda nesse filtro. Confira Feira → Coleta.')+'</p>'}
+          '<p>'+('Nenhuma venda nesse filtro. Confira Feira → Coleta.')+'</p>'}
         <h3>Menores preços anunciados · 24 h</h3>
         ${offers.map(o=>`<div class="line"><small>${time(o.lastSeenAt)}${o.pokemon?.shiny?' ✨':''}</small><b>${fmt(o.lastPrice)} ${r.currency}</b></div>`).join('')||'<p>Nenhum anúncio recente neste filtro.</p>'}
         <small>A última observação não garante disponibilidade.</small>`;

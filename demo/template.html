@@ -72,6 +72,13 @@ deals.forEach(([name,q,price],i)=>{
  const item=name.endsWith('Stone');hist.ids.push('mock'+i);
  db['feira-lab:history:v1:sale:mock'+i]={kind:item?'item':'pokemon',itemName:item?name:null,pokemon:item?null:{species:name},quantity:q,gross:q*price,unitPrice:price,at:now-i*60000,currency:'Coins',quantityInferred:false};
 });
+for(const [currency,values] of [['Coins',[58000,62000,60000,65500,59000,64000,61000]],['Gemas',[12,14,15,13,12,14,13]]]){
+ values.forEach((unitPrice,i)=>{
+  const id='demo-'+currency+i;hist.ids.push(id);
+  db['feira-lab:history:v1:sale:'+id]={kind:'item',itemName:'Leaf Stone',quantity:4,gross:unitPrice*4,
+    unitPrice,at:now-(i+1)*hour,currency};
+ });
+}
 db['feira-lab:history:v1:index']=hist;
 const index={ids:[],pages:{},species:{},itemIds:[],warmupDone:true,lastSuccessAt:now};
 for(let i=0;i<deals.length;i++){
