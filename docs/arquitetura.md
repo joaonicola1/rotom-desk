@@ -32,6 +32,12 @@ Um ID de venda público identifica o registro quando disponível. Sem ID, a assi
 
 O [motor de simulação](../extension/src/auto-sim.js) usa uma carteira fictícia separada dos cenários manuais. Uma reserva bloqueia capital, um sorteio perdido libera a reserva e uma vitória virtual cria uma posição. A liquidação depende das hipóteses configuradas. Nenhuma dessas transições dispara uma ordem no jogo.
 
+### Preço e liquidez das pedras
+
+O [filtro de pedras](../extension/src/stone-market.js) lê o histórico público local em Coins. Normaliza lotes, agrupa pelo nome e confere o ID quando as duas fontes o informam. Cada minuto de venda tem o mesmo peso. A mediana do minuto reduz o efeito de ordens fracionadas, sem identificar nem classificar compradores. A entrada também exige os comparáveis da vitrine. A margem é calculada depois da comissão, com arredondamento para baixo em Coins inteiras.
+
+O teste usa os horários de venda e de coleta, ambos estritamente anteriores à decisão. Não usa o horário de uma coleta posterior para reconstruir o passado. O filtro se aplica a itens cujo nome termina em Stone, excluindo fragmentos. As posições antigas são preservadas. Reservas ainda em disputa sem evidência do novo filtro precisam ser reavaliadas antes de uma compra virtual.
+
 ## Bolas e PvP
 
 O [monitor de estoque](../extension/src/capture/page.js) observa a quantidade de Ultra e Beast Balls na interface. As [métricas](../extension/src/capture/metrics.js) separam consumo, reposição e intervalos sem observação confiável. O painel guarda até 60 registros, um por minuto, com tempo ativo e gasto por tipo de bola para as janelas de 15 e 60 minutos. A previsão usa o mesmo período para gasto e tempo. As preferências de duração e janela acompanham a sessão.

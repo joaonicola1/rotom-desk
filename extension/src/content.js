@@ -184,6 +184,11 @@
           <div class="line"><span>Em estoque</span><b id="pi-stock">—</b></div>
           <h3>Últimas posições</h3>
           <div id="auto-positions"></div>
+          <details><summary>Pedras · testar filtro no histórico</summary>
+            <p class="small">Compara reservas antigas com a margem atual e as vendas já coletadas na época. Preserva os sorteios e os resultados registrados. Não altera a carteira.</p>
+            <button type="button" id="stone-run">Rever reservas</button>
+            <div class="small" id="stone-results" role="status"></div>
+          </details>
           <p class="small">Valores líquidos em Coins. Todas as operações são virtuais.</p>
         </div>
         <div data-page="data" hidden>
@@ -244,9 +249,10 @@
           <label>Unidades por item<input id="auto-item-units" type="number" min="1" max="100" value="1"></label>
         </div>
 
+          <p class="small">Pedras exigem 5 vendas em Coins em 3 minutos distintos nas últimas 6 h, uma na última hora. Ative Vendas em Coleta.</p>
           <details><summary>Como funciona</summary>
             <p>As alterações valem para as próximas simulações. A comissão é de 15%. A pensão dos Pokémon custa 100 mil por dia, com três dias pagos na entrada.</p>
-            <p>Itens usam preços pedidos recentes e aguardam 30 minutos após a venda. A taxa de revenda é uma hipótese. As vendas públicas ainda não recalibram o modelo.</p>
+            <p>Para pedras, vale o menor preço entre a concorrência e o primeiro quartil das medianas por minuto vendido. Outros itens usam anúncios recentes. A probabilidade de revenda é uma hipótese.</p>
             <p>O modelo considera 5.000 vendas anteriores. Um Z-Move não informado deixa o resultado condicional.</p>
           </details>
         </div></div>
@@ -306,6 +312,7 @@
         ? 'Coleta global ligada. Uma consulta pública por vez; intervalo mínimo de 7 s.'
         : 'Coleta global desligada.');
     });
+    shadow.querySelector('#stone-run').addEventListener('click',replayStones);
     const autoCheck = shadow.querySelector('#auto-sim-enabled');
     autoCheck.checked = autoSnapshot?.enabled !== false;
     autoCheck.addEventListener('change', async () => {
@@ -967,12 +974,53 @@
     link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  // The collector already deduplicates sales. Keep the derived index in memory only.
+  let stoneCache = null;
+  async function getStoneSales() {
+    const history=GlobalCollector?.status()?.history;
+    if (!history?.records) return new Map();
+    const revision=[history.records,history.itemCount,history.lastSuccessAt].join('/');
+    if (stoneCache?.revision===revision) return stoneCache.index;
+    const rows=await GlobalCollector.exportHistoryRows();
+    const index=globalThis.__RotomStones.indexSales(rows);
+    stoneCache={revision,index};
+    return index;
+  }
+
+  async function replayStones() {
+    const button=shadowRoot.querySelector('#stone-run'), out=shadowRoot.querySelector('#stone-results');
+    button.disabled=true;
+    out.textContent='Conferindo as vendas conhecidas em cada reserva…';
+    try {
+      const report=await autoEngine.replayStones();
+      const amount=n=>(n>0?'+':'')+num.format(n);
+      out.replaceChildren();
+      const add=(tag,text)=>{
+        const line=document.createElement(tag);
+        line.textContent=text;
+        out.append(line);
+      };
+      if (!report.rows.length) { add('p','Ainda não há reservas de pedras no histórico.'); return; }
+      add('b',report.blocked+' compras que o filtro teria bloqueado');
+      add('p','Diferença projetada no estoque · '+amount(report.projectedDelta)+' Coins');
+      add('p','Diferença nas revendas concluídas · '+amount(report.realizedDelta)+' Coins');
+      for (const r of report.rows.slice(-12).reverse()) {
+        add('strong',r.itemName+' · '+num.format(r.cost)+' Coins');
+        add('p',time.format(r.at)+' · '+r.count+' vendas · '+r.reason+
+          (r.limit!=null?' · teto '+num.format(r.limit):'')+
+          (r.net==null?' · sem posição':' · '+(r.sold?'realizado ':'projetado ')+amount(r.net)));
+      }
+      if (report.rows.length>12) add('p','Exibindo as 12 últimas de '+report.rows.length+' reservas.');
+    } catch { out.textContent='Falha ao ler o histórico local. Tente novamente.'; }
+    finally { button.disabled=false; }
+  }
+
   async function init() {
     const savedCfg = await storageGet('feiraLab:config');
     config = { enabled: savedCfg['feiraLab:config']?.enabled !== false };
     await loadState();
     await loadArtifacts();
-    autoEngine = AutoSim.createEngine({ Core, model, sales, storage: {
+    autoEngine = AutoSim.createEngine({ Core, model, sales, getStoneSales, storage: {
       get: key => storageGet(key), set: value => storageSet(value),
     } });
     autoSnapshot = await autoEngine.load();

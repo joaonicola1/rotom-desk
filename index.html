@@ -1561,403 +1561,6 @@ if (typeof module !== 'undefined') module.exports = globalThis.__FeiraLabCore;
 <script>
 'use strict';
 
-const AutoSim = (() => {
-  const KEY = 'feiraLab:auto-sim:v1', MAX_LEDGER = 5000, HOLD_MS = 120000, DRAW_MS = 3000, DAY = 86400000;
-  const DEFAULTS = Object.freeze({ startingWallet: 90000000, participants: 5, resaleChance: .35, roiTarget: .15,
-    resaleDelayMs: DAY, paidDays: 3, seed: 'feira-lab-2026' });
-  const hash = value => { let h = 2166136261; for (const c of String(value)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
-  const random = value => hash(value) / 4294967296;
-  const floor = value => Math.floor(Math.max(0, value));
-  const cleanOptions = value => {
-    const merged = { ...DEFAULTS, ...value };
-    return { ...merged, participants: Math.max(1, Math.min(100, Math.floor(Number(merged.participants) || 5))),
-      resaleChance: Math.max(0, Math.min(1, Number(merged.resaleChance))),
-      roiTarget: [0.05, 0.10, 0.15, 0.20].includes(Number(merged.roiTarget)) ? Number(merged.roiTarget) : 0.15,
-      resaleDelayMs: Math.max(0, Math.floor(Number(merged.resaleDelayMs) || DAY)),
-      paidDays: Math.max(1, Math.min(30, Math.floor(Number(merged.paidDays) || 3))),
-      itemUnits: Math.max(1, Math.min(100, Math.floor(Number(merged.itemUnits) || 1))),
-      itemCooldownMs: 30 * 60000,
-      minItemComparables: Math.max(5, Math.min(100, Math.floor(Number(merged.minItemComparables) || 5))) };
-  };
-  const freshState = cfg => ({ version: 1, enabled: true, wallet: cfg.startingWallet, reserved: 0,
-    candidates: {}, attempted: {}, comparables: {}, itemComparables: {}, itemCooldowns: {}, positions: {},
-    itemsEnabled: true, ledger: [], rejections: {}, realizedProfit: 0, options: { ...cfg } });
-
-  function createEngine({ Core, model, sales, storage, options = {} } = {}) {
-    if (!Core || !model || !Array.isArray(sales) || !storage?.get || !storage?.set)
-      throw new TypeError('createEngine exige Core, model, sales e storage get/set.');
-    let cfg = cleanOptions(options), state = freshState(cfg), loaded = false, dirty = false, queue = Promise.resolve();
-    let ledgerIds = new Set();
-    const index = Core.buildIndex(sales);
-    const serial = fn => { const result = queue.then(fn); queue = result.catch(() => {}); return result; };
-    const save = async () => { if (!dirty) return; state.options = { ...cfg }; state.updatedAt = Date.now();
-      await storage.set({ [KEY]: structuredClone(state) }); dirty = false; };
-    const record = (type, fields, at) => {
-      const id = `${type}:${fields.listingId || fields.positionId}:${at}`;
-      if (ledgerIds.has(id)) return;
-      state.ledger.push({ id, type, at, ...fields });
-      ledgerIds.add(id);
-      if (state.ledger.length > MAX_LEDGER) {
-        const removed = state.ledger.splice(0, state.ledger.length - MAX_LEDGER);
-        for (const item of removed) ledgerIds.delete(item.id);
-      }
-      dirty = true;
-    };
-    function readExtras(row) {
-      const p = row.pokemon || row, schema = p.extrasSchema === 1;
-      const z = p.zState || (schema ? 'missing' : 'legacy');
-      if (z === 'present' || (typeof p.tmElemental === 'string' && p.tmElemental.trim())
-        || p.zMove === true || p.zMove === 1 || p.zMove === 'true') return { ok: false, reason: 'Z-Move confirmado' };
-      if (z === 'malformed' || !['none', 'missing', 'legacy'].includes(z))
-        return { ok: false, reason: 'Z ausente ou malformado sem semântica verificável' };
-      if (p.shiny !== false || p.aoeTm !== false || p.refinement !== 0
-        || schema && (p.shinyState !== 'none' || p.aoeState !== 'none' || p.refinementState !== 'none'))
-        return { ok: false, reason: 'shiny, TM AoE ou refino ausente/malformado/confirmado' };
-      if (p.attributesComplete !== true) return { ok: false, reason: 'ficha incompleta' };
-      if (!schema && z === 'legacy' && !(p.zMove == null && p.tmElemental == null))
-        return { ok: false, reason: 'registro antigo com estado Z não verificável' };
-      return { ok: true, conditional: z === 'missing' || z === 'legacy',
-        label: z === 'missing' || z === 'legacy' ? 'Z não informado / sem prêmio' : 'sem Z confirmado' };
-    }
-    const flatten = row => {
-      const p = row.pokemon || row;
-      return { ...row, species: p.species, level: p.level, power: p.power, iv: p.ivTotal ?? p.iv,
-        note: p.note, quality: p.quality, extraKnown: p.attributesComplete === true && p.shiny === false
-          && p.aoeTm === false && p.refinement === 0 && !['present','malformed'].includes(p.zState || 'none'),
-        zMove: p.zMove === true || p.zState === 'present', aoeTm: p.aoeTm, refinement: p.refinement,
-        shiny: p.shiny, lastSeenAt: row.lastSeenAt };
-    };
-    const queryFor = row => {
-      const p = row.pokemon || row;
-      return { listingId: String(row.listingId), currency: row.currency, species: p.species,
-        level: Number(p.level), power: Number(p.power), iv: Number(p.ivTotal ?? p.iv),
-        note: Number(p.note), quality: Number(p.quality), shiny: false, zMove: false,
-        aoeTm: false, refinement: 0, extraKnown: true, purchasePrice: Number(row.price), days: cfg.paidDays, roiTarget: cfg.roiTarget };
-    };
-    const percentile = (values, q) => {
-      const a = [...values].sort((x,y) => x-y); if (!a.length) return null;
-      const pos = (a.length - 1) * q, lo = Math.floor(pos), hi = Math.ceil(pos);
-      return a[lo] + (a[hi] - a[lo]) * (pos - lo);
-    };
-    function inspectItem(row, now, old = null) {
-      const id = String(row.listingId), itemId = Number(row.itemId);
-      const reject = reason => { state.rejections[reason] = (state.rejections[reason] || 0) + 1; dirty = true; return null; };
-      if (!state.itemsEnabled) return reject('simulação de itens pausada');
-      if (!Number.isSafeInteger(itemId) || itemId <= 0) return reject('ID de item inválido');
-      if (row.currency !== 'Coins') return reject('itens fora de Coins');
-      if (row.observedState !== 'aberto' || row.stateExplicit !== true)
-        return reject('estado do anúncio não confirmado explicitamente como aberto');
-      if (row.quantityKnown === false || !Number.isSafeInteger(Number(row.quantity)) || Number(row.quantity) <= 0)
-        return reject('quantidade desconhecida');
-      if (!Number.isSafeInteger(Number(row.price)) || Number(row.price) <= 0) return reject('preço unitário inválido');
-      const retained = Number(row.retainedUntil);
-      if (!Number.isFinite(retained) || retained <= 0) return reject('retenção desconhecida');
-      const comparable = Object.values(state.itemComparables).filter(item => item.listingId !== id
-        && item.itemId === itemId && item.currency === 'Coins' && item.observedState === 'aberto' && item.stateExplicit === true
-        && item.quantityKnown === true && Number(item.quantity) > 0 && Number(item.price) > 0
-        && now - item.lastSeenAt <= 15 * 60000);
-      const distinct = [...new Map(comparable.map(item => [String(item.listingId), item])).values()];
-      if (distinct.length < cfg.minItemComparables)
-        return reject(`só ${distinct.length} anúncios Coins válidos; mínimo ${cfg.minItemComparables}`);
-      const asks = distinct.map(item => Number(item.price));
-      const cheapest = Math.min(...asks), p25 = percentile(asks, .25);
-      const resale = floor(Math.min(cheapest, p25, old?.resale ?? Infinity));
-      const maxBuy = floor(.85 * resale / (1 + cfg.roiTarget));
-      const unitCost = Number(row.price);
-      if (unitCost > maxBuy || floor(.85 * resale) - unitCost < Math.ceil(unitCost * cfg.roiTarget))
-        return reject(`sem margem mínima de ${Math.round(cfg.roiTarget * 100)}% após comissão`);
-      if (state.itemCooldowns[itemId] > now) return reject('cooldown de 30 min após venda');
-      if (Object.values(state.positions).some(p => p.kind === 'item' && p.itemId === itemId
-        && ['inventory','expired-inventory'].includes(p.status))) return reject('já existe estoque virtual deste item');
-      if (Object.values(state.candidates).some(c => c.kind === 'item' && c.itemId === itemId && c.listingId !== id))
-        return reject('já há outra oferta deste item reservada');
-      const available = state.wallet - (state.reserved - (old?.reserve || 0));
-      const quantity = Math.min(cfg.itemUnits, Number(row.quantity), Math.floor(available / unitCost));
-      if (quantity < 1) return reject('saldo virtual insuficiente');
-      const profit = floor(.85 * resale * quantity) - unitCost * quantity;
-      if (profit < Math.ceil(unitCost * quantity * cfg.roiTarget))
-        return reject(`margem agregada abaixo de ${Math.round(cfg.roiTarget * 100)}%`);
-      return { listingId: id, kind: 'item', itemId, itemName: row.itemName || `Item ${itemId}`,
-        category: row.category || null, price: unitCost, quantity, stock: Number(row.quantity), resale,
-        p25, cheapest, reserve: unitCost * quantity, projectedNet: profit,
-        retainedUntil: retained,
-        observedAt: old?.retainedUntil === retained ? old.observedAt : now, seed: cfg.seed,
-        partial: quantity < Number(row.quantity),
-        skipLottery: old?.retainedUntil === retained ? old.skipLottery : retained + DRAW_MS <= now,
-        participants: old?.retainedUntil === retained ? old.participants : retained + DRAW_MS <= now ? 1 : cfg.participants,
-        drawAt: old?.retainedUntil === retained ? old.drawAt : Math.max(now, retained + DRAW_MS), row: structuredClone(row),
-        reference: `P25 ${floor(p25)} Coins entre ${distinct.length} anúncios pedidos recentes; não vendas confirmadas` };
-    }
-    function observeItemsInner(rows, now) {
-      if (!state.itemsEnabled || !rows.length) return;
-      for (const row of rows) {
-        if (row.currency !== 'Coins' || row.kind !== 'item') continue;
-        const id = String(row.listingId);
-        state.itemComparables[id] = { ...row, lastSeenAt: now,
-          quantityKnown: row.quantityKnown === true || row.quantityKnown == null && Number.isSafeInteger(Number(row.quantity)) };
-        dirty = true;
-      }
-      const itemRows = rows.filter(row => row.kind === 'item' && row.currency === 'Coins');
-      for (const row of itemRows) {
-        const id = String(row.listingId), old = state.candidates[id];
-        if (state.attempted[id]) continue;
-        if (old) {
-          const evaluated = inspectItem(row, now, old);
-          state.reserved = Math.max(0, state.reserved - old.reserve);
-          if (!evaluated) {
-            delete state.candidates[id]; dirty = true;
-            record('item-reservation-cancelled', { listingId: id, itemId: old.itemId,
-              reason: 'preço, estoque, concorrência ou elegibilidade mudou' }, now);
-          } else {
-            state.reserved += evaluated.reserve; state.candidates[id] = evaluated; dirty = true;
-            if (old.price !== evaluated.price || old.quantity !== evaluated.quantity || old.resale !== evaluated.resale
-              || old.retainedUntil !== evaluated.retainedUntil)
-              record('item-reservation-updated', { listingId: id, itemId: old.itemId, itemName: old.itemName,
-                oldPrice: old.price, price: evaluated.price, oldQuantity: old.quantity,
-                quantity: evaluated.quantity, oldResale: old.resale, resale: evaluated.resale,
-                reserve: evaluated.reserve }, now);
-          }
-          continue;
-        }
-        const next = inspectItem(row, now);
-        if (!next) continue;
-        state.reserved += next.reserve; state.candidates[id] = next; dirty = true;
-        record('item-reservation', { listingId: id, itemId: next.itemId, itemName: next.itemName,
-          quantity: next.quantity, unitPrice: next.price, reserve: next.reserve,
-          reference: next.reference, partial: next.quantity < next.stock }, now);
-      }
-      if (Object.keys(state.itemComparables).length > 2500) {
-        state.itemComparables = Object.fromEntries(Object.entries(state.itemComparables)
-          .sort((a,b) => b[1].lastSeenAt-a[1].lastSeenAt).slice(0,2000)); dirty = true;
-      }
-    }
-    async function hydrate() {
-      if (loaded) return;
-      const old = (await storage.get(KEY))?.[KEY];
-      if (old?.version === 1 && Number.isFinite(old.wallet)) {
-        cfg = cleanOptions(old.options || cfg);
-        state = { ...freshState(cfg), ...old, options: { ...cfg }, candidates: old.candidates || {},
-          attempted: old.attempted || {}, comparables: old.comparables || {}, positions: old.positions || {}, ledger: old.ledger || [] };
-        // Persisted asks are historical after a reload; only the next live response can renew competition.
-        state.comparables = {}; state.itemComparables = {}; dirty = true;
-      }
-      ledgerIds = new Set(state.ledger.map(item => item.id));
-      loaded = true;
-    }
-    function snapshot() {
-      const positions = Object.values(state.positions);
-      return { enabled: state.enabled, wallet: state.wallet, reserved: state.reserved,
-        available: state.wallet - state.reserved, inventory: positions.filter(p => ['inventory','expired-inventory'].includes(p.status)).length,
-        itemInventory: positions.filter(p => p.kind === 'item' && p.status === 'inventory').length,
-        itemCandidates: Object.values(state.candidates).filter(c => c.kind === 'item').length,
-        itemComparables: Object.keys(state.itemComparables || {}).length,
-        itemCooldowns: Object.keys(state.itemCooldowns || {}).length,
-        candidates: Object.keys(state.candidates).length, realizedProfit: state.realizedProfit,
-        projectedProfit: positions.filter(p => ['inventory','expired-inventory'].includes(p.status)).reduce((sum,p) => sum + p.projectedNet, 0),
-        itemsEnabled: state.itemsEnabled, rejections: { ...state.rejections },
-        positions: structuredClone(positions.slice(-50)), ledger: structuredClone(state.ledger.slice(-200)),
-        ledgerCount: state.ledger.length, options: { ...cfg }, updatedAt: state.updatedAt };
-    }
-    function tickInner(now) {
-      if (!state.enabled) return;
-      for (const [id, seen] of Object.entries(state.comparables)) if (now - seen.lastSeenAt > 15 * 60000) { delete state.comparables[id]; dirty = true; }
-      if (Object.keys(state.attempted).length > 20000) {
-        state.attempted = Object.fromEntries(Object.entries(state.attempted).sort((a,b) => b[1].at-a[1].at).slice(0,16000)); dirty = true;
-      }
-      for (const [id,c] of Object.entries(state.candidates)) {
-        if (now < c.drawAt) continue;
-        state.reserved = Math.max(0, state.reserved - c.reserve); delete state.candidates[id];
-        if (c.kind === 'item') {
-          if (!c.skipLottery) {
-            const won = random(`${c.seed}|${id}|${c.observedAt}|item-draw`) < 1 / c.participants;
-            state.attempted[id] = { at: c.drawAt, outcome: won ? 'item-won' : 'item-lost', price: c.price };
-            record(won ? 'item-draw-won-virtual' : 'item-draw-lost-virtual', { listingId: id,
-              itemId: c.itemId, participants: c.participants }, c.drawAt);
-            dirty = true;
-            if (!won) continue;
-          } else {
-            state.attempted[id] = { at: c.drawAt, outcome: 'item-immediate', price: c.price };
-            record('item-immediate-virtual', { listingId: id, itemId: c.itemId,
-              reason: 'oferta recém observada, aberta e já liberada; hipótese sem sorteio' }, c.drawAt);
-            dirty = true;
-          }
-          const positionId = `auto-item:${id}`, cost = c.price * c.quantity;
-          state.wallet -= cost;
-          const saleAt = c.drawAt + cfg.resaleDelayMs;
-          const saleScheduled = random(`${c.seed}|${id}|${c.observedAt}|item-resale`) < cfg.resaleChance;
-          state.positions[positionId] = { id: positionId, kind: 'item', listingId: id,
-            itemId: c.itemId, itemName: c.itemName, category: c.category, quantity: c.quantity,
-            status: 'inventory', boughtAt: c.drawAt, purchasePrice: c.price, purchaseTotal: cost, pensionPaid: 0,
-            resalePrice: c.resale, projectedNet: c.projectedNet, partial: c.partial, saleScheduled,
-            saleAt: saleScheduled ? saleAt : null, confidence: c.confidence, seed: c.seed };
-          record('item-buy-virtual', { positionId, listingId: id, itemId: c.itemId,
-            itemName: c.itemName, quantity: c.quantity, unitPrice: c.price, purchaseTotal: cost,
-            resaleUnitPrice: c.resale, projectedNet: c.projectedNet, partial: c.partial,
-            reference: 'anúncios pedidos recentes; não vendas confirmadas' }, c.drawAt);
-          continue;
-        }
-        const won = random(`${c.seed}|${id}|${c.observedAt}|draw`) < 1 / c.participants;
-        state.attempted[id] = { at: c.drawAt, outcome: won ? 'won' : 'lost', price: c.price };
-        dirty = true;
-        record(won ? 'draw-won-virtual' : 'draw-lost-virtual', { listingId: id, participants: c.participants,
-          conditionalZ: c.conditionalZ, zLabel: c.zLabel }, c.drawAt);
-        if (!won) continue;
-        const positionId = `auto:${id}`, cost = c.price + c.pension;
-        state.wallet -= cost;
-        const saleAt = c.drawAt + cfg.resaleDelayMs;
-        const saleScheduled = random(`${c.seed}|${id}|${c.observedAt}|resale`) < cfg.resaleChance
-          && saleAt <= c.drawAt + cfg.paidDays * DAY;
-        state.positions[positionId] = { id: positionId, listingId: id, species: c.species, status: 'inventory',
-          conditionalZ: c.conditionalZ, zLabel: c.zLabel, boughtAt: c.drawAt, purchasePrice: c.price,
-          pensionPaid: c.pension, paidDays: cfg.paidDays, resalePrice: c.resale,
-          projectedNet: c.projectedNet, saleScheduled, saleAt: saleScheduled ? saleAt : null,
-          confidence: c.confidence, seed: c.seed };
-        record('buy-virtual', { positionId, listingId: id, purchasePrice: c.price, pension: c.pension,
-          conditionalZ: c.conditionalZ, zLabel: c.zLabel, resalePrice: c.resale, projectedNet: c.projectedNet }, c.drawAt);
-      }
-      for (const p of Object.values(state.positions)) {
-        if (!['inventory','expired-inventory'].includes(p.status)) continue;
-        if (p.saleScheduled && now >= p.saleAt) {
-          const quantity = p.kind === 'item' ? p.quantity : 1;
-          const proceeds = floor(p.resalePrice * quantity * .85);
-          const net = proceeds - (p.kind === 'item' ? p.purchaseTotal : p.purchasePrice + p.pensionPaid);
-          state.wallet += proceeds; state.realizedProfit += net;
-          p.status = 'sold-virtual'; p.soldAt = p.saleAt; p.saleProceeds = proceeds; p.realizedNet = net; dirty = true;
-          if (p.kind === 'item') state.itemCooldowns[p.itemId] = p.saleAt + cfg.itemCooldownMs;
-          record(p.kind === 'item' ? 'item-sale-virtual' : 'sale-virtual', { positionId: p.id,
-            listingId: p.listingId, itemId: p.itemId, itemName: p.itemName, quantity,
-            salePrice: p.resalePrice, proceeds, realizedNet: net, conditionalZ: p.conditionalZ,
-            cooldownUntil: p.kind === 'item' ? state.itemCooldowns[p.itemId] : null }, p.saleAt);
-        } else if (p.kind !== 'item' && p.status === 'inventory' && now >= p.boughtAt + p.paidDays * DAY) {
-          p.status = 'expired-inventory'; p.expiredAt = p.boughtAt + p.paidDays * DAY; dirty = true;
-          record('inventory-expired', { positionId: p.id, listingId: p.listingId,
-            remainingInventory: true }, p.expiredAt);
-        }
-      }
-    }
-    function observeInner(rows, now) {
-      if (!state.enabled) return;
-      tickInner(now); // Resolve any due lottery before a later page can change its conditions.
-      const incoming = (rows || []).filter(row => row?.listingId);
-      const items = incoming.filter(row => row.kind === 'item');
-      if (state.itemsEnabled) observeItemsInner(items, now);
-      const batch = incoming.filter(row => row.kind === 'pokemon' && row.currency === 'Coins');
-      for (const row of batch) {
-        const id = String(row.listingId), candidate = state.candidates[id], p = row.pokemon || row;
-        const flat = flatten({ ...row, lastSeenAt: now }); state.comparables[id] = flat; dirty = true;
-      }
-      const recent = Object.values(state.comparables).filter(item => now - item.lastSeenAt <= 15 * 60000
-        && item.observedState === 'aberto');
-      const evaluateCandidate = (row, old = null) => {
-        const id = String(row.listingId), extra = readExtras(row), retainedUntil = Number(row.retainedUntil);
-        const reject = reason => { state.rejections[reason] = (state.rejections[reason] || 0) + 1; dirty = true; return null; };
-        if (!extra.ok || !Number.isSafeInteger(Number(row.price)) || Number(row.price) <= 0) return reject(extra.reason || 'preço inválido');
-        if (row.observedState && row.observedState !== 'aberto') return reject('anúncio não aberto');
-        if (!Number.isFinite(retainedUntil) || retainedUntil <= 0
-          || retainedUntil < now + 1000 && !(old && retainedUntil === old.retainedUntil && now < old.drawAt))
-          return reject('sem retenção futura verificável');
-        const query = queryFor(row), result = Core.evaluate(query, { index, model, offers: recent, now });
-        if (!result.valid || Number(row.price) > result.maxBuy) return reject(result.reasons.join(' ') || 'preço acima do teto');
-        const pension = cfg.paidDays * Core.DAILY_PENSION, reserve = floor(Number(row.price) + pension);
-        const available = state.wallet - (state.reserved - (old?.reserve || 0));
-        if (available < reserve) return reject('saldo virtual insuficiente');
-        return { listingId: id, kind: 'pokemon', price: Number(row.price), retainedUntil, species: (row.pokemon || row).species,
-          row: structuredClone(row), query, resale: floor(result.conservativePrice),
-          projectedNet: floor(.85 * result.conservativePrice - Number(row.price) - pension), reserve, pension,
-          conditionalZ: extra.conditional, zLabel: extra.label, participants: cfg.participants,
-          drawAt: retainedUntil + DRAW_MS, observedAt: old?.retainedUntil === retainedUntil ? old.observedAt : now, seed: cfg.seed,
-          confidence: result.confidence, extrasSignature: JSON.stringify((row.pokemon || row)) };
-      };
-      // Reprice and recheck extras/competition while the listing is reserved.
-      for (const [id, old] of Object.entries(state.candidates)) {
-        if (old.kind === 'item') continue;
-        const changed = batch.find(row => String(row.listingId) === id);
-        const freshRow = changed || old.row;
-        const next = evaluateCandidate(freshRow, old);
-        state.reserved = Math.max(0, state.reserved - old.reserve);
-        if (!next) {
-          delete state.candidates[id]; dirty = true;
-          record('reservation-cancelled', { listingId: id, reason: 'oferta, extras ou concorrência deixou de passar' }, now);
-        } else {
-          next.resale = Number.isFinite(old.resale) ? Math.min(old.resale, next.resale) : next.resale;
-          next.projectedNet = floor(.85 * next.resale - next.price - next.pension);
-          state.reserved += next.reserve; state.candidates[id] = next; dirty = true;
-          if (old.price !== next.price || old.extrasSignature !== next.extrasSignature || old.resale !== next.resale)
-            record('reservation-updated', { listingId: id, oldPrice: old.price, price: next.price,
-              oldResale: old.resale, resale: next.resale }, now);
-        }
-      }
-      // Rejected IDs remain eligible: a later price/retention update may qualify.
-      for (const row of batch) {
-        const id = String(row.listingId);
-        if (state.attempted[id] || state.candidates[id]) continue;
-        const next = evaluateCandidate(row);
-        if (!next) continue;
-        state.reserved += next.reserve; state.candidates[id] = next; dirty = true;
-        record('reservation', { listingId: id, reserve: next.reserve, conditionalZ: next.conditionalZ,
-          zLabel: next.zLabel, participants: next.participants }, now);
-      }
-      // Recent competitors remain useful across pages/lots but expire after 15 minutes.
-      if (Object.keys(state.comparables).length > 5000) {
-        const keep = Object.entries(state.comparables).sort((a,b) => b[1].lastSeenAt-a[1].lastSeenAt).slice(0,4000);
-        state.comparables = Object.fromEntries(keep); dirty = true;
-      }
-      revalueInventory(now);
-      tickInner(now);
-    }
-    function revalueInventory(now) {
-      for (const p of Object.values(state.positions)) {
-        if (!['inventory','expired-inventory'].includes(p.status)) continue;
-        let next = null;
-        if (p.kind === 'item') {
-          const rows = Object.values(state.itemComparables).filter(row => row.listingId !== p.listingId
-            && row.itemId === p.itemId && row.currency === 'Coins' && row.observedState === 'aberto' && row.stateExplicit === true
-            && row.quantityKnown === true && Number(row.quantity) > 0 && now - row.lastSeenAt <= 15 * 60000);
-          const prices = [...new Set(rows.map(row => Number(row.price)).filter(price => Number.isSafeInteger(price) && price > 0))];
-          if (prices.length >= cfg.minItemComparables) next = floor(Math.min(Math.min(...prices), percentile(prices, .25)));
-        } else if (p.kind === 'pokemon' && p.query) {
-          const offers = Object.values(state.comparables).filter(row => now - row.lastSeenAt <= 15 * 60000
-            && row.observedState === 'aberto');
-          const result = Core.evaluate(p.query, { index, model, offers, now });
-          if (result.valid) next = floor(result.conservativePrice);
-        }
-        if (!Number.isSafeInteger(next) || next <= 0 || next >= p.resalePrice) continue;
-        const previous = p.resalePrice; p.resalePrice = next;
-        p.projectedNet = p.kind === 'item' ? floor(.85 * next * p.quantity) - p.purchaseTotal
-          : floor(.85 * next - p.purchasePrice - p.pensionPaid);
-        p.resaleAdjustedAt = now; dirty = true;
-        record('resale-price-lowered', { positionId: p.id, listingId: p.listingId, itemId: p.itemId,
-          itemName: p.itemName, from: previous, to: next, reason: 'referência pública recente mais conservadora' }, now);
-      }
-    }
-    return {
-      key: KEY,
-      load: () => serial(async () => { await hydrate(); tickInner(Date.now()); dirty = true; await save(); return snapshot(); }),
-      observe: (rows, now = Date.now()) => serial(async () => { await hydrate(); observeInner(rows, now); await save(); return snapshot(); }),
-      tick: (now = Date.now()) => serial(async () => { await hydrate(); tickInner(now); await save(); return snapshot(); }),
-      setEnabled: value => serial(async () => { await hydrate(); state.enabled = Boolean(value); dirty = true; await save(); return snapshot(); }),
-      setItemsEnabled: value => serial(async () => {
-        await hydrate(); state.itemsEnabled = Boolean(value);
-        if (!state.itemsEnabled) for (const [id,c] of Object.entries(state.candidates)) if (c.kind === 'item') {
-          state.reserved = Math.max(0, state.reserved - c.reserve); delete state.candidates[id];
-          record('item-reservation-cancelled', { listingId: id, itemId: c.itemId, reason: 'simulação de itens pausada' }, Date.now());
-        }
-        dirty = true; await save(); return snapshot();
-      }),
-      configure: values => serial(async () => { await hydrate(); cfg = cleanOptions({ ...cfg, ...values }); state.options = { ...cfg }; dirty = true; await save(); return snapshot(); }),
-      snapshot,
-      exportRows: () => serial(async () => { await hydrate(); return state.ledger.map(row => ({ ...row, virtual: true, seed: cfg.seed })); }),
-    };
-  }
-  return { KEY, DEFAULTS, HOLD_MS, DRAW_MS, createEngine };
-})();
-globalThis.__FeiraLabAutoSim = AutoSim;
-if (typeof module !== 'undefined') module.exports = AutoSim;
-
-</script>
-<script>
-'use strict';
-
 globalThis.__FeiraLabOfferParser = (() => {
   function textOf(element) { return String(element?.textContent ?? '').trim(); }
   function attr(element, key) {
@@ -2437,6 +2040,533 @@ globalThis.__FeiraLabMarketProtocol = (() => {
 })();
 
 if (typeof module !== 'undefined') module.exports = globalThis.__FeiraLabMarketProtocol;
+
+</script>
+<script>
+'use strict';
+
+// All timestamps are milliseconds. "at" is the trade, "observedAt" is when we learned of it.
+const StoneMarket = (() => {
+  const protocol = globalThis.__FeiraLabMarketProtocol ??
+    (typeof module !== 'undefined' ? require('./global-market-protocol.js') : null);
+  const HOUR = 3600000;
+  const policy = Object.freeze({ hours:6, minTrades:5, minMinutes:3, maxAge:HOUR });
+  const name = value => String(value || '').trim().replace(/\s+/g,' ').toLowerCase();
+  const isStone = value => /\bstone$/.test(name(value));
+  const positive = n => Number.isSafeInteger(n) && n>0;
+  const reasons = {
+    sample:'Histórico insuficiente',
+    clusters:'Vendas concentradas em poucos minutos',
+    stale:'Sem venda na última hora',
+    price:'Preço acima do teto líquido',
+    pass:'Dentro do teto'
+  };
+  function quantile(values,q) {
+    const a = [...values].sort((x,y)=>x-y);
+    const n = (a.length-1)*q, l = Math.floor(n);
+    return a[l]+(n-l)*(a[Math.ceil(n)]-a[l]);
+  }
+  function indexSales(rows) {
+    const index = new Map();
+    for (const raw of rows) {
+      if (raw?.kind!=='item' || raw.currency!=='Coins') continue;
+      const s = protocol.normalizeSale(raw);
+      const key = name(s.itemName);
+      if (!isStone(key) || /^\d+\s*[×x]/.test(key) || !positive(s.gross) || !positive(s.quantity)
+        || !positive(s.at) || !positive(s.observedAt)) continue;
+      if (!index.has(key)) index.set(key,new Map());
+      const group = index.get(key);
+      const id = s.saleId ? 'id:'+s.saleId : [s.at,s.gross,s.quantity].join('/');
+      const prior = group.get(id);
+      if (!prior || prior.observedAt>s.observedAt) group.set(id,{
+        at:s.at, observedAt:s.observedAt, itemId:s.itemId, unit:s.gross/s.quantity
+      });
+    }
+    return index;
+  }
+  function evidence(index, item, now) {
+    const trades = index.get(name(item.itemName));
+    const buckets = new Map();
+    let count=0, latest=0;
+    for (const t of trades?.values() || []) {
+      if (t.at>=now || t.observedAt>=now || t.at<now-policy.hours*HOUR) continue;
+      if (t.itemId && item.itemId && Number(t.itemId)!==Number(item.itemId)) continue;
+      const minute=Math.floor(t.at/60000);
+      if (!buckets.has(minute)) buckets.set(minute,[]);
+      buckets.get(minute).push(t.unit);
+      count++;
+      latest=Math.max(latest,t.at);
+    }
+    const minutes=buckets.size;
+    const why = count<policy.minTrades ? 'sample' : minutes<policy.minMinutes ? 'clusters'
+      : now-latest>policy.maxAge ? 'stale' : null;
+    // Each minute has one vote, even if a buyer split an order over many lots.
+    const prices=[...buckets.values()].map(values=>quantile(values,.5));
+    return {count,minutes,latest,why,p25:why ? null : Math.floor(quantile(prices,.25))};
+  }
+  function evaluate(info, cost, roi, ask=Infinity) {
+    if (info.why) return {...info,pass:false,reason:reasons[info.why],limit:null};
+    const resale=Math.floor(Math.min(info.p25,ask));
+    const proceeds=Math.floor(resale*85/100);
+    const limit=Math.floor(proceeds*100/(100+Math.round(roi*100)));
+    const pass=positive(cost) && cost<=limit;
+    return {...info,pass,reason:pass?reasons.pass:reasons.price,resale,limit};
+  }
+  // Replay only the extra gate on historical reservations. Keep the actual virtual
+  // lottery outcomes and subsequent marks, without synthesizing missing order books.
+  function replay(ledger,positions,index,roi) {
+    const byId = new Map(positions.filter(p=>p.kind==='item').map(p=>[String(p.listingId),p]));
+    const rows=[];
+    for (const e of ledger) {
+      if (e.type!=='item-reservation' || !isStone(e.itemName)) continue;
+      const p=byId.get(String(e.listingId));
+      const check=evaluate(evidence(index,e,e.at),e.unitPrice,roi,e.askAtDecision ?? Infinity);
+      const sold=p?.status==='sold-virtual';
+      rows.push({...check,itemName:e.itemName,at:e.at,cost:e.unitPrice,won:!!p,sold,
+        net:p ? (sold ? p.realizedNet : p.projectedNet) : null});
+    }
+    const blocked=rows.filter(r=>!r.pass && Number.isFinite(r.net));
+    const avoided=list=>list.reduce((n,r)=>n-r.net,0);
+    return {rows, projectedDelta:avoided(blocked.filter(r=>!r.sold)),
+      realizedDelta:avoided(blocked.filter(r=>r.sold)),blocked:blocked.length};
+  }
+  return {policy,isStone,indexSales,evidence,evaluate,replay};
+})();
+globalThis.__RotomStones = StoneMarket;
+if (typeof module!=='undefined') module.exports = StoneMarket;
+
+</script>
+<script>
+'use strict';
+
+const AutoSim = (() => {
+  const Stones = globalThis.__RotomStones ??
+    (typeof module !== 'undefined' ? require('./stone-market.js') : null);
+  const KEY = 'feiraLab:auto-sim:v1', MAX_LEDGER = 5000, HOLD_MS = 120000, DRAW_MS = 3000, DAY = 86400000;
+  const DEFAULTS = Object.freeze({ startingWallet: 90000000, participants: 5, resaleChance: .35, roiTarget: .15,
+    resaleDelayMs: DAY, paidDays: 3, seed: 'feira-lab-2026' });
+  const hash = value => { let h = 2166136261; for (const c of String(value)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+  const random = value => hash(value) / 4294967296;
+  const floor = value => Math.floor(Math.max(0, value));
+  const cleanOptions = value => {
+    const merged = { ...DEFAULTS, ...value };
+    return { ...merged, participants: Math.max(1, Math.min(100, Math.floor(Number(merged.participants) || 5))),
+      resaleChance: Math.max(0, Math.min(1, Number(merged.resaleChance))),
+      roiTarget: [0.05, 0.10, 0.15, 0.20].includes(Number(merged.roiTarget)) ? Number(merged.roiTarget) : 0.15,
+      resaleDelayMs: Math.max(0, Math.floor(Number(merged.resaleDelayMs) || DAY)),
+      paidDays: Math.max(1, Math.min(30, Math.floor(Number(merged.paidDays) || 3))),
+      itemUnits: Math.max(1, Math.min(100, Math.floor(Number(merged.itemUnits) || 1))),
+      itemCooldownMs: 30 * 60000,
+      minItemComparables: Math.max(5, Math.min(100, Math.floor(Number(merged.minItemComparables) || 5))) };
+  };
+  const freshState = cfg => ({ version: 1, enabled: true, wallet: cfg.startingWallet, reserved: 0,
+    candidates: {}, attempted: {}, comparables: {}, itemComparables: {}, itemCooldowns: {}, positions: {},
+    itemsEnabled: true, ledger: [], rejections: {}, realizedProfit: 0, options: { ...cfg } });
+
+  function createEngine({ Core, model, sales, storage, getStoneSales = async () => new Map(), options = {} } = {}) {
+    if (!Core || !model || !Array.isArray(sales) || !storage?.get || !storage?.set)
+      throw new TypeError('createEngine exige Core, model, sales e storage get/set.');
+    let cfg = cleanOptions(options), state = freshState(cfg), loaded = false, dirty = false, queue = Promise.resolve();
+    let ledgerIds = new Set();
+    let stoneSales = new Map();
+    const stoneChecks = new Map();
+    const index = Core.buildIndex(sales);
+    const serial = fn => { const result = queue.then(fn); queue = result.catch(() => {}); return result; };
+    const save = async () => { if (!dirty) return; state.options = { ...cfg }; state.updatedAt = Date.now();
+      await storage.set({ [KEY]: structuredClone(state) }); dirty = false; };
+    const record = (type, fields, at) => {
+      const id = `${type}:${fields.listingId || fields.positionId}:${at}`;
+      if (ledgerIds.has(id)) return;
+      state.ledger.push({ id, type, at, ...fields });
+      ledgerIds.add(id);
+      if (state.ledger.length > MAX_LEDGER) {
+        const removed = state.ledger.splice(0, state.ledger.length - MAX_LEDGER);
+        for (const item of removed) ledgerIds.delete(item.id);
+      }
+      dirty = true;
+    };
+    function readExtras(row) {
+      const p = row.pokemon || row, schema = p.extrasSchema === 1;
+      const z = p.zState || (schema ? 'missing' : 'legacy');
+      if (z === 'present' || (typeof p.tmElemental === 'string' && p.tmElemental.trim())
+        || p.zMove === true || p.zMove === 1 || p.zMove === 'true') return { ok: false, reason: 'Z-Move confirmado' };
+      if (z === 'malformed' || !['none', 'missing', 'legacy'].includes(z))
+        return { ok: false, reason: 'Z ausente ou malformado sem semântica verificável' };
+      if (p.shiny !== false || p.aoeTm !== false || p.refinement !== 0
+        || schema && (p.shinyState !== 'none' || p.aoeState !== 'none' || p.refinementState !== 'none'))
+        return { ok: false, reason: 'shiny, TM AoE ou refino ausente/malformado/confirmado' };
+      if (p.attributesComplete !== true) return { ok: false, reason: 'ficha incompleta' };
+      if (!schema && z === 'legacy' && !(p.zMove == null && p.tmElemental == null))
+        return { ok: false, reason: 'registro antigo com estado Z não verificável' };
+      return { ok: true, conditional: z === 'missing' || z === 'legacy',
+        label: z === 'missing' || z === 'legacy' ? 'Z não informado / sem prêmio' : 'sem Z confirmado' };
+    }
+    const flatten = row => {
+      const p = row.pokemon || row;
+      return { ...row, species: p.species, level: p.level, power: p.power, iv: p.ivTotal ?? p.iv,
+        note: p.note, quality: p.quality, extraKnown: p.attributesComplete === true && p.shiny === false
+          && p.aoeTm === false && p.refinement === 0 && !['present','malformed'].includes(p.zState || 'none'),
+        zMove: p.zMove === true || p.zState === 'present', aoeTm: p.aoeTm, refinement: p.refinement,
+        shiny: p.shiny, lastSeenAt: row.lastSeenAt };
+    };
+    const queryFor = row => {
+      const p = row.pokemon || row;
+      return { listingId: String(row.listingId), currency: row.currency, species: p.species,
+        level: Number(p.level), power: Number(p.power), iv: Number(p.ivTotal ?? p.iv),
+        note: Number(p.note), quality: Number(p.quality), shiny: false, zMove: false,
+        aoeTm: false, refinement: 0, extraKnown: true, purchasePrice: Number(row.price), days: cfg.paidDays, roiTarget: cfg.roiTarget };
+    };
+    const percentile = (values, q) => {
+      const a = [...values].sort((x,y) => x-y); if (!a.length) return null;
+      const pos = (a.length - 1) * q, lo = Math.floor(pos), hi = Math.ceil(pos);
+      return a[lo] + (a[hi] - a[lo]) * (pos - lo);
+    };
+    function inspectItem(row, now, old = null) {
+      const id = String(row.listingId), itemId = Number(row.itemId);
+      const reject = reason => { state.rejections[reason] = (state.rejections[reason] || 0) + 1; dirty = true; return null; };
+      if (!state.itemsEnabled) return reject('simulação de itens pausada');
+      if (!Number.isSafeInteger(itemId) || itemId <= 0) return reject('ID de item inválido');
+      if (row.currency !== 'Coins') return reject('itens fora de Coins');
+      if (!String(row.itemName || '').trim()) return reject('nome do item ausente');
+      if (row.observedState !== 'aberto' || row.stateExplicit !== true)
+        return reject('estado do anúncio não confirmado explicitamente como aberto');
+      if (row.quantityKnown === false || !Number.isSafeInteger(Number(row.quantity)) || Number(row.quantity) <= 0)
+        return reject('quantidade desconhecida');
+      if (!Number.isSafeInteger(Number(row.price)) || Number(row.price) <= 0) return reject('preço unitário inválido');
+      const retained = Number(row.retainedUntil);
+      if (!Number.isFinite(retained) || retained <= 0) return reject('retenção desconhecida');
+      const comparable = Object.values(state.itemComparables).filter(item => item.listingId !== id
+        && item.itemId === itemId && item.currency === 'Coins' && item.observedState === 'aberto' && item.stateExplicit === true
+        && item.quantityKnown === true && Number(item.quantity) > 0 && Number(item.price) > 0
+        && now - item.lastSeenAt <= 15 * 60000);
+      const distinct = [...new Map(comparable.map(item => [String(item.listingId), item])).values()];
+      if (distinct.length < cfg.minItemComparables)
+        return reject(`só ${distinct.length} anúncios Coins válidos; mínimo ${cfg.minItemComparables}`);
+      const asks = distinct.map(item => Number(item.price));
+      const cheapest = Math.min(...asks), p25 = percentile(asks, .25);
+      let resale = floor(Math.min(cheapest, p25, old?.resale ?? Infinity));
+      let proof=null;
+      if (Stones.isStone(row.itemName)) {
+        if (!stoneChecks.has(itemId)) stoneChecks.set(itemId,Stones.evidence(stoneSales,row,now));
+        proof=Stones.evaluate(stoneChecks.get(itemId),Number(row.price),cfg.roiTarget,resale);
+        if (!proof.pass) return reject(proof.why || proof.p25<resale ? 'Pedras · '+proof.reason
+          : `sem margem mínima de ${Math.round(cfg.roiTarget * 100)}% após comissão`);
+        resale=proof.resale;
+      }
+      const maxBuy = floor(.85 * resale / (1 + cfg.roiTarget));
+      const unitCost = Number(row.price);
+      if (unitCost > maxBuy || floor(.85 * resale) - unitCost < Math.ceil(unitCost * cfg.roiTarget))
+        return reject(`sem margem mínima de ${Math.round(cfg.roiTarget * 100)}% após comissão`);
+      if (state.itemCooldowns[itemId] > now) return reject('cooldown de 30 min após venda');
+      if (Object.values(state.positions).some(p => p.kind === 'item' && p.itemId === itemId
+        && ['inventory','expired-inventory'].includes(p.status))) return reject('já existe estoque virtual deste item');
+      if (Object.values(state.candidates).some(c => c.kind === 'item' && c.itemId === itemId && c.listingId !== id))
+        return reject('já há outra oferta deste item reservada');
+      const available = state.wallet - (state.reserved - (old?.reserve || 0));
+      const quantity = Math.min(cfg.itemUnits, Number(row.quantity), Math.floor(available / unitCost));
+      if (quantity < 1) return reject('saldo virtual insuficiente');
+      const profit = floor(.85 * resale * quantity) - unitCost * quantity;
+      if (profit < Math.ceil(unitCost * quantity * cfg.roiTarget))
+        return reject(`margem agregada abaixo de ${Math.round(cfg.roiTarget * 100)}%`);
+      return { listingId: id, kind: 'item', itemId, itemName: row.itemName || `Item ${itemId}`,
+        category: row.category || null, price: unitCost, quantity, stock: Number(row.quantity), resale,
+        p25, cheapest, reserve: unitCost * quantity, projectedNet: profit,
+        retainedUntil: retained,
+        observedAt: old?.retainedUntil === retained ? old.observedAt : now, seed: cfg.seed,
+        partial: quantity < Number(row.quantity),
+        skipLottery: old?.retainedUntil === retained ? old.skipLottery : retained + DRAW_MS <= now,
+        participants: old?.retainedUntil === retained ? old.participants : retained + DRAW_MS <= now ? 1 : cfg.participants,
+        drawAt: old?.retainedUntil === retained ? old.drawAt : Math.max(now, retained + DRAW_MS), row: structuredClone(row),
+        ...(proof ? {proof,askAtDecision:cheapest} : {}),
+        reference: proof ? `Pedras · ${proof.count} vendas em ${proof.minutes} minutos distintos · P25 ${proof.p25} · teto ${proof.limit} Coins`
+          : `P25 ${floor(p25)} Coins entre ${distinct.length} anúncios pedidos recentes; não vendas confirmadas` };
+    }
+    function observeItemsInner(rows, now) {
+      if (!state.itemsEnabled || !rows.length) return;
+      for (const row of rows) {
+        if (row.currency !== 'Coins' || row.kind !== 'item') continue;
+        const id = String(row.listingId);
+        state.itemComparables[id] = { ...row, lastSeenAt: now,
+          quantityKnown: row.quantityKnown === true || row.quantityKnown == null && Number.isSafeInteger(Number(row.quantity)) };
+        dirty = true;
+      }
+      const itemRows = rows.filter(row => row.kind === 'item' && row.currency === 'Coins');
+      for (const row of itemRows) {
+        const id = String(row.listingId), old = state.candidates[id];
+        if (state.attempted[id]) continue;
+        if (old) {
+          const evaluated = inspectItem(row, now, old);
+          state.reserved = Math.max(0, state.reserved - old.reserve);
+          if (!evaluated) {
+            delete state.candidates[id]; dirty = true;
+            record('item-reservation-cancelled', { listingId: id, itemId: old.itemId,
+              reason: 'preço, estoque, concorrência ou elegibilidade mudou' }, now);
+          } else {
+            state.reserved += evaluated.reserve; state.candidates[id] = evaluated; dirty = true;
+            if (old.price !== evaluated.price || old.quantity !== evaluated.quantity || old.resale !== evaluated.resale
+              || old.retainedUntil !== evaluated.retainedUntil)
+              record('item-reservation-updated', { listingId: id, itemId: old.itemId, itemName: old.itemName,
+                oldPrice: old.price, price: evaluated.price, oldQuantity: old.quantity,
+                quantity: evaluated.quantity, oldResale: old.resale, resale: evaluated.resale,
+                reserve: evaluated.reserve }, now);
+          }
+          continue;
+        }
+        const next = inspectItem(row, now);
+        if (!next) continue;
+        state.reserved += next.reserve; state.candidates[id] = next; dirty = true;
+        record('item-reservation', { listingId: id, itemId: next.itemId, itemName: next.itemName,
+          quantity: next.quantity, unitPrice: next.price, reserve: next.reserve,
+          ...(next.proof ? {proof:next.proof,askAtDecision:next.askAtDecision} : {}),
+          reference: next.reference, partial: next.quantity < next.stock }, now);
+      }
+      if (Object.keys(state.itemComparables).length > 2500) {
+        state.itemComparables = Object.fromEntries(Object.entries(state.itemComparables)
+          .sort((a,b) => b[1].lastSeenAt-a[1].lastSeenAt).slice(0,2000)); dirty = true;
+      }
+    }
+    async function hydrate() {
+      if (loaded) return;
+      const old = (await storage.get(KEY))?.[KEY];
+      if (old?.version === 1 && Number.isFinite(old.wallet)) {
+        cfg = cleanOptions(old.options || cfg);
+        state = { ...freshState(cfg), ...old, options: { ...cfg }, candidates: old.candidates || {},
+          attempted: old.attempted || {}, comparables: old.comparables || {}, positions: old.positions || {}, ledger: old.ledger || [] };
+        // Persisted asks are historical after a reload; only the next live response can renew competition.
+        state.comparables = {}; state.itemComparables = {}; dirty = true;
+      }
+      ledgerIds = new Set(state.ledger.map(item => item.id));
+      loaded = true;
+    }
+    function snapshot() {
+      const positions = Object.values(state.positions);
+      return { enabled: state.enabled, wallet: state.wallet, reserved: state.reserved,
+        available: state.wallet - state.reserved, inventory: positions.filter(p => ['inventory','expired-inventory'].includes(p.status)).length,
+        itemInventory: positions.filter(p => p.kind === 'item' && p.status === 'inventory').length,
+        itemCandidates: Object.values(state.candidates).filter(c => c.kind === 'item').length,
+        itemComparables: Object.keys(state.itemComparables || {}).length,
+        itemCooldowns: Object.keys(state.itemCooldowns || {}).length,
+        candidates: Object.keys(state.candidates).length, realizedProfit: state.realizedProfit,
+        projectedProfit: positions.filter(p => ['inventory','expired-inventory'].includes(p.status)).reduce((sum,p) => sum + p.projectedNet, 0),
+        itemsEnabled: state.itemsEnabled, rejections: { ...state.rejections },
+        positions: structuredClone(positions.slice(-50)), ledger: structuredClone(state.ledger.slice(-200)),
+        ledgerCount: state.ledger.length, options: { ...cfg }, updatedAt: state.updatedAt };
+    }
+    function tickInner(now) {
+      if (!state.enabled) return;
+      for (const [id, seen] of Object.entries(state.comparables)) if (now - seen.lastSeenAt > 15 * 60000) { delete state.comparables[id]; dirty = true; }
+      if (Object.keys(state.attempted).length > 20000) {
+        state.attempted = Object.fromEntries(Object.entries(state.attempted).sort((a,b) => b[1].at-a[1].at).slice(0,16000)); dirty = true;
+      }
+      for (const [id,c] of Object.entries(state.candidates)) {
+        if (now < c.drawAt) continue;
+        state.reserved = Math.max(0, state.reserved - c.reserve); delete state.candidates[id];
+        if (c.kind === 'item') {
+          if (Stones.isStone(c.itemName) && !c.proof?.pass) {
+            record('item-reservation-cancelled',{listingId:id,itemId:c.itemId,
+              reason:'reserva anterior ao filtro de vendas de pedras'},c.drawAt);
+            continue;
+          }
+          if (!c.skipLottery) {
+            const won = random(`${c.seed}|${id}|${c.observedAt}|item-draw`) < 1 / c.participants;
+            state.attempted[id] = { at: c.drawAt, outcome: won ? 'item-won' : 'item-lost', price: c.price };
+            record(won ? 'item-draw-won-virtual' : 'item-draw-lost-virtual', { listingId: id,
+              itemId: c.itemId, participants: c.participants }, c.drawAt);
+            dirty = true;
+            if (!won) continue;
+          } else {
+            state.attempted[id] = { at: c.drawAt, outcome: 'item-immediate', price: c.price };
+            record('item-immediate-virtual', { listingId: id, itemId: c.itemId,
+              reason: 'oferta recém observada, aberta e já liberada; hipótese sem sorteio' }, c.drawAt);
+            dirty = true;
+          }
+          const positionId = `auto-item:${id}`, cost = c.price * c.quantity;
+          state.wallet -= cost;
+          const saleAt = c.drawAt + cfg.resaleDelayMs;
+          const saleScheduled = random(`${c.seed}|${id}|${c.observedAt}|item-resale`) < cfg.resaleChance;
+          state.positions[positionId] = { id: positionId, kind: 'item', listingId: id,
+            itemId: c.itemId, itemName: c.itemName, category: c.category, quantity: c.quantity,
+            status: 'inventory', boughtAt: c.drawAt, purchasePrice: c.price, purchaseTotal: cost, pensionPaid: 0,
+            resalePrice: c.resale, projectedNet: c.projectedNet, partial: c.partial, saleScheduled,
+            saleAt: saleScheduled ? saleAt : null, confidence: c.confidence, seed: c.seed };
+          record('item-buy-virtual', { positionId, listingId: id, itemId: c.itemId,
+            itemName: c.itemName, quantity: c.quantity, unitPrice: c.price, purchaseTotal: cost,
+            resaleUnitPrice: c.resale, projectedNet: c.projectedNet, partial: c.partial,
+            reference: c.reference || 'anúncios pedidos recentes; não vendas confirmadas' }, c.drawAt);
+          continue;
+        }
+        const won = random(`${c.seed}|${id}|${c.observedAt}|draw`) < 1 / c.participants;
+        state.attempted[id] = { at: c.drawAt, outcome: won ? 'won' : 'lost', price: c.price };
+        dirty = true;
+        record(won ? 'draw-won-virtual' : 'draw-lost-virtual', { listingId: id, participants: c.participants,
+          conditionalZ: c.conditionalZ, zLabel: c.zLabel }, c.drawAt);
+        if (!won) continue;
+        const positionId = `auto:${id}`, cost = c.price + c.pension;
+        state.wallet -= cost;
+        const saleAt = c.drawAt + cfg.resaleDelayMs;
+        const saleScheduled = random(`${c.seed}|${id}|${c.observedAt}|resale`) < cfg.resaleChance
+          && saleAt <= c.drawAt + cfg.paidDays * DAY;
+        state.positions[positionId] = { id: positionId, listingId: id, species: c.species, status: 'inventory',
+          conditionalZ: c.conditionalZ, zLabel: c.zLabel, boughtAt: c.drawAt, purchasePrice: c.price,
+          pensionPaid: c.pension, paidDays: cfg.paidDays, resalePrice: c.resale,
+          projectedNet: c.projectedNet, saleScheduled, saleAt: saleScheduled ? saleAt : null,
+          confidence: c.confidence, seed: c.seed };
+        record('buy-virtual', { positionId, listingId: id, purchasePrice: c.price, pension: c.pension,
+          conditionalZ: c.conditionalZ, zLabel: c.zLabel, resalePrice: c.resale, projectedNet: c.projectedNet }, c.drawAt);
+      }
+      for (const p of Object.values(state.positions)) {
+        if (!['inventory','expired-inventory'].includes(p.status)) continue;
+        if (p.saleScheduled && now >= p.saleAt) {
+          const quantity = p.kind === 'item' ? p.quantity : 1;
+          const proceeds = floor(p.resalePrice * quantity * .85);
+          const net = proceeds - (p.kind === 'item' ? p.purchaseTotal : p.purchasePrice + p.pensionPaid);
+          state.wallet += proceeds; state.realizedProfit += net;
+          p.status = 'sold-virtual'; p.soldAt = p.saleAt; p.saleProceeds = proceeds; p.realizedNet = net; dirty = true;
+          if (p.kind === 'item') state.itemCooldowns[p.itemId] = p.saleAt + cfg.itemCooldownMs;
+          record(p.kind === 'item' ? 'item-sale-virtual' : 'sale-virtual', { positionId: p.id,
+            listingId: p.listingId, itemId: p.itemId, itemName: p.itemName, quantity,
+            salePrice: p.resalePrice, proceeds, realizedNet: net, conditionalZ: p.conditionalZ,
+            cooldownUntil: p.kind === 'item' ? state.itemCooldowns[p.itemId] : null }, p.saleAt);
+        } else if (p.kind !== 'item' && p.status === 'inventory' && now >= p.boughtAt + p.paidDays * DAY) {
+          p.status = 'expired-inventory'; p.expiredAt = p.boughtAt + p.paidDays * DAY; dirty = true;
+          record('inventory-expired', { positionId: p.id, listingId: p.listingId,
+            remainingInventory: true }, p.expiredAt);
+        }
+      }
+    }
+    function observeInner(rows, now) {
+      if (!state.enabled) return;
+      tickInner(now); // Resolve any due lottery before a later page can change its conditions.
+      const incoming = (rows || []).filter(row => row?.listingId);
+      const items = incoming.filter(row => row.kind === 'item');
+      if (state.itemsEnabled) observeItemsInner(items, now);
+      const batch = incoming.filter(row => row.kind === 'pokemon' && row.currency === 'Coins');
+      for (const row of batch) {
+        const id = String(row.listingId), candidate = state.candidates[id], p = row.pokemon || row;
+        const flat = flatten({ ...row, lastSeenAt: now }); state.comparables[id] = flat; dirty = true;
+      }
+      const recent = Object.values(state.comparables).filter(item => now - item.lastSeenAt <= 15 * 60000
+        && item.observedState === 'aberto');
+      const evaluateCandidate = (row, old = null) => {
+        const id = String(row.listingId), extra = readExtras(row), retainedUntil = Number(row.retainedUntil);
+        const reject = reason => { state.rejections[reason] = (state.rejections[reason] || 0) + 1; dirty = true; return null; };
+        if (!extra.ok || !Number.isSafeInteger(Number(row.price)) || Number(row.price) <= 0) return reject(extra.reason || 'preço inválido');
+        if (row.observedState && row.observedState !== 'aberto') return reject('anúncio não aberto');
+        if (!Number.isFinite(retainedUntil) || retainedUntil <= 0
+          || retainedUntil < now + 1000 && !(old && retainedUntil === old.retainedUntil && now < old.drawAt))
+          return reject('sem retenção futura verificável');
+        const query = queryFor(row), result = Core.evaluate(query, { index, model, offers: recent, now });
+        if (!result.valid || Number(row.price) > result.maxBuy) return reject(result.reasons.join(' ') || 'preço acima do teto');
+        const pension = cfg.paidDays * Core.DAILY_PENSION, reserve = floor(Number(row.price) + pension);
+        const available = state.wallet - (state.reserved - (old?.reserve || 0));
+        if (available < reserve) return reject('saldo virtual insuficiente');
+        return { listingId: id, kind: 'pokemon', price: Number(row.price), retainedUntil, species: (row.pokemon || row).species,
+          row: structuredClone(row), query, resale: floor(result.conservativePrice),
+          projectedNet: floor(.85 * result.conservativePrice - Number(row.price) - pension), reserve, pension,
+          conditionalZ: extra.conditional, zLabel: extra.label, participants: cfg.participants,
+          drawAt: retainedUntil + DRAW_MS, observedAt: old?.retainedUntil === retainedUntil ? old.observedAt : now, seed: cfg.seed,
+          confidence: result.confidence, extrasSignature: JSON.stringify((row.pokemon || row)) };
+      };
+      // Reprice and recheck extras/competition while the listing is reserved.
+      for (const [id, old] of Object.entries(state.candidates)) {
+        if (old.kind === 'item') continue;
+        const changed = batch.find(row => String(row.listingId) === id);
+        const freshRow = changed || old.row;
+        const next = evaluateCandidate(freshRow, old);
+        state.reserved = Math.max(0, state.reserved - old.reserve);
+        if (!next) {
+          delete state.candidates[id]; dirty = true;
+          record('reservation-cancelled', { listingId: id, reason: 'oferta, extras ou concorrência deixou de passar' }, now);
+        } else {
+          next.resale = Number.isFinite(old.resale) ? Math.min(old.resale, next.resale) : next.resale;
+          next.projectedNet = floor(.85 * next.resale - next.price - next.pension);
+          state.reserved += next.reserve; state.candidates[id] = next; dirty = true;
+          if (old.price !== next.price || old.extrasSignature !== next.extrasSignature || old.resale !== next.resale)
+            record('reservation-updated', { listingId: id, oldPrice: old.price, price: next.price,
+              oldResale: old.resale, resale: next.resale }, now);
+        }
+      }
+      // Rejected IDs remain eligible: a later price/retention update may qualify.
+      for (const row of batch) {
+        const id = String(row.listingId);
+        if (state.attempted[id] || state.candidates[id]) continue;
+        const next = evaluateCandidate(row);
+        if (!next) continue;
+        state.reserved += next.reserve; state.candidates[id] = next; dirty = true;
+        record('reservation', { listingId: id, reserve: next.reserve, conditionalZ: next.conditionalZ,
+          zLabel: next.zLabel, participants: next.participants }, now);
+      }
+      // Recent competitors remain useful across pages/lots but expire after 15 minutes.
+      if (Object.keys(state.comparables).length > 5000) {
+        const keep = Object.entries(state.comparables).sort((a,b) => b[1].lastSeenAt-a[1].lastSeenAt).slice(0,4000);
+        state.comparables = Object.fromEntries(keep); dirty = true;
+      }
+      revalueInventory(now);
+      tickInner(now);
+    }
+    function revalueInventory(now) {
+      for (const p of Object.values(state.positions)) {
+        if (!['inventory','expired-inventory'].includes(p.status)) continue;
+        let next = null;
+        if (p.kind === 'item') {
+          const rows = Object.values(state.itemComparables).filter(row => row.listingId !== p.listingId
+            && row.itemId === p.itemId && row.currency === 'Coins' && row.observedState === 'aberto' && row.stateExplicit === true
+            && row.quantityKnown === true && Number(row.quantity) > 0 && now - row.lastSeenAt <= 15 * 60000);
+          const prices = [...new Set(rows.map(row => Number(row.price)).filter(price => Number.isSafeInteger(price) && price > 0))];
+          if (prices.length >= cfg.minItemComparables) next = floor(Math.min(Math.min(...prices), percentile(prices, .25)));
+        } else if (p.kind === 'pokemon' && p.query) {
+          const offers = Object.values(state.comparables).filter(row => now - row.lastSeenAt <= 15 * 60000
+            && row.observedState === 'aberto');
+          const result = Core.evaluate(p.query, { index, model, offers, now });
+          if (result.valid) next = floor(result.conservativePrice);
+        }
+        if (!Number.isSafeInteger(next) || next <= 0 || next >= p.resalePrice) continue;
+        const previous = p.resalePrice; p.resalePrice = next;
+        p.projectedNet = p.kind === 'item' ? floor(.85 * next * p.quantity) - p.purchaseTotal
+          : floor(.85 * next - p.purchasePrice - p.pensionPaid);
+        p.resaleAdjustedAt = now; dirty = true;
+        record('resale-price-lowered', { positionId: p.id, listingId: p.listingId, itemId: p.itemId,
+          itemName: p.itemName, from: previous, to: next, reason: 'referência pública recente mais conservadora' }, now);
+      }
+    }
+    return {
+      key: KEY,
+      load: () => serial(async () => { await hydrate(); tickInner(Date.now()); dirty = true; await save(); return snapshot(); }),
+      observe: (rows, now = Date.now()) => serial(async () => {
+        await hydrate();
+        stoneChecks.clear();
+        if (state.enabled && state.itemsEnabled && rows?.some(r=>r?.kind==='item' &&
+            r.currency==='Coins' && Stones.isStone(r.itemName))) {
+          try { stoneSales=await getStoneSales(); }
+          catch { stoneSales=new Map(); } // Never fall back to asking prices alone.
+        }
+        observeInner(rows,now);
+        await save();
+        return snapshot();
+      }),
+      replayStones: () => serial(async () => {
+        await hydrate();
+        return Stones.replay(state.ledger,Object.values(state.positions),await getStoneSales(),cfg.roiTarget);
+      }),
+      tick: (now = Date.now()) => serial(async () => { await hydrate(); tickInner(now); await save(); return snapshot(); }),
+      setEnabled: value => serial(async () => { await hydrate(); state.enabled = Boolean(value); dirty = true; await save(); return snapshot(); }),
+      setItemsEnabled: value => serial(async () => {
+        await hydrate(); state.itemsEnabled = Boolean(value);
+        if (!state.itemsEnabled) for (const [id,c] of Object.entries(state.candidates)) if (c.kind === 'item') {
+          state.reserved = Math.max(0, state.reserved - c.reserve); delete state.candidates[id];
+          record('item-reservation-cancelled', { listingId: id, itemId: c.itemId, reason: 'simulação de itens pausada' }, Date.now());
+        }
+        dirty = true; await save(); return snapshot();
+      }),
+      configure: values => serial(async () => { await hydrate(); cfg = cleanOptions({ ...cfg, ...values }); state.options = { ...cfg }; dirty = true; await save(); return snapshot(); }),
+      snapshot,
+      exportRows: () => serial(async () => { await hydrate(); return state.ledger.map(row => ({ ...row, virtual: true, seed: cfg.seed })); }),
+    };
+  }
+  return { KEY, DEFAULTS, HOLD_MS, DRAW_MS, createEngine };
+})();
+globalThis.__FeiraLabAutoSim = AutoSim;
+if (typeof module !== 'undefined') module.exports = AutoSim;
 
 </script>
 <script>
@@ -3602,6 +3732,11 @@ if(typeof module!=='undefined') module.exports=globalThis.RotomPicker;
           <div class="line"><span>Em estoque</span><b id="pi-stock">—</b></div>
           <h3>Últimas posições</h3>
           <div id="auto-positions"></div>
+          <details><summary>Pedras · testar filtro no histórico</summary>
+            <p class="small">Compara reservas antigas com a margem atual e as vendas já coletadas na época. Preserva os sorteios e os resultados registrados. Não altera a carteira.</p>
+            <button type="button" id="stone-run">Rever reservas</button>
+            <div class="small" id="stone-results" role="status"></div>
+          </details>
           <p class="small">Valores líquidos em Coins. Todas as operações são virtuais.</p>
         </div>
         <div data-page="data" hidden>
@@ -3662,9 +3797,10 @@ if(typeof module!=='undefined') module.exports=globalThis.RotomPicker;
           <label>Unidades por item<input id="auto-item-units" type="number" min="1" max="100" value="1"></label>
         </div>
 
+          <p class="small">Pedras exigem 5 vendas em Coins em 3 minutos distintos nas últimas 6 h, uma na última hora. Ative Vendas em Coleta.</p>
           <details><summary>Como funciona</summary>
             <p>As alterações valem para as próximas simulações. A comissão é de 15%. A pensão dos Pokémon custa 100 mil por dia, com três dias pagos na entrada.</p>
-            <p>Itens usam preços pedidos recentes e aguardam 30 minutos após a venda. A taxa de revenda é uma hipótese. As vendas públicas ainda não recalibram o modelo.</p>
+            <p>Para pedras, vale o menor preço entre a concorrência e o primeiro quartil das medianas por minuto vendido. Outros itens usam anúncios recentes. A probabilidade de revenda é uma hipótese.</p>
             <p>O modelo considera 5.000 vendas anteriores. Um Z-Move não informado deixa o resultado condicional.</p>
           </details>
         </div></div>
@@ -3724,6 +3860,7 @@ if(typeof module!=='undefined') module.exports=globalThis.RotomPicker;
         ? 'Coleta global ligada. Uma consulta pública por vez; intervalo mínimo de 7 s.'
         : 'Coleta global desligada.');
     });
+    shadow.querySelector('#stone-run').addEventListener('click',replayStones);
     const autoCheck = shadow.querySelector('#auto-sim-enabled');
     autoCheck.checked = autoSnapshot?.enabled !== false;
     autoCheck.addEventListener('change', async () => {
@@ -4385,12 +4522,53 @@ if(typeof module!=='undefined') module.exports=globalThis.RotomPicker;
     link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  // The collector already deduplicates sales. Keep the derived index in memory only.
+  let stoneCache = null;
+  async function getStoneSales() {
+    const history=GlobalCollector?.status()?.history;
+    if (!history?.records) return new Map();
+    const revision=[history.records,history.itemCount,history.lastSuccessAt].join('/');
+    if (stoneCache?.revision===revision) return stoneCache.index;
+    const rows=await GlobalCollector.exportHistoryRows();
+    const index=globalThis.__RotomStones.indexSales(rows);
+    stoneCache={revision,index};
+    return index;
+  }
+
+  async function replayStones() {
+    const button=shadowRoot.querySelector('#stone-run'), out=shadowRoot.querySelector('#stone-results');
+    button.disabled=true;
+    out.textContent='Conferindo as vendas conhecidas em cada reserva…';
+    try {
+      const report=await autoEngine.replayStones();
+      const amount=n=>(n>0?'+':'')+num.format(n);
+      out.replaceChildren();
+      const add=(tag,text)=>{
+        const line=document.createElement(tag);
+        line.textContent=text;
+        out.append(line);
+      };
+      if (!report.rows.length) { add('p','Ainda não há reservas de pedras no histórico.'); return; }
+      add('b',report.blocked+' compras que o filtro teria bloqueado');
+      add('p','Diferença projetada no estoque · '+amount(report.projectedDelta)+' Coins');
+      add('p','Diferença nas revendas concluídas · '+amount(report.realizedDelta)+' Coins');
+      for (const r of report.rows.slice(-12).reverse()) {
+        add('strong',r.itemName+' · '+num.format(r.cost)+' Coins');
+        add('p',time.format(r.at)+' · '+r.count+' vendas · '+r.reason+
+          (r.limit!=null?' · teto '+num.format(r.limit):'')+
+          (r.net==null?' · sem posição':' · '+(r.sold?'realizado ':'projetado ')+amount(r.net)));
+      }
+      if (report.rows.length>12) add('p','Exibindo as 12 últimas de '+report.rows.length+' reservas.');
+    } catch { out.textContent='Falha ao ler o histórico local. Tente novamente.'; }
+    finally { button.disabled=false; }
+  }
+
   async function init() {
     const savedCfg = await storageGet('feiraLab:config');
     config = { enabled: savedCfg['feiraLab:config']?.enabled !== false };
     await loadState();
     await loadArtifacts();
-    autoEngine = AutoSim.createEngine({ Core, model, sales, storage: {
+    autoEngine = AutoSim.createEngine({ Core, model, sales, getStoneSales, storage: {
       get: key => storageGet(key), set: value => storageSet(value),
     } });
     autoSnapshot = await autoEngine.load();

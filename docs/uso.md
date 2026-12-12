@@ -55,6 +55,14 @@ Para iniciar a leitura, marque **Coleta global de anúncios** e **Vendas de Pok�
 
 O histórico público respeita limites de 30 dias, 20 mil vendas e 20 MB. O limite geral do coletor é de 50 MB. Arquive os dados antes de limpar qualquer armazenamento.
 
+### Simular o filtro de pedras
+
+Em **Feira → Carteira → Pedras**, clique em **Rever reservas**. A comparação usa a margem atual e só considera as vendas concluídas e coletadas antes da reserva. O relatório distingue ganhos ou perdas projetados no estoque de resultados já realizados. A carteira e os sorteios permanecem como estavam.
+
+A entrada exige cinco vendas em Coins nas seis horas anteriores, distribuídas em pelo menos três minutos diferentes, com uma venda na última hora. O preço de saída usa o menor entre a oferta concorrente mais barata e o primeiro quartil das medianas por minuto. O limite de compra já desconta 15% de comissão e respeita a margem selecionada. Com pouca cobertura, o filtro pode perder boas oportunidades.
+
+O teste considera reservas registradas no histórico local. Ele não recria toda a vitrine nem prevê se outra compra teria sido feita com o saldo liberado. Para reservas antigas sem registro do preço concorrente, o teto exibido usa apenas as vendas. A comparação reavalia a primeira reserva e mantém o resultado posterior da posição correspondente.
+
 ## Bolas
 
 Inicie uma medição quando as duas quantidades estiverem visíveis. Uma queda entra no consumo observado e um aumento entra na reposição. Se houve um gasto e uma reposição entre duas leituras, a extensão vê apenas a diferença. Períodos em segundo plano e lacunas longas não servem para calcular o ritmo contínuo.

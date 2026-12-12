@@ -70,6 +70,16 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{
   await popup.locator('#guia').uncheck();
   await popup.waitForFunction(async()=> (await chrome.storage.local.get('rotomDesk:views'))['rotomDesk:views']?.guia===false);
   console.log('Popup and local preferences OK');
+  await popup.evaluate(async()=>{
+    const now=Date.now(), ids=Array.from({length:5},(_,i)=>'stone'+i);
+    const records=Object.fromEntries(ids.map((id,i)=>['feira-lab:history:v1:sale:'+id,
+      {kind:'item',currency:'Coins',itemName:'10× Water Stone',gross:1000000,quantity:1,quantityInferred:true,
+        at:now-(i+1)*60000,observedAt:now-10000}]));
+    await chrome.storage.local.set({...records,'feira-lab:history:v1:index':{ids,bytes:1000,itemCount:5,pokemonCount:0},
+      'feiraLab:auto-sim:v1':{version:1,wallet:90000000,ledger:[{
+        type:'item-reservation',itemName:'Water Stone',listingId:'fixture',at:now-2000,unitPrice:124000
+      }]}});
+  });
   const page=await ctx.newPage();
   const session=await ctx.newCDPSession(page);
   let world;
@@ -187,6 +197,11 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{
   console.log('Monthly prize slot, pagination, PR gap, Tracker results and preferences OK');
   frames.length=0;
   await call('feira','#toggle');
+  await call('feira','#stone-run');
+  await until(async()=> (await call('feira','#stone-results','textContent')).includes('5 vendas'));
+  assert.match(await call('feira','#stone-results','textContent'),/teto 73.913/);
+  assert.equal(await popup.evaluate(async()=> (await chrome.storage.local.get('feiraLab:auto-sim:v1'))['feiraLab:auto-sim:v1'].wallet),90000000);
+  console.log('Stone replay, bulk pricing and unchanged virtual balance OK');
   await call('feira','[data-tab=data]');
   assert.equal(await call('feira','#continuous','checked'),false);
   assert.equal(await call('feira','#history-enabled','checked'),false);
