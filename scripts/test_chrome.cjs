@@ -14,7 +14,7 @@ async function until(fn,ms=4500){
   do {if(await fn()) return;await pause(90);}while(Date.now()<end);
   throw Error('Timeout: '+fn.toString().slice(0,130));
 }
-const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{background:#251a23;margin:24px}.dir{width:368px;margin-left:auto}</style><main id="app"><span id="tr-nick">Teste</span><div id="time"><div class="pl-nome">✨ Venusaur <span class="tm-selo">GRASS</span> <span class="tm-selo aoe">AoE</span> <span class="pl-lv">Nv 100</span></div><div class="pl-nome">Magneton</div></div><div id="centro-depot-modal"><div id="depot-guardados"><div class="pl-nome">Onix</div></div></div><div id="auto-ball-opts"><button class="auto-chip" title="Ultra Ball"><span class="q">950</span></button><button class="auto-chip" title="Beast Ball"><span class="q">8</span></button></div><aside class="col dir"></aside></main><script>window.gameSocket=new WebSocket("wss://pokeidle.io/mock")</script></html>';
+const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{background:#251a23;margin:24px}.dir{width:368px;margin-left:auto}</style><main id="app"><span id="tr-nick">Teste</span><div id="time"><div class="pl-nome">✨ Venusaur <span class="tm-selo">GRASS</span> <span class="tm-selo aoe">AoE</span> <span class="pl-lv">Nv 100</span></div><div class="pl-nome">Magneton</div></div><div id="centro-depot-modal"><div id="depot-guardados"><div class="pl-nome">Onix</div></div></div><div id="bolsa-corpo"><div class="bolsa-card"><div class="mk-nome">Leaf Stone</div><div class="bolsa-qtd"><b>4</b></div></div></div><div id="auto-ball-opts"><button class="auto-chip" title="Ultra Ball"><span class="q">950</span></button><button class="auto-chip" title="Beast Ball"><span class="q">8</span></button></div><aside class="col dir"></aside></main><script>window.gameSocket=new WebSocket("wss://pokeidle.io/mock")</script></html>';
 (async()=>{
  const metrics=require('../extension/src/pvp/metrics');
  const testMonth=metrics.monthOf(Date.now());
@@ -252,7 +252,53 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{
   assert.ok(frames.every(f=>f.t==='market.atualizar' && f.pedidos.length===1 && f.pedidos[0].t==='market.listar'));
   console.log('Tracker opt-in, viewport, read-only WebSocket, alert OK');
   await guide('#toast');
-  await guide('#price');await fill('name','Magneton');await guide('#check');
+  await guide('#price');
+  assert.match(await guide('#sv-owned','textContent'),/Venusaur.*Magneton.*Onix.*Leaf Stone/);
+  const change=async(id,value,type='input')=>{
+    await fill('sv-'+id,value);await guide('#sv-'+id,'dispatchEvent(new Event("'+type+'",{bubbles:true}))');
+  };
+  await change('owned','0','change');
+  assert.equal(await guide('#sv-name','value'),'Venusaur');
+  assert.equal(await guide('#sv-level','value'),'100');
+  assert.equal(await guide('#sv-aoeTm','value'),'1');
+  await guide('#sv-run');
+  await until(async()=> (await guide('#sv-results','textContent')).includes('Amostra insuficiente'));
+  await popup.evaluate(async()=>{
+    const prefix='feira-lab:history:v1:',ids=[],values={};
+    for(const currency of ['Coins','Gemas'])for(let i=0;i<7;i++){
+      const id=currency+i,unitPrice=currency==='Coins'?60000+i*1000:10+i;
+      ids.push(id);values[prefix+'sale:'+id]={itemName:'Leaf Stone',currency,quantity:4,kind:'item',
+        at:Date.now()-60000*(1+i),gross:4*unitPrice,unitPrice};
+    }
+    values[prefix+'index']={ids};await chrome.storage.local.set(values);
+  });
+  // Standalone reads storage directly. Keep the live collector's index untouched until reload.
+  const preview=await ctx.newPage();await preview.goto(base+'guide.html');
+  const action=async(selector,prop='click')=>preview.evaluate(([selector,prop])=>{
+    const root=chrome.dom.openOrClosedShadowRoot(document.querySelector('#standalone'));
+    const el=root?.querySelector(selector);if(!el)return null;
+    if(prop==='click'){el.click();return true;}
+    if(prop.startsWith('set:')){el.value=prop.slice(4);el.dispatchEvent(new Event('input',{bubbles:true}));return true;}
+    return el[prop];
+  },[selector,prop]);
+  await until(async()=>!!await action('#example','textContent')||!!await action('#body','textContent'));
+  await action('#price');await action('#sv-item');await action('#sv-name','set:Leaf Stone');
+  await action('#sv-quantity','set:4');await action('#sv-run');
+  await until(async()=> (await action('#sv-results','textContent'))?.includes('63.000'));
+  assert.match(await action('#sv-results','textContent'),/Gemas/);
+  await action('#sv-ask','set:10000');assert.match(await action('#sv-receipt','textContent'),/abaixo/);
+  await action('#sv-cost','set:4000');await action('[data-currency=Gemas]');
+  assert.equal(await action('#sv-cost','value'),'');
+  assert.equal(await action('#sv-ask','value'),'11');
+  await preview.close();
+  await change('owned','3','change');
+  assert.equal(await guide('#sv-name','value'),'Leaf Stone');
+  assert.equal(await guide('#sv-item','getAttribute("aria-pressed")'),'true');
+  await guide('#sv-run');
+  await until(async()=> (await guide('#sv-results','textContent')).includes('Amostra insuficiente'));
+  await guide('#history-tab');
+  console.log('Seller: team, depot, bag, both currencies, no evidence, lots, fees and warning OK');
+  await fill('name','Magneton');await guide('#check');
   await until(async()=> (await guide('#prices','textContent')).includes('1.250.000'));
   await guide('#extra-filters summary');
   await fill('note','3.5');await guide('#shiny');

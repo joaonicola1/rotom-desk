@@ -184,7 +184,7 @@
       !rules.length?'Consulte um preço e crie um alerta para a próxima oferta.':
       'Confira o time salvo e os resultados dos seus painéis.');
     set('info-team',plan.pool.length?plan.pool.length+' no elenco · '+plan.rivals.length+' rivais':'Importar equipe ou buscar na Pokédex');
-    set('info-price','Ver vendas e calcular o lucro líquido');
+    set('info-price','Avaliar venda em Coins e Gemas');
     set('info-radar',rules.length?rules.length+' de 30 alertas ativos':'Definir quanto você quer pagar');
     set('info-bolas',(weekly?.score!=null?weekly.score+' / '+(weekly.goal??'—')+' espécies':'Simular rota')+
       (weekly?.stock!=null?' · '+fmt(weekly.stock)+' Ultra':'')+(weekly?.practice?' · treino':''));
@@ -373,7 +373,11 @@
       read('feira-lab:history:v1','sale',C.normalizeSale)]);
   }
   function priceView(){
-    $('view').innerHTML=`<h3>Quanto vale?</h3>
+    $('view').innerHTML=`<div class="tabs">
+      <button id="sell-tab" aria-pressed="true">Avaliar venda</button>
+      <button id="history-tab" aria-pressed="false">Histórico</button></div>
+      <section id="seller"></section>
+      <section id="history-view" hidden><h3>Quanto vale?</h3>
       <p class="intro">Consulte as vendas dos últimos 14 dias e os anúncios vistos nas últimas 24 horas.</p>
       ${filterFields()}
       <div class="buttons"><button id="check" class="action">Consultar preços</button><button id="to-alert">Criar alerta</button></div>
@@ -385,7 +389,22 @@
         <label>Custo por unidade<input id="cost" type="number" min="0" value="0"></label>
         <label>Preço de venda<input id="ask" type="number" min="1"></label>
       </div><div id="net"></div>
-      <small>Valores por unidade na moeda selecionada. Comissão estimada com arredondamento conservador. Pensão de Pokémon sempre em Coins.</small></details>`;
+      <small>Valores por unidade na moeda selecionada. Comissão estimada com arredondamento conservador. Pensão de Pokémon sempre em Coins.</small></details></section>`;
+    const seller=RotomSeller.mount($('seller'),{dex:data.dex,readMarket,esc,fmt,time,
+      items:['Leaf Stone','Fire Stone','Water Stone','Earth Stone','Enigma Stone']});
+    const sellerHost=$('seller');
+    db.get('feira-lab:history:v1:index').then(result=>{
+      if(sellerHost.isConnected)seller.addItems((result['feira-lab:history:v1:index']?.recent||[])
+        .filter(x=>x.kind==='item').map(x=>x.name));
+    }).catch(()=>{});
+    function showSeller(sell){
+      $('seller').hidden=!sell;$('history-view').hidden=sell;
+      $('sell-tab').setAttribute('aria-pressed',String(sell));
+      $('history-tab').setAttribute('aria-pressed',String(!sell));
+      notice('');
+    }
+    $('sell-tab').onclick=()=>showSeller(true);
+    $('history-tab').onclick=()=>showSeller(false);
     marketPicker();
     $('to-alert').onclick=()=>{
       const r=rule();
@@ -431,12 +450,12 @@
         $('prices').innerHTML=`
         <h3>${esc(r.name)} · vendas em 14 dias</h3>
         ${stats.count?`<div class="pair screen"><div><small>Vendas</small><b>${fmt(stats.count)}</b></div>
-          <div><small>Mediana · Coins</small><b>${fmt(stats.median)}</b></div></div>
+          <div><small>Mediana · ${esc(r.currency)}</small><b>${fmt(stats.median)}</b></div></div>
           <div class="chart" role="img" aria-label="Medianas em 14 intervalos de 24 horas">
           ${stats.daily.map((v,i)=>`<i class="${v?'':'empty'}" title="${13-i} dias atrás · ${v?fmt(v):'sem dados'}" style="height:${100*v/peak}%"></i>`).join('')}</div>
           <small>Da mais antiga até agora · dias sem amostra em marrom.</small>
           <p>Mediana bruta, sem ajuste por IV, nível, potência ou extras. ${last?'':'Menos de 5 vendas.'}</p>`:
-          '<p>'+(r.currency==='Gemas'?'Vendas concluídas disponíveis apenas em Coins.':'Nenhuma venda nesse filtro. Confira Feira → Coleta.')+'</p>'}
+          '<p>'+('Nenhuma venda nesse filtro. Confira Feira → Coleta.')+'</p>'}
         <h3>Menores preços anunciados · 24 h</h3>
         ${offers.map(o=>`<div class="line"><small>${time(o.lastSeenAt)}${o.pokemon?.shiny?' ✨':''}</small><b>${fmt(o.lastPrice)} ${r.currency}</b></div>`).join('')||'<p>Nenhum anúncio recente neste filtro.</p>'}
         <small>A última observação não garante disponibilidade.</small>`;

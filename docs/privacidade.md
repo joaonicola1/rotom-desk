@@ -1,6 +1,6 @@
 # Privacidade
 
-Versão 1.5.0 · 12 de dezembro de 2026
+Versão 1.6.0 · 12 de dezembro de 2026
 
 Rotom Desk é um painel independente para analisar sua progressão no PokéIdle. A extensão atua em `https://pokeidle.io/app*`. O código e a avaliação de preços rodam no dispositivo, sem servidor do desenvolvedor, anúncios ou telemetria.
 
@@ -12,7 +12,7 @@ Rotom Desk é um painel independente para analisar sua progressão no PokéIdle.
 
 - O PvP lê as respostas do ranking mensal do PokéIdle. Ao abrir o painel, ele consulta o ranking pela conexão do jogo a cada cinco minutos. Guarda PR, vaga, elegibilidade, partidas válidas e corte no perfil. Ao expandir as partidas, envia o apelido ao Tracker do PokéIdle a cada minuto para obter resultados públicos. Por padrão, as consultas param ao fechar o painel ou ocultar a página. A opção “Monitorar com o painel fechado” permite as duas consultas em segundo plano para esse treinador. Desmarque a opção e feche o painel para interrompê-las.
 
-- Por padrão, a coleta global fica desligada. Em Feira → Coleta, você pode ativar consultas periódicas pela conexão da sessão com o PokéIdle. A extensão observa mensagens de mercado e guarda campos públicos de anúncios e, se escolhido, vendas em Coins. A coleta continua com a barra recolhida. Desmarque os controles para pausar. A simulação nunca envia ordens de compra ou venda.
+- Por padrão, a coleta global fica desligada. Em Feira → Coleta, você pode ativar consultas periódicas pela conexão da sessão com o PokéIdle. A extensão observa mensagens de mercado e guarda campos públicos de anúncios e, se escolhido, vendas em Coins e Gemas. A avaliação opcional usa a equipe, o depósito e o bolso aberto da mochila. Os campos da ficha são avaliados no dispositivo. A coleta continua com a barra recolhida. Desmarque os controles para pausar. A simulação nunca envia ordens de compra ou venda.
 
 - Preferências, observações de mercado, carteiras fictícias, resultados dos testes de estratégia, alertas e planos são compartilhados entre treinadores do mesmo perfil da extensão. Use perfis separados em computadores compartilhados.
 
