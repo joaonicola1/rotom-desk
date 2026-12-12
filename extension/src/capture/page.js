@@ -11,6 +11,7 @@
     return hours ? hours + 'h ' + (minutes % 60) + 'm' : minutes + 'm';
   };
   let config = { selo:true, alertaEstoque:300, alertaBeast:10 };
+  const weekly=WeeklyPanel.create();
   let loading=false;
   let nick = null;
   let storageKey = null;
@@ -63,7 +64,7 @@
     root.id = document.getElementById('shiny-swap-meter') ? 'rotom-capture' : 'shiny-swap-meter';
     const shadow = root.attachShadow({ mode: 'closed' });
     shadow.innerHTML = `
-      <style>${PiTools.css}
+      <style>${PiTools.css}${WeeklyPanel.css}
       table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}
       td,th{border-bottom:1px solid var(--edge);padding:6px 2px}
       th:first-child{text-align:left;color:var(--muted);font-weight:normal}
@@ -81,6 +82,8 @@
       <section class="panel" id="card" hidden aria-label="Medição de bolas">
         <div class="head">Rotom Desk <small>Bolas</small><button id="close" aria-label="Fechar">×</button></div>
         <div class="inside">
+          ${WeeklyPanel.markup}
+          <div id="stock-panel">
           <div class="pair screen"><div data-sprite="ultra"><small>Ultra Ball</small><b id="ultra">—</b></div><div data-sprite="beast"><small>Beast Ball</small><b id="beast">—</b></div></div>
           <p id="state" class="small"></p>
           <p id="alert-line" class="bad" hidden></p>
@@ -98,10 +101,12 @@
             <p class="note" id="detail"></p><button id="stop">Encerrar medição</button>
           </details>
           <details><summary>Como é calculado?</summary><p class="note">A previsão considera apenas o tempo ativo e o gasto observado. A reposição sugerida cobre o período escolhido no ritmo atual, sem reserva. Pausas, página oculta e intervalos maiores que 15 s ficam fora do ritmo. Uma reposição simultânea pode esconder o gasto. Nenhuma compra é feita.</p></details>
+          </div>
         </div>
       </section>`;
     pill = shadow.querySelector('#toggle');
     card = shadow.querySelector('#card');
+    weekly.bind(card);
     pill.addEventListener('click', () => {
       card.hidden = !card.hidden;
       pill.setAttribute('aria-expanded', String(!card.hidden));
@@ -132,6 +137,7 @@
     if (name === nick) return;
     const token = ++loadingToken;
     nick = name;
+    void weekly.account(name);
     storageKey = name ? accountStorageKey(name) : null;
     session = null;
     manualStatus = '';
@@ -239,6 +245,7 @@
   };
   function render(stock) {
     ensureView();
+    weekly.tick(stock);
     if (!root || !pill || !card) return;
     const now = Date.now(), $=id=>card.querySelector('#'+id);
     const limits = {Ultra:config.alertaEstoque,Beast:config.alertaBeast};

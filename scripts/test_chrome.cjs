@@ -6,6 +6,8 @@ const assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
 const dir=path.resolve(process.env.ROTOM_EXTENSION || path.join(root,'extension'));
 const errors=[], unexpected=[], frames=[],requests=[];
+let game;
+const week=require('../extension/src/capture/top-catch').weekAt(Date.now());
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function until(fn,ms=4500){
   const end=Date.now()+ms;
@@ -35,9 +37,13 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{
   });
   await ctx.routeWebSocket(/.*/,ws=>{
     if(ws.url()!=='wss://pokeidle.io/mock'){unexpected.push(ws.url());return ws.close();}
+    game=ws;
     ws.onMessage(raw=>{
       const msg=JSON.parse(raw);
       frames.push(msg);
+      if(msg.t==='topcatch.pedir')return ws.send(JSON.stringify({t:'topCatch',s:week,n:1,e:[['1',300]]}));
+      if(msg.t==='ranking.pedir')return ws.send(JSON.stringify({t:'ranking',aba:'capturas',semana:week,
+        linhas:Array.from({length:100},(_,i)=>({valor:102-i}))}));
       if(msg.t==='pvp.mensal'){
         const month = testMonth;
         const ok=msg.pagina===20;
@@ -226,6 +232,26 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{
   await guide('#toast');
   await guide('#price');await fill('name','Magneton');await guide('#check');
   await until(async()=> (await guide('#prices','textContent')).includes('1.250.000'));
+  const before=frames.length;
+  const weekly=(selector,prop)=>call('bolas',selector,prop);
+  game.send(JSON.stringify({t:'welcome',catalogoBolas:[{nome:'Ultra Ball',catchRate:5}],
+    estado:{level:60,huntSlug:'bulba',centroLivreEm:0,noCentro:false},
+    hunts:[{slug:'squirtle',nome:'Squirtle',nivel:20,especies:[{pokeId:7}]},
+      {slug:'char',nome:'Charmander',nivel:20,especies:[{pokeId:4}]}]}));
+  if(await weekly('#card','hidden'))await weekly('#toggle');
+  await weekly('#weekly-tab');await weekly('#tc-start');
+  await until(async()=>await weekly('#tc-cut','textContent')==='3');
+  assert.equal(await weekly('#tc-goal','textContent'),'6');
+  assert.match(await weekly('#tc-route','textContent'),/Charmander/);
+  await weekly('#tc-options summary');await weekly('#tc-limit','value="60"');await weekly('#tc-save');
+  assert.match(await weekly('#tc-budget','textContent'),/60 Ultra/);
+  game.send(JSON.stringify({t:'batalha',ev:[{k:'topCatchNova',s:week,chave:'4',n:2,pontua:true}]}));
+  await until(async()=>await weekly('#tc-me','textContent')==='2');
+  assert.doesNotMatch(await weekly('#tc-route','textContent'),/Charmander/);
+  assert.match(await weekly('#tc-route','textContent'),/Squirtle/);
+  await weekly('#tc-start');
+  assert.deepEqual(frames.slice(before),[{t:'topcatch.pedir'},{t:'ranking.pedir',aba:'capturas'}]);
+  console.log('Top Catch opt-in, live cut, point deduplication, budget and read-only routing OK');
   const separate=await ctx.newPage();
   await separate.goto(base+'guide.html');
   await separate.waitForFunction(()=>chrome.dom.openOrClosedShadowRoot(document.getElementById('standalone'))?.textContent.includes('Onix'),null,{timeout:4000});

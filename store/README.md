@@ -1,6 +1,6 @@
 # Rotom Desk · Chrome Web Store
 
-Candidata 1.2.0 em português do Brasil. Use apenas o ZIP com sufixo **Chrome** em [Enviar novo item](https://chrome.google.com/webstore/devconsole). O ZIP **Loja** é material de apoio. A visibilidade sugerida para a primeira rodada é **Não listado**. Um link não listado pode ser instalado por qualquer pessoa que o receba e passa pela revisão da Google.
+Candidata 1.3.0 em português do Brasil. Use apenas o ZIP com sufixo **Chrome** em [Enviar novo item](https://chrome.google.com/webstore/devconsole). O ZIP **Loja** é material de apoio. A visibilidade sugerida para a primeira rodada é **Não listado**. Um link não listado pode ser instalado por qualquer pessoa que o receba e passa pela revisão da Google.
 
 ## Ficha da extensão
 

@@ -104,6 +104,17 @@ const origURL=window.URL;
 </script>
 @@SCRIPTS@@
 <script>
+// Fictional weekly race for the offline preview only.
+window.addEventListener('feira-lab:weekly-read',event=>{
+ if(event.detail!=='refresh')return;
+ const send=(type,data)=>window.dispatchEvent(new CustomEvent('feira-lab:weekly-result',{detail:JSON.stringify({type,data})}));
+ const at=Date.now(),week=TopCatch.weekAt(at);
+ send('catalog',{rate:5,hunts:[[1,'Bulbasaur'],[4,'Charmander'],[7,'Squirtle'],[10,'Caterpie'],[74,'Geodude']]
+  .map(([id,name])=>({id,slug:name,name,level:20}))});
+ send('status',{level:500,hunt:'Onix',at,combatUntil:at+3000,areaUntil:at+5000});
+ send('list',{week,score:87,ids:Array.from({length:87},(_,i)=>100+i)});
+ send('rank',{week,cut:89,position:null});
+});
 function show(id){
  const el=document.querySelector('[data-rotom-tool="'+id+'"]');
  const button=el?.shadowRoot?.querySelector('#toggle');

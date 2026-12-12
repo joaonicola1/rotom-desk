@@ -44,15 +44,31 @@
       reason:['conta','equipe','partidas','pontos'].includes(msg.eu?.motivo) ? msg.eu.motivo : '' });
   }
 
+  const weekly=globalThis.RotomCatchObserver?.((type,data)=>emit('weekly-result',{type,data}));
+  let lastWeekly=-Infinity;
+  window.addEventListener('feira-lab:weekly-read',event=>{
+    if(!weekly)return;
+    if(event.detail==='stop'){weekly.stop();return;}
+    if(event.detail!=='refresh'||!socket||socket.readyState!==WebSocket.OPEN)return;
+    weekly.enable();
+    if(Date.now()-lastWeekly<60000)return;
+    lastWeekly=Date.now();
+    try{
+      socket.send(JSON.stringify({t:'topcatch.pedir'}));
+      socket.send(JSON.stringify({t:'ranking.pedir',aba:'capturas'}));
+    }catch{emit('weekly-result',{type:'offline'});}
+  });
+
   function track(ws) {
     let socketUrl;
     try { socketUrl = new URL(ws.url); } catch { return; }
     const expectedProtocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
     if (!(ws instanceof WebSocket) || socketUrl.host !== location.host || socketUrl.protocol !== expectedProtocol) return;
+    weekly?.reset();
     socket = ws;
     emit('bridge-status', { state: ws.readyState === WebSocket.OPEN ? 'ready' : 'connecting' });
     ws.addEventListener('open', () => { if (socket === ws) emit('bridge-status', { state: 'ready' }); });
-    ws.addEventListener('close', () => { if (socket === ws) { socket = null; outstanding = null; emit('bridge-status', { state: 'disconnected' }); } });
+    ws.addEventListener('close', () => { if (socket === ws) { weekly?.reset(); socket = null; outstanding = null; emit('bridge-status', { state: 'disconnected' }); } });
     ws.addEventListener('error', () => { if (socket === ws) emit('bridge-status', { state: 'error' }); });
     ws.addEventListener('message', event => {
       if (socket !== ws || typeof event.data !== 'string') return;
@@ -60,6 +76,11 @@
         let data;
         try { data = JSON.parse(event.data); } catch { return; }
         if (data?.t === 'pvpMensal') monthly(data);
+        return;
+      }
+      if(weekly && (/"t"\s*:\s*"(?:welcome|estado)"/.test(event.data) ||
+        (weekly.active() && /"t"\s*:\s*"(?:batalha|topCatch|ranking)"/.test(event.data)))){
+        try{weekly.read(JSON.parse(event.data));}catch{/* Ignore partial game frames. */}
         return;
       }
       if (!outstanding) return;

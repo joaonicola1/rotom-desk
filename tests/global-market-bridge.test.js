@@ -21,7 +21,7 @@ function setupBridge() {
     setTimeout: callback => { const id = ++timerId; timers.set(id, callback); return id; },
     clearTimeout: id => timers.delete(id) });
   const root = path.join(__dirname, '../extension/src');
-  for (const file of ['global-market-protocol.js', 'global-market-bridge.js']) {
+  for (const file of ['global-market-protocol.js', 'capture/observer.js', 'global-market-bridge.js']) {
     vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context, { filename: file });
   }
   return window;
@@ -99,4 +99,30 @@ test('monthly read is isolated, rate limited and exposes no other players', () =
   reply(msg);
   assert.equal(results[1].cutoff,9800);
   assert.ok(!JSON.stringify(results).includes('PRIVATE'));
+});
+
+test('weekly reads are opt-in, limited and anonymized, and never send a game action',()=>{
+  const w=setupBridge(), ws=new w.WebSocket('wss://pokeidle.io/mock'), seen=[];
+  const cmd=detail=>w.dispatchEvent(new DetailEvent('feira-lab:weekly-read',{detail}));
+  const frame=m=>ws.dispatchEvent(new MessageEvent('message',{data:JSON.stringify(m)}));
+  w.addEventListener('feira-lab:weekly-result',e=>seen.push(JSON.parse(e.detail)));
+  const s='2026-12-06';
+  const rank={t:'ranking',aba:'capturas',semana:s,linhas:Array.from({length:100},(_,i)=>({nick:'PRIVATE'+i,valor:180-i}))};
+  frame({t:'welcome',estado:{nick:'PRIVATE4',level:40,huntSlug:'a',noCentro:false,centroLivreEm:0},
+    catalogoBolas:[{nome:'Ultra Ball',catchRate:5}],hunts:[
+      {nome:'A',slug:'a',nivel:10,especies:[{pokeId:1}]},
+      {nome:'B',slug:'b',nivel:10,especies:[{pokeId:2},{pokeId:3}]}]});
+  frame(rank);cmd('hunt.select');assert.deepEqual(ws.sent,[]);assert.equal(seen.length,0);
+  cmd('refresh');cmd('refresh');
+  assert.deepEqual(ws.sent.map(x=>JSON.parse(x)),[{t:'topcatch.pedir'},{t:'ranking.pedir',aba:'capturas'}]);
+  assert.equal(seen[0].data.hunts.length,1);
+  frame(rank);assert.deepEqual(seen.at(-1).data,{week:s,cut:81,position:5});
+  frame({...rank,linhas:rank.linhas.slice(0,99)});assert.equal(seen.at(-1).data.cut,null);
+  frame({t:'topCatch',s,n:1,e:[['2',200]],campeoes:['PRIVATE']});
+  assert.deepEqual(seen.at(-1).data.ids,[2]);
+  frame({t:'batalha',ev:[{k:'topCatchNova',n:2,s,chave:'3',pontua:true},{k:'topCatchNova',s,n:3,chave:'4',pontua:false}]});
+  assert.equal(seen.filter(r=>r.type==='point').length,1);
+  assert.ok(!JSON.stringify(seen).includes('PRIVATE'));
+  cmd('stop');const n=seen.length;frame(rank);assert.equal(seen.length,n);
+  assert.equal(ws.sent.length,2);
 });

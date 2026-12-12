@@ -84,6 +84,16 @@ Em **Planejar estoque**, escolha de 1 a 24 horas. A linha de reposição mostra 
 
 O ícone da extensão permite ajustar os limites de Ultra e Beast separadamente. Abra **Totais da sessão** para conferir gastos, reposições e o saldo fora da medição. Encerrar apaga a sessão atual. Use **Pausar** para guardar os totais.
 
+### Top Catch
+
+Em **Bolas → Top Catch**, abra **Limites da simulação** e confirme os valores. O padrão preserva 300 Ultra, limita a projeção a 100 por sessão e 20 por espécie e mira três pontos acima do 100º. Clique em **Simular rota**. O jogo continua sob seu controle. As automações nativas de gasto de bolas continuam independentes.
+
+O placar e a lista semanal são consultados a cada minuto enquanto a simulação está ativa. Só um ponto confirmado entra no placar. Leituras incompletas, de outra semana ou antigas suspendem a projeção. Os deslocamentos são hipotéticos. Uma trava de área ou de combate suspende a sugestão de troca. Os limites acompanham a queda de estoque de Ultra observada na sessão. Reposição e consumo simultâneos podem ocultar uso. Pause antes de iniciar uma nova sessão. Após recarregar, retome manualmente.
+
+A rota considera áreas de uma espécie com nível liberado, números nacionais 1 a 493, excluindo lendários e míticos. A chance usa a eficiência da Ultra informada pelo jogo e um degrau aproximado pela cadeia evolutiva. Não inclui bônus pessoais ou ajustes de formas. Para uma chance constante p em n tentativas independentes, a chance de um ponto é 1 − (1 − p)ⁿ. A projeção distribui o orçamento entre os alvos em ordem e para na primeira falha de esgotamento. A média projetada não altera o placar.
+
+A ordem privilegia a chance por bola. Se cada alvo tiver pelo menos três intervalos entre abates, a comparação considera o tempo médio medido, a espera de 10 segundos e XP como desempate. O histórico de velocidade é uma amostra da sessão e pode mudar ao trocar o time.
+
 ## PvP
 
 Abra **PvP** na Rotom Desk com a tabela mensal do jogo fechada. O painel busca seu PR mensal e a vaga premiada 2.000 a cada cinco minutos. Cada leitura tem um horário próprio. Use **Atualizar** para antecipar a consulta. Se você abrir a tabela do jogo, a busca automática pausa para respeitar sua navegação.

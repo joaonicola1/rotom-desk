@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Rotom Desk",
   "short_name": "Rotom Desk",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Painel para PokéIdle. Monte seu time, simule revendas, acompanhe preços, estoque de bolas e ranking PvP.",
   "permissions": [
     "storage",
@@ -25,6 +25,7 @@
       ],
       "js": [
         "src/global-market-protocol.js",
+        "src/capture/observer.js",
         "src/global-market-bridge.js"
       ],
       "run_at": "document_start",
@@ -39,6 +40,8 @@
         "src/local-seed.js",
         "src/account-history.js",
         "src/capture/metrics.js",
+        "src/capture/top-catch.js",
+        "src/capture/weekly-panel.js",
         "src/capture/page.js",
         "src/pvp/metrics.js",
         "src/pvp/panel.js",

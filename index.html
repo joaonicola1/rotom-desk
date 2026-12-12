@@ -498,6 +498,350 @@ if (typeof module !== 'undefined') module.exports = ShinyMetrics;
 
 </script>
 <script>
+'use strict';
+
+const TopCatch = (() => {
+  const defaults={reserve:300,limit:100,perTarget:20,buffer:3};
+  // Approximate capture tiers for ordinary single-species hunts, national dex 1–493.
+  // Derived from remaining evolution steps in the public species tables, 2026-12-12.
+  const low=new Set([1,4,7,10,13,16,29,32,41,43,60,63,66,69,74,92,111,116,147,152,155,158,172,173,174,175,179,187,239,240,246,252,255,258,263,265,270,273,280,293,298,304,328,355,363,374,387,390,393,396,403,406,440,443]);
+  const mid=new Set([2,5,8,11,14,17,19,21,23,25,27,30,33,35,37,39,42,44,46,48,50,52,54,56,58,61,64,67,70,72,75,77,79,81,84,86,88,90,93,95,96,98,100,102,104,109,112,113,114,117,118,120,123,125,126,129,133,137,138,140,148,153,156,159,161,163,165,167,170,176,177,180,183,188,191,194,204,209,215,216,218,220,223,228,231,236,238,247,253,256,259,261,264,266,268,271,274,276,278,281,283,285,287,290,294,299,300,305,307,309,315,316,318,320,322,325,329,331,333,339,341,343,345,347,349,353,356,360,361,364,366,371,375,388,391,394,397,399,401,404,408,410,412,415,418,420,422,425,427,431,433,434,436,438,439,444,446,447,449,451,453,456,458,459,489]);
+  const excluded=new Set([144,145,146,150,151,243,244,245,249,250,251,377,378,379,380,381,382,383,384,385,386,
+    480,481,482,483,484,485,486,487,488,489,490,491,492,493]);
+  const integer=n=>Number.isSafeInteger(n)&&n>=0;
+  function weekAt(now){
+    const d=new Date(now-3*3600000);
+    d.setUTCDate(d.getUTCDate()-d.getUTCDay());
+    return d.toISOString().slice(0,10);
+  }
+  function settings(raw={}){
+    const safe=(k,min,max)=>integer(raw[k])&&raw[k]>=min&&raw[k]<=max?raw[k]:defaults[k];
+    return {reserve:safe('reserve',0,999999),limit:safe('limit',1,1000),
+      perTarget:safe('perTarget',1,100),buffer:safe('buffer',1,20)};
+  }
+  function chance(id,c){
+    if(!integer(id)||id<1||id>493||excluded.has(id)||!(c.rate>0&&c.rate<255))return null;
+    const tier=low.has(id)?0:mid.has(id)?1:2;
+    const divisor=c.factors?.[tier]||[2.8669,3.5745,4.4681][tier];
+    const p=(c.base||.0075)*c.rate*1.4/divisor;
+    return Math.min(c.max||.1,Math.max(c.min||.003,p));
+  }
+  function newSession(week,stock){
+    return {week,spent:0,last:stock,byHunt:{},kills:{},point:null};
+  }
+  function observeStock(s,stock,hunt){
+    if(!integer(stock))return;
+    const cost=integer(s.last)?Math.max(0,s.last-stock):0;
+    s.last=stock;
+    if(!cost)return;
+    s.spent+=cost;
+    if(hunt)s.byHunt['@'+hunt]=(s.byHunt['@'+hunt]||0)+cost;
+  }
+  function recordKill(s,hunt,xp,now){
+    const k=s.kills['@'+hunt]??={at:0,ms:0,xp:0,n:0};
+    const ms=now-k.at;
+    if(k.at&&ms>=500&&ms<90000){k.ms+=ms;k.n++;k.xp+=integer(xp)?xp:0;}
+    k.at=now;
+  }
+  function point(s,list,event){
+    if(!list||list.week!==event.week||event.week!==s.week||list.ids.includes(event.id)||
+      !integer(event.id)||!event.id||!integer(event.score)||event.score<=list.score)return false;
+    if(event.score!==list.score+1){list.partial=true;return false;}
+    list.ids.push(event.id);list.score=event.score;
+    s.point={id:event.id,score:event.score};
+    return true;
+  }
+  // Distribution of balls spent on each successful prefix of the route.
+  // A failure at the per-species cap stops the run. No simulated points enter the real score.
+  function simulate(rows,budget,goal){
+    let prev=new Float64Array(budget+1),expected=0,reach=goal?0:1;
+    prev[0]=1;
+    for(let i=0;i<Math.min(goal,budget,rows.length);i++){
+      const {p,cap}=rows[i],next=new Float64Array(budget+1);
+      const tail=(1-p)**cap;
+      let mass=0;
+      for(let n=i+1;n<=budget;n++){
+        const expired=n>cap?prev[n-1-cap]*p*tail:0;
+        next[n]=Math.max(0,prev[n-1]*p+next[n-1]*(1-p)-expired);
+        mass+=next[n];
+      }
+      expected+=mass;
+      if(i+1===goal)reach=Math.min(1,mass);
+      if(mass<1e-12)break;
+      prev=next;
+    }
+    return {expected,reach};
+  }
+  function plan({now,session:s,config,stock,list,rank,status,catalog}){
+    const cfg=settings(config);
+    const result={rows:[],budget:integer(stock)?Math.max(0,Math.min(stock-cfg.reserve,cfg.limit-s.spent)):0};
+    const pause=reason=>({...result,reason});
+    if(s.week!==weekAt(now))return pause('Virada semanal. Inicie outra sessão.');
+    if(!list||list.week!==s.week||list.partial||now-list.at>120000)return pause('Aguardando a lista semanal completa.');
+    if(!rank||rank.week!==s.week||!integer(rank.cut))return pause('Corte indisponível. Aguardando o 100º colocado.');
+    if(now-rank.at>120000)return pause('Ranking desatualizado. Aguardando leitura.');
+    result.goal=rank.cut+cfg.buffer;
+    result.gap=Math.max(0,result.goal-list.score);
+    if(!result.gap)return pause('Meta atingida. Acompanhando o corte.');
+    if(!integer(stock))return pause('Aguardando estoque de Ultra.');
+    if(!result.budget)return pause('Limite de Ultra ou reserva atingida.');
+    if(!catalog?.rate||!status?.level)return pause('Aguardando catálogo e nível do treinador.');
+    const seen=new Set(list.ids);
+    const best=new Map(),bySpecies=new Map();
+    for(const h of catalog.hunts){
+      bySpecies.set(h.id,(bySpecies.get(h.id)||0)+(s.byHunt['@'+h.slug]||0));
+    }
+    for(const h of catalog.hunts){
+      const p=chance(h.id,catalog);
+      if(!p||p>1||seen.has(h.id)||h.level>status.level||!h.slug)continue;
+      const used=bySpecies.get(h.id)||0;
+      if(h.slug===status.hunt&&used>=cfg.perTarget)return pause('Limite por alvo atingido sem novo ponto.');
+      const cap=Math.min(result.budget,cfg.perTarget-used);
+      if(cap<1)continue;
+      const probability=1-(1-p)**cap;
+      const k=s.kills['@'+h.slug];
+      const sampled=k?.n>=3;
+      const seconds=sampled?Math.max(1.2,k.ms/k.n/1000):null;
+      const xp=sampled?k.xp*3600000/k.ms:0;
+      const row={...h,p,cap,probability,seconds,xp};
+      if(!best.has(h.id)||best.get(h.id).level>h.level)best.set(h.id,row);
+    }
+    const rows=[...best.values()];
+    // Use comparable speed samples only. The fallback makes no time claim.
+    const measured=rows.length>0&&rows.every(r=>r.seconds!=null);
+    const score=r=>measured?r.probability/(10+r.seconds*r.probability/r.p):r.p;
+    rows.sort((a,b)=>score(b)-score(a)||b.probability-a.probability||b.xp-a.xp||a.level-b.level||a.id-b.id);
+    if(!rows.length)return pause('Nenhuma hunt compatível entre as espécies mapeadas.');
+    Object.assign(result,{rows,measured,...simulate(rows,result.budget,result.gap)});
+    if(status.special||!status.hunt)return pause('Fora de uma hunt comum. Troca suspensa.');
+    if(!status.at||now-status.at>10000)return pause('Sem confirmação recente de combate.');
+    if(!Number.isFinite(status.areaUntil)||!Number.isFinite(status.combatUntil)||
+      Math.max(status.areaUntil,status.combatUntil)>now)return pause('Aguardando liberação de combate e área.');
+    result.suggestion=status.hunt===rows[0].slug?'Manter a hunt atual':
+      (s.point?.score===list.score?'Após o ponto, iria para ':'Começaria por ')+rows[0].name;
+    return result;
+  }
+  return {weekAt,settings,chance,newSession,observeStock,recordKill,point,simulate,plan};
+})();
+if(typeof module!=='undefined')module.exports=TopCatch;
+</script>
+<script>
+'use strict';
+
+const WeeklyPanel=(()=>{
+  const controls=[['reserve','Reserva Ultra',0,999999],['limit','Por sessão',1,1000],
+    ['perTarget','Por espécie',1,100],['buffer','Folga no corte',1,20]];
+  const markup=`
+    <div class="tabs" id="ball-tabs">
+      <button aria-pressed="true" id="stock-tab">Estoque</button>
+      <button aria-pressed="false" id="weekly-tab">Top Catch</button>
+    </div>
+    <section id="weekly" hidden aria-label="Top Catch semanal">
+      <div class="screen">
+        <div class="line">TOP 100 · SIMULAÇÃO</div>
+        <div id="tc-score"><div><small>Espécies</small><b id="tc-me">—</b></div>
+          <div><small>100º lugar</small><b id="tc-cut">—</b></div>
+          <div><small>Meta</small><b id="tc-goal">—</b></div></div>
+        <small id="tc-gap">Aguardando leitura</small>
+      </div>
+      <p id="tc-time" class="note"></p>
+      <div class="actions"><button id="tc-start" class="action">Simular rota</button>
+        <button id="tc-reset" hidden>Nova sessão</button></div>
+      <p id="tc-action" role="status"></p>
+      <div class="note" id="tc-budget"></div>
+      <p id="tc-forecast" class="note"></p>
+      <table id="tc-route" hidden><thead><tr><th>Próximos alvos</th><th>Ultra</th><th>Chance</th></tr></thead><tbody></tbody></table>
+      <p class="note" id="tc-basis"></p>
+      <details id="tc-options"><summary>Limites da simulação</summary>
+        <div id="tc-fields">${controls.map(([k,label,min,max])=>'<label>'+label+'<input type="number" min="'+min+'" max="'+max+'" id="tc-'+k+'" value="'+TopCatch.settings()[k]+'"></label>').join('')}</div>
+        <button id="tc-save">Aplicar limites</button><span id="tc-saved" class="note"></span>
+      </details>
+      <details><summary>Como funciona?</summary>
+        <p class="note">Consulta o placar e as capturas do jogo a cada minuto enquanto ativa, inclusive com a aba recolhida. Apenas o jogo confirma pontos. A simulação para se esgotar o teto de um alvo e usa somente Ultra Balls fictícias.</p>
+        <p class="note">Cada chance estima ao menos uma captura com o limite da linha, se houver saldo. Considera tentativas independentes, sem bônus, em hunts simples da Pokédex 1–493. A velocidade entra com três intervalos de abate por alvo. A rota pode mudar com novos dados.</p>
+        <p class="note">O consumo observado durante a sessão reduz o orçamento. Reposições simultâneas podem ocultar gasto. Os limites da projeção não controlam a automação do jogo. Nenhuma troca ou compra é executada.</p>
+      </details>
+    </section>`;
+  const css=`
+    #tc-score{display:grid;grid-template-columns:repeat(3,1fr);margin:7px 0;font-variant-numeric:tabular-nums}
+    #tc-score div+div{border-left:1px solid #42745e70;padding-left:10px}
+    #tc-score b{display:block;font-size:21px}
+    #tc-fields{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:8px 0}
+    #tc-fields label{min-width:0;color:var(--muted);font-size:12px}
+    #tc-fields input{display:block;width:100%}
+    #tc-action{font-weight:bold;color:#ffe3a0}
+    #tc-route tbody tr:first-child{background:var(--slot)}
+    #tc-route tbody th{color:#ffedcf;overflow-wrap:anywhere}
+    #tc-route tbody tr:first-child th{color:#b5ecb7;font-weight:bold}
+    #tc-saved{padding-left:6px}`;
+  const pct=n=>n>0&&n<.001?'<0,1%':(100*n).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
+  function create(){
+    let card,key,session,config=TopCatch.settings(),list,rank,catalog,status,run=false,loading=false;
+    let stock=null,connected=false,lastRead=0,lastPaint='',notice='',serial=0;
+    const $=id=>card?.querySelector('#'+id);
+    const request=value=>window.dispatchEvent(new CustomEvent('feira-lab:weekly-read',{detail:value}));
+    const save=()=>key&&!loading&&chrome.storage.local.set({[key]:{session,config}}).catch(()=>{notice='Falha ao salvar a sessão.';});
+    function clear(){
+      list=rank=status=catalog=null;
+      lastRead=0;connected=false;lastPaint='';
+    }
+    function stop(reason){
+      if(run)request('stop');
+      run=false;clear();notice=reason;
+    }
+    function fields(){
+      if(!card)return;
+      for(const [k] of controls)$('tc-'+k).value=config[k];
+      $('tc-saved').textContent='';
+    }
+    async function account(name){
+      const token=++serial;
+      stop('');session=null;config=TopCatch.settings();
+      key=name?'rotom:weekly:v1:'+encodeURIComponent(name.toLowerCase()):null;
+      loading=!!key;fields();paint();
+      if(!key)return;
+      try{
+        const saved=(await chrome.storage.local.get(key))[key];
+        if(token!==serial)return;
+        config=TopCatch.settings(saved?.config);
+        const s=saved?.session;
+        if(s?.week===TopCatch.weekAt(Date.now())&&Number.isSafeInteger(s.spent)&&s.spent>=0&&s.byHunt&&s.kills){
+          session=s;session.last=null;
+          for(const row of Object.values(s.kills))row.at=0;
+        }
+      }catch{notice='Leitura indisponível. Confira o armazenamento.';}
+      if(token===serial){loading=false;fields();paint();}
+    }
+    function handle(event){
+      if(!run)return;
+      let packet;
+      try{packet=JSON.parse(event.detail);}catch{return;}
+      const {type,data:d}=packet||{};
+      const now=Date.now();
+      if(type==='reset'){stop('Troca de conta. Sessão pausada.');paint();return;}
+      if(type==='offline'){clear();notice='Sem conexão com o jogo.';paint();return;}
+      if(!d||typeof d!=='object')return;
+      if(type==='catalog'&&Array.isArray(d.hunts)){
+        catalog=d;connected=true;notice='';
+      }else if(type==='status'){
+        status=d;
+      }else if(type==='rank'){
+        rank={...d,at:now};
+      }else if(type==='list'&&d.week===session.week&&Array.isArray(d.ids)&&Number.isSafeInteger(d.score)){
+        if(list && d.score<list.score)return;
+        list={...d,at:now,partial:!d.initial&&new Set(d.ids).size!==d.score};
+      }else if(type==='point'){
+        if(TopCatch.point(session,list,d))save();
+      }else if(type==='ko'&&typeof d.hunt==='string'){
+        TopCatch.recordKill(session,d.hunt,d.xp,now);
+        return;
+      }
+      paint();
+    }
+    window.addEventListener('feira-lab:weekly-result',handle);
+    window.addEventListener('feira-lab:bridge-status',event=>{
+      if(!run)return;
+      let state;
+      try{state=JSON.parse(event.detail).state;}catch{return;}
+      if(state==='disconnected'||state==='error'){clear();notice='Sem conexão. Aguardando o jogo.';paint();}
+      if(state==='ready'){lastRead=0;tick(stock);}
+    });
+    function tick(current){
+      stock=current?.Ultra??null;
+      const now=Date.now();
+      if(run&&session.week!==TopCatch.weekAt(now)){
+        stop('Semana encerrada. Inicie outra sessão.');session=null;save();
+      }
+      if(run){
+        if(stock!==null&&stock!==session.last){
+          TopCatch.observeStock(session,stock,status?.hunt);
+          save();
+        }
+        if(!lastRead||now-lastRead>=61000){
+          lastRead=now;
+          request('refresh');
+          save();
+        }
+      }
+      paint();
+    }
+    function start(){
+      if(run){stop('Simulação pausada.');save();paint();return;}
+      if(loading||!key||stock===null)return;
+      const week=TopCatch.weekAt(Date.now());
+      if(session?.week!==week)session=TopCatch.newSession(week,stock);
+      session.last=stock;notice='';run=true;tick({Ultra:stock});
+    }
+    function bind(el){
+      card=el;
+      const tab=weekly=>{
+        $('weekly').hidden=!weekly;$('stock-panel').hidden=weekly;
+        $('stock-tab').setAttribute('aria-pressed',String(!weekly));
+        $('weekly-tab').setAttribute('aria-pressed',String(weekly));
+        paint();
+      };
+      $('weekly-tab').onclick=()=>tab(true);
+      $('stock-tab').onclick=()=>tab(false);
+      $('tc-start').onclick=start;
+      $('tc-reset').onclick=()=>{if(!run){session=null;notice='Orçamento reiniciado.';save();paint();}};
+      $('tc-save').onclick=()=>{
+        if(loading||!key)return;
+        const next={};
+        for(const [k] of controls){
+          const input=$('tc-'+k);
+          input.required=true;
+          if(!input.reportValidity())return;
+          next[k]=input.valueAsNumber;
+        }
+        config=TopCatch.settings(next);save();paint();
+        $('tc-saved').textContent='Aplicados';
+      };
+      fields();paint();
+    }
+    function paint(){
+      if(!card||card.hidden||$('weekly').hidden)return;
+      const now=Date.now();
+      const plan=run?TopCatch.plan({session,config,stock,list,rank,catalog,status,now}):null;
+      const valid=rank?.week===session?.week && rank && now-rank.at<=120000;
+      const text=(id,value)=>{const el=$('tc-'+id);const s=String(value??'—');if(el.textContent!==s)el.textContent=s;};
+      text('me',list?.score);text('cut',valid?rank.cut:null);text('goal',plan?.goal);
+      text('gap',plan?.gap!=null?(plan.gap?'Faltam '+plan.gap+' espécies':'Meta atingida')+
+        (valid&&rank.position?' · '+rank.position+'º no ranking':''):'Semana até sábado · 23h59 BRT');
+      text('time',rank?'Ranking lido há '+Math.max(0,Math.floor((now-rank.at)/1000))+' s'+(valid?'':' · conferir atualização'):
+        'Leitura opcional · nenhuma bola será lançada');
+      text('start',run?'Pausar simulação':session?'Retomar simulação':'Simular rota');
+      $('tc-start').disabled=!run&&(loading||!key||stock===null);
+      $('tc-reset').hidden=run||!session;
+      $('tc-action').textContent=notice||(!run?'Planeje sua rota para o Top 100.':!connected?
+        'Aguardando o jogo e o catálogo de hunts.':plan.reason||plan.suggestion);
+      const budget=plan?.budget??Math.max(0,Math.min(config.limit-(session?.spent||0),(stock??0)-config.reserve));
+      text('budget',stock==null?'Aguardando estoque.':'Até '+budget+' Ultra · reserva '+config.reserve+' · '+(session?.spent||0)+' usadas na sessão');
+      const rows=plan?.rows||[];
+      text('forecast',rows.length?'Média de '+plan.expected.toLocaleString('pt-BR',{maximumFractionDigits:2})+
+        ' pts · '+pct(plan.reach)+' de alcançar a meta nesta rota':'');
+      const table=$('tc-route');
+      table.hidden=!rows.length;
+      const preview=rows.slice(0,Math.min(5,plan?.gap||0));
+      const tag=JSON.stringify(preview);
+      if(tag!==lastPaint){
+        const body=table.querySelector('tbody');body.replaceChildren();
+        for(const r of preview){
+          const tr=body.insertRow();
+          const th=document.createElement('th');th.scope='row';th.textContent=r.name;tr.append(th);
+          tr.insertCell().textContent='≤ '+r.cap;
+          tr.insertCell().textContent=pct(r.probability);
+        }
+        lastPaint=tag;
+      }
+      text('basis',rows.length?(plan.measured?'Por tempo de abate observado':'Por chance estimada por Ultra')+
+        ' · '+rows.length+' alvos elegíveis · sem bônus.':'');
+    }
+    return {account,bind,tick};
+  }
+  return {markup,css,create};
+})();
+</script>
+<script>
 (() => {
   'use strict';
   if (window.__shinySwapMeter) return;
@@ -511,6 +855,7 @@ if (typeof module !== 'undefined') module.exports = ShinyMetrics;
     return hours ? hours + 'h ' + (minutes % 60) + 'm' : minutes + 'm';
   };
   let config = { selo:true, alertaEstoque:300, alertaBeast:10 };
+  const weekly=WeeklyPanel.create();
   let loading=false;
   let nick = null;
   let storageKey = null;
@@ -563,7 +908,7 @@ if (typeof module !== 'undefined') module.exports = ShinyMetrics;
     root.id = document.getElementById('shiny-swap-meter') ? 'rotom-capture' : 'shiny-swap-meter';
     const shadow = root.attachShadow({ mode: 'closed' });
     shadow.innerHTML = `
-      <style>${PiTools.css}
+      <style>${PiTools.css}${WeeklyPanel.css}
       table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums}
       td,th{border-bottom:1px solid var(--edge);padding:6px 2px}
       th:first-child{text-align:left;color:var(--muted);font-weight:normal}
@@ -581,6 +926,8 @@ if (typeof module !== 'undefined') module.exports = ShinyMetrics;
       <section class="panel" id="card" hidden aria-label="Medição de bolas">
         <div class="head">Rotom Desk <small>Bolas</small><button id="close" aria-label="Fechar">×</button></div>
         <div class="inside">
+          ${WeeklyPanel.markup}
+          <div id="stock-panel">
           <div class="pair screen"><div data-sprite="ultra"><small>Ultra Ball</small><b id="ultra">—</b></div><div data-sprite="beast"><small>Beast Ball</small><b id="beast">—</b></div></div>
           <p id="state" class="small"></p>
           <p id="alert-line" class="bad" hidden></p>
@@ -598,10 +945,12 @@ if (typeof module !== 'undefined') module.exports = ShinyMetrics;
             <p class="note" id="detail"></p><button id="stop">Encerrar medição</button>
           </details>
           <details><summary>Como é calculado?</summary><p class="note">A previsão considera apenas o tempo ativo e o gasto observado. A reposição sugerida cobre o período escolhido no ritmo atual, sem reserva. Pausas, página oculta e intervalos maiores que 15 s ficam fora do ritmo. Uma reposição simultânea pode esconder o gasto. Nenhuma compra é feita.</p></details>
+          </div>
         </div>
       </section>`;
     pill = shadow.querySelector('#toggle');
     card = shadow.querySelector('#card');
+    weekly.bind(card);
     pill.addEventListener('click', () => {
       card.hidden = !card.hidden;
       pill.setAttribute('aria-expanded', String(!card.hidden));
@@ -632,6 +981,7 @@ if (typeof module !== 'undefined') module.exports = ShinyMetrics;
     if (name === nick) return;
     const token = ++loadingToken;
     nick = name;
+    void weekly.account(name);
     storageKey = name ? accountStorageKey(name) : null;
     session = null;
     manualStatus = '';
@@ -739,6 +1089,7 @@ if (typeof module !== 'undefined') module.exports = ShinyMetrics;
   };
   function render(stock) {
     ensureView();
+    weekly.tick(stock);
     if (!root || !pill || !card) return;
     const now = Date.now(), $=id=>card.querySelector('#'+id);
     const limits = {Ultra:config.alertaEstoque,Beast:config.alertaBeast};
@@ -5306,6 +5657,17 @@ if(typeof module!=='undefined') module.exports=globalThis.RotomPicker;
 
 </script>
 <script>
+// Fictional weekly race for the offline preview only.
+window.addEventListener('feira-lab:weekly-read',event=>{
+ if(event.detail!=='refresh')return;
+ const send=(type,data)=>window.dispatchEvent(new CustomEvent('feira-lab:weekly-result',{detail:JSON.stringify({type,data})}));
+ const at=Date.now(),week=TopCatch.weekAt(at);
+ send('catalog',{rate:5,hunts:[[1,'Bulbasaur'],[4,'Charmander'],[7,'Squirtle'],[10,'Caterpie'],[74,'Geodude']]
+  .map(([id,name])=>({id,slug:name,name,level:20}))});
+ send('status',{level:500,hunt:'Onix',at,combatUntil:at+3000,areaUntil:at+5000});
+ send('list',{week,score:87,ids:Array.from({length:87},(_,i)=>100+i)});
+ send('rank',{week,cut:89,position:null});
+});
 function show(id){
  const el=document.querySelector('[data-rotom-tool="'+id+'"]');
  const button=el?.shadowRoot?.querySelector('#toggle');

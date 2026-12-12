@@ -71,6 +71,7 @@ O [normalizador](extension/src/global-market-protocol.js) agora reconhece o mult
 | --- | --- | --- |
 | Guia | Elenco informado, tipos e rivais | Composição de até cinco Pokémon, duelos de treino e alertas de preços |
 | Feira | Anúncios e vendas públicas em Coins | Teto de entrada, sorteio e resultado virtual após custos |
+| Top Catch | Espécies da semana, corte do Top 100 e estoque de Ultra | [Rota simulada](docs/img/top-catch.png) com limites por espécie e sessão |
 | Bolas | Quedas e reposições de estoque durante a medição | Consumo por hora visível e autonomia por tipo de bola |
 | PvP | PR mensal, vaga 2.000 e partidas do Tracker | Distância até o corte, meta diária e desempenho por período |
 
