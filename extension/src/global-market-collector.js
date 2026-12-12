@@ -59,21 +59,25 @@
   function schedule(delay = MIN_MS) {
     clearTimeout(timer); timer = setTimeout(runNext, Math.max(MIN_MS, delay));
   }
-  function taskKey(t) { return t.kind === 'pokemon-page' ? `${t.currency}:${t.page}` : t.kind === 'item-page' ? `item:${t.itemId}:${t.currency}` : t.kind === 'history-page' ? `history:${t.type}:${t.page}` : t.kind; }
-  function taskLabel(t) { return t.kind === 'pokemon-page' ? `Pokémon ${t.currency}, página ${t.page + 1}` : t.kind === 'history-page' ? `Vendas ${t.type}, página ${t.page + 1}` : t.kind === 'items-catalog' ? 'Catálogo de itens' : `Item ${t.itemId} ${t.currency}`; }
+  function taskKey(t) { return t.kind === 'pokemon-page' ? `${t.currency}:${t.page}` : t.kind === 'item-page' ? `item:${t.itemId}:${t.currency}` : t.kind === 'history-page' ? `history:${t.currency}:${t.type}:${t.page}:${t.seq}` : t.kind; }
+  function taskLabel(t) { return t.kind === 'pokemon-page' ? `Pokémon ${t.currency}, página ${t.page + 1}` : t.kind === 'history-page' ? `Vendas ${t.type} · ${Protocol.currencyLabel(t.currency)}, página ${t.page + 1}` : t.kind === 'items-catalog' ? 'Catálogo de itens' : `Item ${t.itemId} ${t.currency}`; }
+  // Keep legacy gold keys intact. Each feed has its own pagination and rechecks.
+  const feedKey=(type,currency)=>currency==='orb'?type+'Orb':type;
   function historyTask(resumeTask) {
     const cursorBefore = { typeCursor: history.typeCursor, pages: { ...history.pages },
       started: { ...history.started }, recheckNext: { ...history.recheckNext } };
-    const type = ['pokemon','item'][history.typeCursor++ % 2];
-    const { page, recheck } = Protocol.nextHistoryPage(history, type);
+    const slot=history.typeCursor++ % 4;
+    const type=slot%2?'item':'pokemon',currency=slot<2?'gold':'orb';
+    const { page, recheck } = Protocol.nextHistoryPage(history, feedKey(type,currency));
     history.seq = Math.min(0, Number(history.seq) || 0) - 1;
-    return { kind: 'history-page', type, currency: 'gold', page, seq: history.seq, recheck, cursorBefore, resumeTask };
+    return { kind: 'history-page', type, currency, page, seq: history.seq, recheck, cursorBefore, resumeTask };
   }
   async function storeSales(data) {
     const now = Date.now(), batch = {}, added = [], next = { ...history, recent:[...(history.recent||[])], ids: [...history.ids] };
     for (const sale of data.rows || []) {
       if (!sale.saleId && !sale.fingerprint) continue;
-      const identity = sale.saleId ? `id:${sale.saleId}` : `fp:${sale.fingerprint}`;
+      if(sale.currency!==data.currency||sale.kind!==data.type)continue;
+      const identity = (sale.currency==='Gemas'?'orb:':'')+(sale.saleId ? `id:${sale.saleId}` : `fp:${sale.fingerprint}`);
       const key = HISTORY_RECORD_PREFIX + await digest(identity);
       const id = key.slice(HISTORY_RECORD_PREFIX.length);
       if (history.ids.includes(id) || added.includes(id)) { next.duplicates++; continue; }
@@ -98,7 +102,7 @@
   function recentSale(list, row) {
     const sale=Protocol.normalizeSale(row);
     if (list.length===6 && sale.at<=list[5].at) return;
-    list.push({at:sale.at,kind:sale.kind, name:sale.itemName || sale.pokemon?.species || 'Pokémon',
+    list.push({at:sale.at,currency:sale.currency,kind:sale.kind, name:sale.itemName || sale.pokemon?.species || 'Pokémon',
       quantity:sale.quantity, unitPrice:sale.unitPrice, gross:sale.gross});
     list.sort((a,b)=>b.at-a.at); list.length=Math.min(list.length,6);
   }
@@ -333,6 +337,7 @@
   function skipFailedTask(failedTask) {
     if (failedTask.kind === 'history-page') {
       restoreHistoryCursor(failedTask);
+      history.typeCursor++; // A failed feed must not block the other three.
       history.errors++; void set({ [HISTORY_INDEX_KEY]: history });
       return failedTask.resumeTask || firstTask();
     }
@@ -356,12 +361,13 @@
 
   function nextTask(done, data) {
     if (done.kind === 'history-page') {
+      const feed=feedKey(done.type,done.currency);
       const noMore = data.temMais === false || (data.temMais == null && data.rowCount === 0);
       if (done.recheck) {
-        if (noMore) { history.pages[done.type] = 0; history.started[done.type] = false; }
+        if (noMore) { history.pages[feed] = 0; history.started[feed] = false; }
       } else if (noMore) {
-        history.pages[done.type] = 0; history.started[done.type] = false; history.recheckNext[done.type] = false;
-      } else history.pages[done.type] = Number(done.page) + 1;
+        history.pages[feed] = 0; history.started[feed] = false; history.recheckNext[feed] = false;
+      } else history.pages[feed] = Number(done.page) + 1;
       history.pagesRead = Math.max(history.pagesRead, 0);
       const resume = done.resumeTask || firstTask();
       history.turns = 0;
@@ -502,6 +508,8 @@
         task = task.resumeTask || firstTask(); index.cursor = task; await saveIndex();
         setState('histórico pausado', 'Consulta em andamento ignorada após a pausa do histórico.'); schedule(MIN_MS); return;
       }
+      if (task.kind==='history-page' && (data.kind!==task.kind || data.seq!==task.seq ||
+          data.type!==task.type || data.currency!==Protocol.currencyLabel(task.currency)))throw Error('Página de vendas divergente.');
       if (data.kind === 'history-page') await storeSales(data);
       else await storeRows(data, task);
       if (data.kind === 'pokemon-page' || data.kind === 'item-page')
@@ -530,6 +538,7 @@
           setState('histórico pausado: limite', `${message} A coleta de ofertas continua.`);
           task = task.resumeTask || firstTask(); index.cursor = task; await saveIndex().catch(() => {});
         } else {
+          history.typeCursor++;
           const failed = task; task = failed.resumeTask || firstTask(); index.cursor = task;
           await set({ [HISTORY_INDEX_KEY]: history, [INDEX_KEY]: index }).catch(() => {});
           setState('histórico adiado', `${message} Coleta de ofertas retomada; haverá nova tentativa no ciclo posterior.`);
@@ -597,7 +606,7 @@
     const rows = [];
     for (let at = 0; at < history.ids.length; at += 250) {
       const got = await get(history.ids.slice(at, at + 250).map(id => HISTORY_RECORD_PREFIX + id));
-      for (const row of Object.values(got)) if (row && row.currency === 'Coins' && ['pokemon','item'].includes(row.kind)) rows.push(Protocol.normalizeSale(row));
+      for (const row of Object.values(got)) if (row && ['Coins','Gemas'].includes(row.currency) && ['pokemon','item'].includes(row.kind)) rows.push(Protocol.normalizeSale(row));
     }
     return rows.sort((a,b) => a.at - b.at);
   }

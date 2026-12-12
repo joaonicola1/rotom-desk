@@ -64,13 +64,13 @@ test('bridge refuses other origins, malformed tasks, and trading protocol shapes
   assert.equal(valid.sent.length, 0);
 });
 
-test('bridge allows only a sequenced public global-history read and matching response', () => {
+for(const currency of ['gold','orb'])test('sequenced public history · '+currency, () => {
   const window = setupBridge(), socket = new window.WebSocket('wss://pokeidle.io'), seen = [];
   socket.dispatchEvent(new Event('open'));
   window.addEventListener('feira-lab:market-result', event => seen.push(JSON.parse(event.detail)));
-  const task = { kind: 'history-page', type: 'item', currency: 'gold', page: 3, seq: -1 };
+  const task = { kind: 'history-page', type: 'item', currency, page: 3, seq: -1 };
   window.dispatchEvent(new DetailEvent('feira-lab:global-task', { detail: JSON.stringify(task) }));
-  assert.deepEqual(JSON.parse(socket.sent[0]), { t: 'market.historicoGlobal', pagina: 3, seq: -1, tipo: 'item', moeda: 'gold' });
+  assert.deepEqual(JSON.parse(socket.sent[0]), { t: 'market.historicoGlobal', pagina: 3, seq: -1, tipo: 'item', moeda: currency });
   socket.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ t: 'market.historicoGlobal', aba: 'historicoGlobal', pagina: 2, seq: -1, linhas: [] }) }));
   assert.equal(seen.length, 0, 'wrong page is ignored');
   socket.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ t: 'market.historicoGlobal', aba: 'historicoGlobal', pagina: 3, seq: -1, temMais: false, linhas: [] }) }));

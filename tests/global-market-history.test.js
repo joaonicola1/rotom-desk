@@ -31,7 +31,7 @@ function setup(values) {
   return {collector,window,timers,emitted};
 }
 
-for (const migrated of [true,false]) test((migrated?'migrated':'explicit')+' history persists sanitized sales and resumes the offer cursor', async () => {
+for(const currency of ['gold','orb'])for (const migrated of [true,false]) test(currency+(migrated?'migrated':'explicit')+' history persists sanitized sales and resumes the offer cursor', async () => {
   const values = {
     'feiraLab:global-enabled': true,
     'feiraLab:history-enabled': true,
@@ -39,7 +39,7 @@ for (const migrated of [true,false]) test((migrated?'migrated':'explicit')+' his
       turns: 0, pagesRead: 0, errors: 0, gaps: 0, noId: 0, duplicates: 0, bytes: 0,
       enabled: true, typeCursor: 1, started: { pokemon: true, item: false }, recheckNext: { pokemon: true, item: false } },
     'feira-lab:global:v1:index': { ids: [], species: {}, pages: {}, itemIds: [], warmupDone: true,
-      cursor: { kind: 'history-page', type: 'pokemon', currency: 'gold', page: 0, seq: -5,
+      cursor: { kind: 'history-page', type: 'pokemon', currency, page: 0, seq: -5,
         recheck: true, cursorBefore: { typeCursor: 1, pages: { pokemon: 1, item: 0 },
           started: { pokemon: true, item: false }, recheckNext: { pokemon: true, item: false } },
         resumeTask: { kind: 'pokemon-page', currency: 'gold', page: 9 } } },
@@ -55,7 +55,7 @@ for (const migrated of [true,false]) test((migrated?'migrated':'explicit')+' his
   assert.equal(task.seq, -5);
   const sale = Protocol.sanitizeResponse(task, { t: 'market.historicoGlobal', aba: 'historicoGlobal',
     pagina: 0, seq: -5, total: 1, porPagina: 30, temMais: false,
-    linhas: [{ tipo: 'pokemon', em: Math.floor(Date.now()/1000), moeda: 'gold', bruto: 500, qtd: 1,
+    linhas: [{ tipo: 'pokemon', em: Math.floor(Date.now()/1000), moeda: currency, bruto: 500, qtd: 1,
       comprador: 'PRIVATE BUYER', vendedor: 'PRIVATE SELLER', ficha: { nome: 'Garchomp', speciesId: 445,
         level: 100, potencia: 3, iv: 120, nota: 3.5, quality: 1.7 } }] });
   window.dispatchEvent(new DetailEvent('feira-lab:market-result', { detail: JSON.stringify({ task, data: sale, receivedAt: Date.now() }) }));
@@ -63,6 +63,11 @@ for (const migrated of [true,false]) test((migrated?'migrated':'explicit')+' his
   const rows = await collector.exportHistoryRows();
   assert.equal(rows.length, 1);
   assert.equal(rows[0].kind, 'pokemon');
+  assert.equal(rows[0].currency,currency==='orb'?'Gemas':'Coins');
+  if(currency==='orb'){
+    assert.equal(values['feira-lab:history:v1:index'].pages.pokemonOrb,0);
+    assert.equal(values['feira-lab:history:v1:index'].pages.pokemon,1);
+  }
   assert.equal(JSON.stringify(values).includes('PRIVATE'), false);
   assert.equal(values['feira-lab:global:v1:index'].cursor.kind, 'pokemon-page');
   assert.equal(values['feira-lab:global:v1:index'].cursor.page, 9);

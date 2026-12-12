@@ -26,7 +26,7 @@ globalThis.__FeiraLabMarketProtocol = (() => {
     if (task.kind === 'items-catalog') return true;
     if (task.kind === 'item-page') return positive(task.itemId) !== null && currencies.has(task.currency);
     if (task.kind === 'history-page') return ['pokemon','item'].includes(task.type)
-      && task.currency === 'gold' && integer(task.page) !== null && task.page <= 100000
+      && currencies.has(task.currency) && integer(task.page) !== null && task.page <= 100000
       && Number.isSafeInteger(task.seq) && task.seq < 0;
     return false;
   }
@@ -46,7 +46,7 @@ globalThis.__FeiraLabMarketProtocol = (() => {
       read = { t: 'market.itens', elementos: [], categoria: '' };
     } else {
       if (task.kind === 'history-page') return { t: 'market.historicoGlobal', pagina: task.page,
-        seq: task.seq, tipo: task.type, moeda: 'gold' };
+        seq: task.seq, tipo: task.type, moeda: task.currency };
       read = { t: 'market.item', itemId: Number(task.itemId), moeda: task.currency };
     }
     return { t: 'market.atualizar', pedidos: [read] };
@@ -219,7 +219,7 @@ globalThis.__FeiraLabMarketProtocol = (() => {
         if (row.leilao === true || row.ficha?.leilao === true) return null;
         const rowCurrency = row.moeda ?? row.moedaId ?? response.moeda ?? response.moedaId;
         const currency = currencyLabel(rowCurrency);
-        if (currency !== 'Coins') return null;
+        if (currency !== currencyLabel(task.currency)) return null;
         const gross = positive(row.bruto);
         const quantityRaw = positive(row.qtd ?? row.quantidade);
         const quantity = quantityRaw ?? 1;
@@ -234,13 +234,13 @@ globalThis.__FeiraLabMarketProtocol = (() => {
         const saleId = /^\d{1,32}$/.test(rawSaleId) ? rawSaleId : null;
         if (task.type === 'pokemon' && !pokemon || task.type === 'item' && !itemId && !itemName) return null;
         const safe = { saleId, dedupMethod: saleId ? 'id-publico' : 'composicao', at,
-          kind: task.type, currency: 'Coins', gross, quantity, quantityInferred: quantityRaw === null,
+          kind: task.type, currency, gross, quantity, quantityInferred: quantityRaw === null,
           unitPrice: gross / quantity, pokemon, itemId, itemName };
         if (!saleId) safe.fingerprint = [safe.at,safe.kind,safe.gross,safe.quantity,safe.itemId,itemName,
           pokemon?.speciesId,pokemon?.species,pokemon?.level,pokemon?.power,pokemon?.ivTotal,pokemon?.note,pokemon?.quality].join('|');
         return normalizeSale(safe);
       }).filter(Boolean) : [];
-      return { kind: 'history-page', type: task.type, currency: 'Coins', page: Number(task.page),
+      return { kind: 'history-page', type: task.type, currency: currencyLabel(task.currency), page: Number(task.page),
         seq: task.seq, rows, temMais: typeof response.temMais === 'boolean' ? response.temMais : null,
         rowCount: Array.isArray(response.linhas) ? response.linhas.length : 0,
         total: positive(response.total) ?? null, perPage: positive(response.porPagina) ?? null };
@@ -262,14 +262,11 @@ globalThis.__FeiraLabMarketProtocol = (() => {
 
   function sanitizeHistoryPokemon(ficha) {
     if (!ficha || typeof ficha !== 'object') return null;
-    const out = { speciesId: positive(ficha.speciesId), species: text(ficha.nome, 80),
-      level: positive(ficha.level), power: positive(ficha.potencia),
-      ivTotal: positive(ficha.iv ?? ficha.ivTotal), individualIVs: safeIVs(ficha.ivs),
-      note: Number.isFinite(Number(ficha.nota)) ? Number(ficha.nota) : null,
-      quality: Number.isFinite(Number(ficha.quality ?? ficha.qualidade)) ? Number(ficha.quality ?? ficha.qualidade) : null,
-      shiny: typeof ficha.shiny === 'boolean' ? ficha.shiny : null,
-      tmElemental: text(ficha.tmElemental, 30), tmAoe: ficha.tmAoe ?? null,
-      refinement: Number.isFinite(Number(ficha.refinoTotal ?? ficha.refino)) ? Number(ficha.refinoTotal ?? ficha.refino) : null };
+    const line=sanitizeLine({id:'history',preco:1,ficha},null,'pokemon').pokemon;
+    const {speciesId,species,level,power,ivTotal,individualIVs,note,quality,shiny,
+      zState,zMove,tmElemental,aoeTm,aoeState,refinement,refinementState}=line;
+    const out={speciesId,species,level,power,ivTotal,individualIVs,note,quality,shiny,
+      zState,zMove,tmElemental,tmAoe:aoeTm,aoeState,refinement,refinementState};
     return out.speciesId || out.species ? out : null;
   }
 

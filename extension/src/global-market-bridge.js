@@ -114,7 +114,7 @@
     if (wait > 0) { emit('bridge-status', { state: 'rate-limited', retryInMs: wait }); return; }
     const request = C.buildRequest(task);
     const allowed = task.kind === 'history-page'
-      ? request?.t === 'market.historicoGlobal' && request.moeda === 'gold' && request.tipo === task.type
+      ? request?.t === 'market.historicoGlobal' && ['gold','orb'].includes(request.moeda) && request.moeda === task.currency && request.tipo === task.type
       : request?.t === 'market.atualizar' && Array.isArray(request.pedidos) && request.pedidos.length === 1;
     if (!allowed) return;
     // This bridge has no generic sender: only the fixed, public market read protocol above is reachable.

@@ -228,7 +228,7 @@
         </div>
         <div data-page="data" hidden>
           <h3>Mercado público</h3>
-          <div class="pair screen"><div data-sprite="feira"><small>Anúncios únicos</small><b id="pi-ads">—</b></div><div><small>Vendas em Coins</small><b id="pi-sales">—</b></div></div>
+          <div class="pair screen"><div data-sprite="feira"><small>Anúncios únicos</small><b id="pi-ads">—</b></div><div><small>Vendas concluídas</small><b id="pi-sales">—</b></div></div>
           <div id="pi-types" class="line"></div>
           <p id="pi-time" class="small"></p>
           <p class="small">Com a coleta ativa, Rotom consulta o mercado do PokéIdle periodicamente pela sessão do jogo, mesmo com o painel fechado. Dados no perfil local. Nenhuma compra real.</p>
@@ -236,7 +236,7 @@
           <label><input id="history-enabled" type="checkbox"> Vendas de Pokémon e itens</label>
           <p id="pi-health"></p>
           <div class="row"><button id="export-sales" class="action">Exportar vendas</button><button id="export">Anúncios e log</button></div>
-          <h3>Vendas recentes · Coins por unidade</h3><div id="recent"></div><details><summary>Detalhes da coleta</summary>
+          <h3>Vendas recentes · por unidade</h3><div id="recent"></div><details><summary>Detalhes da coleta</summary>
             <p id="history-status" class="small"></p><p id="global-status" class="small"></p>
             <p id="refresh-status" class="small"></p>
             <p class="small">Anúncios retirados não contam como venda. Vendas idênticas sem ID no mesmo instante podem ser agrupadas.</p>
@@ -671,16 +671,16 @@
     for(const r of h.recent||[]){
       const line=add(recent,'div','line');
       const name=add(line,'span','',r.name+(r.kind==='item'?' × '+num.format(r.quantity):''));
-      name.title=time.format(r.at)+' · Total '+money(r.gross);
-      add(line,'b','',unitPrice.format(r.unitPrice));
+      name.title=time.format(r.at)+' · Total '+num.format(r.gross)+' '+(r.currency||'Coins');
+      add(line,'b','',unitPrice.format(r.unitPrice)+' '+(r.currency||'Coins'));
     }
     if(!recent.childElementCount)add(recent,'p','small','Aguardando a primeira venda pública.');
-    if (historyNode) historyNode.textContent = `Vendas ${h.enabled ? 'ativa' : 'pausada'} · ${num.format(h.records || 0)} registros · ${num.format(h.pages || 0)} páginas · Poké pág. ${h.pageByType?.pokemon || 0}, itens pág. ${h.pageByType?.item || 0} · sem ID ${h.rowsWithoutId || 0} · duplicadas ${h.duplicates || 0} · lacunas ${h.gaps || 0} · erros ${h.errors || 0} · ${((h.bytes || 0) / 1048576).toFixed(1)} MB · última ${h.lastSuccessAt ? time.format(h.lastSuccessAt) : '—'}`;
+    if (historyNode) historyNode.textContent = `Vendas ${h.enabled ? 'ativa' : 'pausada'} · ${num.format(h.records || 0)} registros · ${num.format(h.pages || 0)} páginas · Páginas Pokémon/itens · Coins ${h.pageByType?.pokemon||0}/${h.pageByType?.item||0} · Gemas ${h.pageByType?.pokemonOrb||0}/${h.pageByType?.itemOrb||0} · sem ID ${h.rowsWithoutId || 0} · duplicadas ${h.duplicates || 0} · lacunas ${h.gaps || 0} · erros ${h.errors || 0} · ${((h.bytes || 0) / 1048576).toFixed(1)} MB · última ${h.lastSuccessAt ? time.format(h.lastSuccessAt) : '—'}`;
   }
 
   async function exportSales() {
     const rows = await GlobalCollector?.exportHistoryRows?.() || [];
-    const header = ['id_venda_publico','metodo_deduplicacao','data','tipo','moeda','preco_total_coins','quantidade','quantidade_inferida','preco_unitario_coins','pokemon_json','item_id','item_nome'];
+    const header = ['id_venda_publico','metodo_deduplicacao','data','tipo','moeda','preco_total','quantidade','quantidade_inferida','preco_unitario','pokemon_json','item_id','item_nome'];
     const quote = value => `"${String(value ?? '').replace(/"/g, '""')}"`;
     const lines = [header, ...rows.map(r => [r.saleId || '', r.dedupMethod || '', time.format(r.at), r.kind,
       r.currency, r.gross, r.quantity, r.quantityInferred, r.unitPrice,
