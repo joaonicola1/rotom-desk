@@ -1,4 +1,4 @@
-# Sniper de upgrades do PvP · Hubzy 2.0
+# Sniper de upgrades do PvP · Hubzy 2.1
 
 Em **Guia → Sniper de upgrades PvP**, use **Ler equipe do PvP**. A Rotom abre o tabuleiro por um instante e compara os cinco titulares dessa formação, inclusive os que estão na Coleção. As duas vagas de menor poder vêm marcadas. Confira a seleção antes de ativar.
 
@@ -8,6 +8,33 @@ Em **Guia → Sniper de upgrades PvP**, use **Ler equipe do PvP**. A Rotom abre 
 
 A opção escolhida fica salva neste perfil, por treinador, inclusive após recarregar. Uma nova instalação começa desligada. Para comprar, mantenha o jogo conectado, a aba visível, a coleta da Feira ligada e os menus do jogo fechados. A reposição libera a loja antes de iniciar outro lote quando há uma oportunidade a até 21 segundos da liberação. Pedidos pendentes precisam terminar primeiro. Pode abrir o PvP e ajustar os filtros do RMT quando houver uma oportunidade. Interagir com o jogo durante a conferência interrompe o fluxo.
 
+## Radar de upgrades
+
+Abra **Guia → Radar de upgrades** para comparar os anúncios em Coins da última hora. O painel usa os ajustes salvos do treinador atual. Consultar os cartões não autoriza compras.
+
+- **Farm** usa os cinco Pokémon visíveis na equipe de caça e os filtros próprios do radar. Confira níveis, cobertura, poder PvE quando calculável e saldo depois da troca.
+- **PvP** usa a última formação lida pelo sniper e as vagas autorizadas. Ative os avisos para habilitar esta análise. Se o time mudou, releia a equipe no sniper. As leituras mais recentes aparecem antes das marcadas como **Somente histórico**.
+- **Descartes** explica por que uma troca com ganho de poder ficou de fora. Por exemplo, trocar um atacante pode aumentar o poder em 16% e reduzir a cobertura para 17/18. Expanda o cartão para conferir as outras vagas. Também aparecem fichas sem estimativa que cabem no saldo e atingem o nível da menor vaga. Os motivos são recalculados com os filtros atuais. O histórico do sniper registra as tentativas efetivas.
+
+Uma venda posterior com os mesmos atributos, seis IVs, preço e moeda oculta a oferta até uma nova leitura. A disponibilidade precisa ser conferida no jogo.
+
+### Preço e recomendação
+
+O radar compara a ficha com vendas em Coins dos últimos 14 dias. A mediana ponderada exige ao menos cinco vendas em três minutos distintos, com uma nas últimas 72 horas. Preços muito dispersos podem impedir a estimativa. Confira o tamanho da amostra e a confiança no cartão.
+
+- **Dispensável** indica uma restrição da equipe, ganho insuficiente, ficha sem estimativa ou estado incerto.
+- **Caro** indica uma troca que passa nos critérios do time, mas supera o saldo, o teto ou fica mais de 10% acima da mediana.
+- **Excelente** exige pelo menos 10% de desconto, leitura recente e ausência dos riscos sinalizados, como perda de alcance ou repetição de tipos.
+- **Interessante** indica uma troca que passa nos filtros e merece conferência. Quando a confiança é baixa ou faltam comparáveis, essa nota avalia só o encaixe.
+
+Apenas medianas de confiança média ou alta influenciam a classificação. A nota não muda os critérios de compra do sniper.
+
+## Conexão e filtros do RMT
+
+O Guia avisa quando a sessão é pausada, a aba está oculta, a conexão caiu, a coleta parou ou o RMT está em uso manual. **Sem leituras** indica pelo menos dois minutos sem uma página automática com Pokémon em Coins. Consultas manuais não reiniciam esse relógio. A extensão não toma a sessão de outro aparelho.
+
+Quando precisa abrir o RMT, o sniper guarda os filtros disponíveis, incluindo busca, moeda, agrupamento, intervalos e ordenação. Ao terminar, tenta restaurá-los antes de fechar o mercado. Se você assumir o controle, outra janela bloquear a interface ou a sessão cair, confira os filtros no jogo. O sniper sinaliza a interrupção. A página da lista e a posição de rolagem podem mudar.
+
 ## Como comparar
 
 O ganho percentual é a diferença entre o poder PvP do candidato e o do titular, dividida pela soma do poder dos cinco Pokémon atuais. O sniper exige cobertura de 18 tipos no ataque e na defesa segundo a tabela do Guia. O candidato precisa caber no saldo, no limite em Coins e no nível do treinador. Entre ofertas elegíveis observadas juntas, o menor custo em Coins por ponto de poder ganho tem prioridade. Não há previsão de vitória. Alcance, posição e passivas podem alterar o resultado.
@@ -16,7 +43,7 @@ Cada nova leitura da Feira vale por até dois minutos. A primeira página em Coi
 
 A preparação começa quando faltam até 18 segundos para a liberação ou assim que uma oferta já liberada aparece. O sniper relê o PvP. Trocar os titulares desliga a autorização na conferência. O jogo precisa mostrar o anúncio exato, ficha compatível, poder confirmado e compra liberada. Um observador acompanha a liberação do botão Comprar pelo próprio jogo. Se o cartão for recriado, a Rotom confere a ficha outra vez. O relógio sozinho nunca libera uma compra. A extensão verifica novamente moeda, valor, vendedor e saldo no diálogo. Se não houver confirmação, a oportunidade pode passar. A troca de titular e a venda de Pokémon continuam manuais.
 
-Para verificar a implementação, rode `node --test tests/sniper.test.js`. Depois de gerar e extrair o ZIP de Hubzy, use `ROTOM_EXTENSION=/caminho/extraido node scripts/test_sniper.cjs` com Chrome e playwright-core. A simulação roda em perfil descartável sem conexão com o jogo.
+Para verificar a implementação, rode `node --test tests/sniper.test.js tests/upgrade-intel.test.js`. Depois de gerar e extrair o ZIP de Hubzy, use `ROTOM_EXTENSION=/caminho/extraido node scripts/test_sniper.cjs` com Chrome e playwright-core. A simulação roda em perfil descartável sem conexão com o jogo.
 
 ## Velocidade de detecção
 

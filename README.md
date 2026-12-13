@@ -77,7 +77,7 @@ O [normalizador](extension/src/global-market-protocol.js) agora reconhece o mult
 | Bolas | Quedas e reposições de estoque durante a medição | Consumo por hora visível e autonomia por tipo de bola |
 | PvP | PR mensal, vaga 2.000 e partidas do Tracker | [Previsão para superar o corte](docs/img/pvp.png), ritmo mínimo e risco de perder a vaga |
 
-**[Radar de upgrades](docs/uso.md#radar-de-upgrades)** compara os anúncios em Coins com os cinco da sua equipe. Mostra quem pode sair, a cobertura por tipo, o saldo após a compra e uma estimativa de revenda quando há vendas comparáveis. Ative no Guia dentro do jogo.
+**[Radar de upgrades](docs/uso.md#radar-de-upgrades)** compara os anúncios em Coins com os cinco da sua equipe. Mostra quem pode sair, a cobertura por tipo, o saldo após a compra e uma estimativa de revenda quando há vendas comparáveis. No [Hubzy 2.1](docs/sniper-hubzy.md#radar-de-upgrades), alterne entre Farm, PvP e Descartes para conferir o encaixe no time, os motivos de recusa e o preço em relação às vendas recentes.
 
 A Feira usa uma carteira fictícia. No pacote separado do Hubzy, abra **Guia → Compras** para comprar no RMT ou repor estoque na loja. As [compras automáticas são opcionais](docs/uso.md#compras-automáticas-no-hubzy), desligadas por padrão. A reposição monitora bolas, poções e revives sem prazo e retoma ao reabrir o jogo com o mesmo treinador, até você desligá-la. O RMT continua limitado a uma tentativa por ativação. Uma oferta que desaparece não é contabilizada como venda. O valor projetado do estoque e o lucro virtual realizado aparecem separados.
 
