@@ -14,6 +14,8 @@ Rotom Desk é um painel independente para analisar sua progressão no PokéIdle.
 
 - Por padrão, a coleta global fica desligada. Em Feira → Coleta, você pode ativar consultas periódicas pela conexão da sessão com o PokéIdle. A extensão observa mensagens de mercado e guarda campos públicos de anúncios e, se escolhido, vendas em Coins e Gemas. A avaliação opcional usa a equipe, o depósito e o bolso aberto da mochila. Os campos da ficha são avaliados no dispositivo. A coleta continua com a barra recolhida. Desmarque os controles para pausar. A simulação nunca envia ordens de compra ou venda.
 
+- No Hubzy, as compras do Guia começam desligadas. A reposição contínua usa Coins sem prazo ou limite de gasto. O perfil local guarda por treinador a opção de manter a reposição ligada, os itens, os mínimos e as quantidades desejadas. Também registra o andamento dos lotes e o estoque anterior de pedidos pendentes para evitar repetições. Ao reabrir o jogo, a reposição volta para o mesmo treinador até você desligá-la no Guia. A compra avulsa no RMT autoriza uma tentativa por até 15 minutos com Coins ou Gemas. A extensão lê o treinador, o saldo, os estoques e a oferta visível, incluindo o vendedor para conferir o anúncio. Pode abrir o Market, atualizar o RMT e acionar os botões do jogo. A autorização do RMT e o último resultado ficam na memória da página. Fechar ou recarregar a página encerra a busca no RMT. Parar não desfaz um pedido já enviado.
+
 - Preferências, observações de mercado, carteiras fictícias, resultados dos testes de estratégia, alertas e planos são compartilhados entre treinadores do mesmo perfil da extensão. Use perfis separados em computadores compartilhados.
 
 ## Armazenamento e exclusão

@@ -1,4 +1,4 @@
-"""Package the optional Hubzy pilot separately from the Chrome Web Store ZIP."""
+"""Package optional game actions separately from the Chrome Web Store ZIP."""
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 import json
@@ -10,11 +10,15 @@ subprocess.run([sys.executable, str(root / 'scripts/build_store.py')],check=True
 manifest = json.loads((root/'extension/manifest.json').read_text(encoding='utf8'))
 base = manifest['version']
 version = base
-manifest.update(version=version,description='Rotom Desk para Hubzy com piloto opcional de Top Catch. O piloto usa Ultra Balls reais após ativação manual.')
+manifest.update(version=version,description='Rotom Desk para Hubzy. Piloto de Top Catch e compras com saldo do jogo exigem ativação manual separada.')
 js = manifest['content_scripts'][-1]['js']
 at = js.index('src/capture/weekly-panel.js')
-extra = ['hubzy/pilot-core.js','hubzy/pilot.js']
-js[at:at] = extra
+pilot = ['hubzy/pilot-core.js','hubzy/pilot.js']
+js[at:at] = pilot
+buyer = ['hubzy/buyer-core.js','hubzy/buyer-dom.js','hubzy/buyer.js','hubzy/buyer-panel.js']
+at = js.index('src/guide/radar.js')
+js[at:at] = buyer
+extra = pilot + buyer
 out = root.parent/f'Rotom-Desk-{version}-Hubzy.zip'
 with ZipFile(root.parent/f'Rotom-Desk-{base}-Chrome.zip') as source, ZipFile(out,'w',compression=ZIP_DEFLATED) as target:
     assert not any(n.startswith('hubzy/') for n in source.namelist())

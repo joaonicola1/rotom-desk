@@ -77,7 +77,7 @@ O [normalizador](extension/src/global-market-protocol.js) agora reconhece o mult
 | Bolas | Quedas e reposições de estoque durante a medição | Consumo por hora visível e autonomia por tipo de bola |
 | PvP | PR mensal, vaga 2.000 e partidas do Tracker | [Previsão para superar o corte](docs/img/pvp.png), ritmo mínimo e risco de perder a vaga |
 
-O mercado opera **somente em simulação**. Uma oferta que desaparece não é contabilizada como venda. O valor projetado do estoque e o lucro virtual realizado aparecem separados.
+A Feira usa uma carteira fictícia. No pacote separado do Hubzy, abra **Guia → Compras** para comprar no RMT ou repor estoque na loja. As [compras automáticas são opcionais](docs/uso.md#compras-automáticas-no-hubzy), desligadas por padrão. A reposição monitora bolas, poções e revives sem prazo e retoma ao reabrir o jogo com o mesmo treinador, até você desligá-la. O RMT continua limitado a uma tentativa por ativação. Uma oferta que desaparece não é contabilizada como venda. O valor projetado do estoque e o lucro virtual realizado aparecem separados.
 
 Para Pokémon, o modelo foi treinado com 5.000 registros de vendas. O treinamento usa Python e scikit-learn. A extensão executa a inferência localmente em JavaScript. A [validação temporal](docs/modelo.md) explica o que foi medido e por que um preço estimado não garante liquidez.
 
@@ -85,7 +85,7 @@ Para Pokémon, o modelo foi treinado com 5.000 registros de vendas. O treinament
 
 Para usar o **[piloto opcional do Hubzy](docs/uso.md#piloto-automático-do-hubzy)**, gere o pacote separado com `python scripts/build_hubzy.py` e extraia o ZIP de sufixo `Hubzy`. O piloto gasta Ultra Balls reais somente após ativação explícita. A extensão em `extension/` e o ZIP de sufixo `Chrome` mantêm o Top Catch em simulação.
 
-No Chrome, abra `chrome://extensions`, ative o modo do desenvolvedor e escolha **Carregar sem compactação**. Selecione [extension/](extension/). No Hubzy, carregue a pasta [`extension/`](extension/) como extensão local e habilite-a na sessão do jogo. O arquivo `manifest.json` fica diretamente nessa pasta. O [guia de uso](docs/uso.md) cobre a atualização das versões separadas, a coleta em segundo plano e os controles de simulação.
+No Chrome, abra `chrome://extensions`, ative o modo do desenvolvedor e escolha **Carregar sem compactação**. Selecione [extension/](extension/). No Hubzy, carregue a pasta extraída do ZIP de sufixo `Hubzy` para usar o piloto ou as compras opcionais. A pasta [`extension/`](extension/) serve para a versão comum. O arquivo `manifest.json` fica diretamente nessa pasta. O [guia de uso](docs/uso.md) cobre a atualização das versões separadas, a coleta em segundo plano e os controles de simulação.
 
 ## Testes
 
@@ -97,6 +97,8 @@ python -m unittest discover -s tests -p "test_*.py"
 ```
 
 Para testar no Google Chrome com um perfil temporário e servidor de jogo simulado, instale `playwright-core@1.66.0` em um ambiente Node e rode `node scripts/test_chrome.cjs`. O [guia de publicação](store/README.md) descreve o pacote e a verificação da loja.
+
+Para testar o comprador, defina `ROTOM_EXTENSION` com o caminho absoluto do pacote extraído do Hubzy e rode `node scripts/test_buyer.cjs`. O script usa controles fictícios e bloqueia a rede do jogo. Com a pasta `extension/` ele verifica a ausência do comprador.
 
 Para reconstruir a demonstração depois de alterar a interface, rode `python scripts/build_demo.py`. O gerador usa os mesmos módulos da extensão, substitui a conexão com o jogo por exemplos locais e ignora qualquer histórico pessoal de migração.
 

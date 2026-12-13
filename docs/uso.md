@@ -12,9 +12,11 @@
 ## Instalar ou atualizar no Hubzy
 
 1. Extraia o ZIP em uma pasta permanente. No Hubzy, abra **Extensões** e selecione a opção de carregar uma extensão local.
-2. Escolha a pasta que contém o arquivo `manifest.json`. No repositório ela se chama [extension](../extension/).
+2. Escolha a pasta que contém o arquivo `manifest.json`. O pacote com compras e piloto é gerado por `python3 scripts/build_hubzy.py`. Extraia o ZIP de sufixo `Hubzy`. A pasta [extension](../extension/) corresponde à edição comum.
 3. Ative a extensão na sessão usada para o PokéIdle e recarregue a página do jogo. A barra aparece acima de **Automações**.
 4. Abra uma ferramenta por vez. **Esc** recolhe o painel aberto. No ícone da extensão, escolha quais atalhos ficam visíveis e configure o aviso de Ultra Balls.
+
+Para atualizar uma instalação local, substitua os arquivos na mesma pasta. No Hubzy, abra **Extensões**, localize **Rotom Desk** e clique em **Recarregar**. Confira a versão ali. Recarregar só o jogo pode manter a lista de scripts da versão anterior.
 
 Se estiver migrando de **Feira Lab, Shiny Swap e Top 2000 PvP**, preserve as pastas antigas até conferir os dados. Atualizar no mesmo caminho da Feira Lab ajuda a manter a carteira e os índices do perfil. Desative as outras duas extensões para evitar leitores duplicados. Uma instalação em outra pasta pode receber outro identificador. O pacote público começa sem históricos privados e não importa dados das demais extensões por conta própria.
 
@@ -45,6 +47,34 @@ Abra **Guia → Radar**. Os avisos usam as ofertas recebidas enquanto o jogo est
 - **Simular** calcula o custo da reposição em Coins. Informe saldo e reserva, marque os itens e confira preços e estoques. Se o estoque ficar abaixo do mínimo, o cálculo tenta completar a meta na ordem de bolas, poções e revives. O painel salva as metas e a reserva. Preencha à mão os estoques que não estiverem visíveis.
 
 <img src="img/radar-catalogo.png" width="340" alt="Catálogo de demonstração da Leaf Stone com ofertas em Coins e Gemas e totais por lote">
+
+Veja a [comparação funcional com o Rotom Sniper](referencia-sniper.md) e o roteiro da demonstração offline.
+
+### Compras automáticas no Hubzy
+
+Abra **Guia → Compras** na versão do Hubzy. Os dois modos começam desligados e usam saldo do jogo. Para apenas calcular custos, use **Radar → Simular**.
+
+<img src="img/compras-hubzy.png" width="340" alt="Compras no Hubzy com atalhos para reposição contínua, RMT e simulação">
+
+#### Reposição contínua
+
+1. Selecione **Reposição contínua**. Marque as categorias desejadas e escolha uma bola, uma poção e/ou um revive.
+2. Em cada categoria, defina **Mínimo** e **Completar até**. Com mínimo de 200 e alvo de 1.000, a Rotom espera se houver 200. Com 199, pede 801. Selecione **Ativar reposição** uma vez. Confira se algum outro comprador está ligado antes de ativar.
+3. Feche o Guia se quiser. O atalho do Guia indica que a reposição está ativa. Para desligar, abra **Guia → Compras → Desligar reposição**. A tecla **Esc** pode fechar janelas do jogo sem desligar a reposição. Para editar, desligue e reabra a configuração.
+
+<img src="img/reposicao-hubzy.png" width="340" alt="Exemplo de mínimos e quantidades finais para Ultra Ball, Golden Potion e Max Revive">
+
+O Market pode abrir automaticamente. A Rotom usa o preço em Coins da loja, sem reserva de saldo nem teto de gasto. A reserva do simulador vale só para a simulação. A Rotom aguarda saldo suficiente para o lote, confere os estoques da loja e das automações e espera o estoque aumentar antes de repetir o pedido. Lotes maiores que 9.999 unidades são divididos. Se a loja estiver aberta por você, feche-a para liberar a reposição. Use o jogo em português com os estoques e saldo disponíveis.
+
+A reposição continua em segundo plano enquanto a página roda, sem prazo. Se o sistema suspender a página, as verificações também ficam suspensas. Uma desconexão temporária pausa as compras. Ao recarregar ou reabrir o jogo no mesmo perfil, a reposição retoma assim que o treinador aparece, mesmo com o Guia fechado. Cada treinador tem sua própria configuração. A primeira ativação é manual, inclusive para quem tinha apenas quantidades salvas na versão anterior. Se um pedido estiver pendente, a Rotom aguarda o aumento do estoque antes de repetir a compra daquele item. Desligar vale também para as outras abas e preserva as quantidades. Desligar não desfaz um pedido enviado.
+
+#### Comprar no RMT
+
+Escolha o nome exato, a moeda, o preço máximo por unidade e a quantidade. Também é possível abrir um alerta ou uma oferta do catálogo. Informe a reserva ou escolha **Sem reserva**. O orçamento total é opcional em **Mais limites**. Selecione **Revisar compra**, confira o pedido, marque a autorização e toque em **Ativar compra real**. Mudanças no pedido ou redução do saldo exigem nova revisão.
+
+Abra a lista de Pokémon ou as ofertas do item na moeda escolhida. A Rotom procura a oferta compatível mais barata nessa tela e tenta atualizar a lista a cada 15 segundos, respeitando a espera do jogo. Valem os menores limites das regras ativas compatíveis. Regras que excluem Outland ficam apenas nos alertas. Anúncios em retenção, leilões, ofertas próprias e fichas incompletas ficam de fora.
+
+Cada ativação no RMT vale para uma tentativa em até 15 minutos. Esc ou recarregar a página encerra essa busca. Ocultar a página, perder a conexão, mudar as regras ou pausar os avisos encerra a busca. Confira o resultado no jogo, inclusive em caso de sorteio.
 
 ### Avaliar venda
 
