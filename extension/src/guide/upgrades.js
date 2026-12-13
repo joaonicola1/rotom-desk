@@ -21,8 +21,29 @@ globalThis.RotomUpgrades=(()=>{
   function lineup(team,find){
     return team.map(p=>({...p,dex:find(p.name)}));
   }
+  // The public feed has no listing ID. A later match is evidence, never a receipt.
+  function signature(row,price){
+    const p=row.pokemon;
+    if(row.kind!=='pokemon'||!G.validIVs(p)||!G.normalize(p.species)||typeof p.shiny!=='boolean'||
+      ![p.level,p.power,p.note,p.quality,price].every(n=>Number.isFinite(n)&&n>0))return null;
+    return JSON.stringify([row.currency,G.normalize(p.species),price,p.level,p.power,p.quality,p.note,
+      p.shiny,p.refinement,p.zMove,p.tmElemental,p.aoeTm??p.tmAoe,...G.ivStats.map(k=>p.individualIVs[k])]);
+  }
+  function indexSales(rows,now,windowMs=TTL,latest=new Map()){
+    for(const row of rows){
+      if(!Number.isSafeInteger(row?.at)||row.at<=0||row.at>now||now-row.at>=windowMs||row.auction)continue;
+      const key=signature(row,row.unitPrice);
+      if(key&&row.at>(latest.get(key)??0))latest.set(key,row.at);
+    }
+    return latest;
+  }
+  function laterSale(row,sales){
+    if(!sales?.size)return null;
+    const at=sales.get(signature(row,row.lastPrice??row.price));
+    return at>row.lastSeenAt?at:null;
+  }
   // Recalculate at most once per species and outgoing slot in this pass.
-  function scan({rows,team,level,balance,find,matrix,settings,now=Date.now(),windowMs=TTL,perListing=false}){
+  function scan({rows,team,level,balance,find,matrix,settings,sales,now=Date.now(),windowMs=TTL,perListing=false}){
     const empty=warning=>({warning,results:[],read:0,eligible:0});
     if(!between(windowMs,1,7*24*TTL))return empty('Janela de observação inválida.');
     if(!valid(settings))return empty('Revise os filtros de pesquisa.');
@@ -41,7 +62,7 @@ globalThis.RotomUpgrades=(()=>{
       const prev=latest.get(String(row.listingId));
       if(!prev||prev.lastSeenAt<=row.lastSeenAt)latest.set(String(row.listingId),row);
     }
-    let eligible=0;
+    let eligible=0,hidden=0;
     const best=new Map();
     for(const row of latest.values()){
       const p=row.pokemon, price=row.lastPrice??row.price;
@@ -52,6 +73,7 @@ globalThis.RotomUpgrades=(()=>{
          row.retainedUntil>now||row.own===true||row.auction===true)continue;
       const candidate=find(p.species);
       if(!candidate||team.some(t=>t.dex===candidate))continue;
+      if(laterSale(row,sales)){hidden++;continue;}
       eligible++;
       const name=candidate.name;
       if(!cache.has(name)){
@@ -74,7 +96,7 @@ globalThis.RotomUpgrades=(()=>{
         if(!prev||compare(item,prev)<0)best.set(key,item);
       }
     }
-    return {results:[...best.values()].sort(compare),current,eligible,read:latest.size,slots};
+    return {results:[...best.values()].sort(compare),current,eligible,hidden,read:latest.size,slots};
   }
   function compare(a,b){
     return b.gain-a.gain||a.minus.length+a.unsafe.length-b.minus.length-b.unsafe.length||
@@ -114,6 +136,6 @@ globalThis.RotomUpgrades=(()=>{
     }
     return list;
   }
-  return {parseCsv,TTL,defaults,valid,key,lineup,defaultSlots,scan,report};
+  return {parseCsv,TTL,defaults,valid,key,lineup,defaultSlots,indexSales,laterSale,scan,report};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.RotomUpgrades;

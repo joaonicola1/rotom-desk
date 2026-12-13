@@ -37,26 +37,6 @@ function status(s) {
   };
 }
 
-// There is no shared listing ID in the sales feed. Require the entire IV spread
-// and matching price/traits, and never present this inference as a receipt.
-function signature(r, unit) {
-  const p = r.pokemon;
-  if (r.kind !== 'pokemon' || !validIVs(p) || typeof p.shiny !== 'boolean'
-    || ![p.level, p.power, p.note, p.quality, unit].every(positive)) return null;
-  return JSON.stringify([r.currency, G.normalize(p.species), unit, p.level, p.power, p.quality, p.note,
-    p.shiny, p.refinement, p.zMove, p.tmElemental, p.aoeTm ?? p.tmAoe, ...stats.map(k => p.individualIVs[k])]);
-}
-
-function saleIndex(s) {
-  const latest = new Map();
-  for (const r of s.sales) {
-    if (!validTime(r.at, s.readAt, 30 * 24 * U.TTL)) continue;
-    const sig = signature(r, r.unitPrice);
-    if (sig && r.at > (latest.get(sig) ?? 0)) latest.set(sig, r.at);
-  }
-  return latest;
-}
-
 function matches(r, args, unit) {
   const p = r.pokemon;
   if (r.currency !== args.moeda || r.kind !== args.tipo || !positive(unit) || (args.teto != null && unit > args.teto)) return false;
@@ -71,7 +51,7 @@ function matches(r, args, unit) {
 }
 
 function candidates(s, args) {
-  const sales = saleIndex(s);
+  const sales = U.indexSales(s.sales, s.readAt, args.minutos * minute);
   const list = [];
   for (const r of s.offers) {
     if (!matches(r, args, price(r)) || !Number.isSafeInteger(price(r))
@@ -79,8 +59,7 @@ function candidates(s, args) {
         || !validTime(r.lastSeenAt, s.readAt, args.minutos * minute) || r.own || r.auction
         || r.retainedUntil > s.readAt
         || !['aberto','desconhecido'].includes(G.normalize(r.observedState || 'aberto'))) continue;
-    const sale = sales.get(signature(r, price(r)));
-    const later = sale > r.lastSeenAt ? sale : null;
+    const later = U.laterSale(r, sales);
     if (!later || args.incluirVendasCompativeis) list.push({ row: r, later });
   }
   return list;

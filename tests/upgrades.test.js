@@ -42,6 +42,44 @@ test('latest observation replaces a withdrawn or repriced listing and species ar
   const r=check([row,{...row,listingId:'999',price:85000000}]);
   assert.equal(r.results.length,1);assert.equal(r.results[0].price,85000000);
 });
+const offer={...row,lastSeenAt:now-120000,price:60000000,pokemon:{
+  species:'Infernape',level:856,power:3,note:3.535,quality:1.587,ivTotal:124,
+  individualIVs:{hp:29,atk:2,def:30,spatk:10,spdef:31,speed:22},
+  shiny:false,refinement:0,zMove:false,aoeTm:false
+}};
+const saleOf=r=>({kind:'pokemon',currency:'Coins',at:now-10000,unitPrice:r.lastPrice??r.price,
+  pokemon:{...r.pokemon,aoeTm:undefined,tmAoe:r.pokemon.aoeTm}});
+test('vendas posteriores tiram Infernape e Roserade do radar e uma nova leitura restaura a oferta',()=>{
+  const rose={...offer,listingId:'124',lastPrice:71500000,pokemon:{...offer.pokemon,
+    species:'Roserade',level:1000,power:2,note:3.678,quality:1.764,ivTotal:127,
+    individualIVs:{hp:1,atk:25,def:31,spatk:31,spdef:7,speed:32}}};
+  const rows=[offer,rose],sales=U.indexSales([],now);
+  const names=()=>check(rows,{sales}).results.map(item=>item.name);
+  assert.deepEqual(names(),['Infernape','Roserade']);
+  U.indexSales([saleOf(offer)],now,U.TTL,sales);
+  assert.deepEqual(names(),['Roserade']);
+  U.indexSales([saleOf(rose),{...saleOf(offer),at:now-200000}],now,U.TTL,sales);
+  assert.deepEqual(names(),[]);
+  assert.equal(check(rows,{sales}).hidden,2);
+  rows.push({...offer,lastSeenAt:now});
+  assert.deepEqual(names(),['Infernape']);
+  assert.equal(check(rows,{sales}).hidden,1);
+});
+test('a venda só oculta a ficha exata antes de escolher o melhor preço por espécie',()=>{
+  const sale=saleOf(offer),mon=sale.pokemon;
+  const other={...offer,listingId:'456',price:offer.price+1};
+  const sales=U.indexSales([sale],now);
+  assert.deepEqual(check([offer,other],{sales}).results.map(x=>x.listingId),['456']);
+  for(const patch of [{at:offer.lastSeenAt},{at:now+1},{currency:'Gemas'},{kind:'item'},{auction:true},
+    {unitPrice:sale.unitPrice+1},...[{level:857},{power:2},{note:3.534},{quality:1.588},{shiny:true},
+      {zMove:true},{tmAoe:true},{tmElemental:'Fogo'},{refinement:1},{individualIVs:null},{ivTotal:125},
+      {individualIVs:{...mon.individualIVs,hp:28,atk:3}}].map(p=>({pokemon:{...mon,...p}}))]){
+    const index=U.indexSales([{...sale,...patch}],now);
+    assert.equal(check([offer],{sales:index}).results.length,1,JSON.stringify(patch));
+  }
+  assert.equal(check([{...offer,pokemon:{...offer.pokemon,individualIVs:null}}],{sales}).results.length,1);
+  assert.equal(U.indexSales([{...sale,at:now-U.TTL}],now).size,0);
+});
 test('no extrapolated resale from thin samples, 15% commission and one day of boarding on supported values',()=>{
   const sales=Array.from({length:5},(_,i)=>({...row,at:now-60000*(i+1),unitPrice:40000000,quantity:1}));
   assert.equal(U.report(p,sales.slice(0,4),now).net,null);

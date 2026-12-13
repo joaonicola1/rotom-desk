@@ -2,6 +2,13 @@
 
 globalThis.RotomGuide = (() => {
   const types = 'Normal Fogo Água Planta Elétrico Gelo Lutador Veneno Terra Voador Psíquico Inseto Rocha Fantasma Dragão Sombrio Aço Fada'.split(' ');
+  const ivStats = ['hp', 'atk', 'def', 'spatk', 'spdef', 'speed'];
+  function validIVs(p) {
+    return ivStats.every(k => {
+      const v = p?.individualIVs?.[k];
+      return Number.isInteger(v) && v >= 1 && v <= 32;
+    }) && ivStats.reduce((s, k) => s + p.individualIVs[k], 0) === p.ivTotal;
+  }
   const normalize = s => String(s ?? '').trim().normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
   function matchup(p, q, matrix) {
     return Math.max(...p.moves.map(t => q.types.reduce((m,k) => m * matrix[t][k],1)));
@@ -172,6 +179,6 @@ globalThis.RotomGuide = (() => {
       : gross*15/100;
     return {after:Math.floor(gross-fee),pension:pokemon?100000*days:0};
   }
-  return {types,normalize,matchup,range,coverage,squad,duel,label,matches,watch,prices,net,ceilings,traits,hasFilter,catalog};
+  return {types,ivStats,validIVs,normalize,matchup,range,coverage,squad,duel,label,matches,watch,prices,net,ceilings,traits,hasFilter,catalog};
 })();
 if (typeof module !== 'undefined') module.exports=globalThis.RotomGuide;

@@ -2,7 +2,7 @@
 
 // Shared by the local MCP server and the Hubzy package. No page or network access.
 globalThis.RotomCombat = (() => {
-  const stats = ['hp', 'atk', 'def', 'spatk', 'spdef', 'speed'];
+  const {ivStats: stats, validIVs} = globalThis.RotomGuide ?? require('../extension/src/guide/engine');
   // National Dex numbers with the 4x multiplier in the 1.542.6 battle rules.
   const legendary = new Set([
     144,145,146,150,151,243,244,245,249,250,251,377,378,379,380,381,382,383,384,385,386,
@@ -12,13 +12,6 @@ globalThis.RotomCombat = (() => {
     891,892,893,894,895,896,897,898,905,1001,1002,1003,1004,1007,1008,1009,1010,1014,
     1015,1016,1017,1020,1021,1022,1023,1024,1025
   ]);
-
-  function validIVs(p) {
-    return stats.every(k => {
-      const v = p?.individualIVs?.[k];
-      return Number.isInteger(v) && v >= 1 && v <= 32;
-    }) && stats.reduce((s, k) => s + p.individualIVs[k], 0) === p.ivTotal;
-  }
 
   // Estimates only. Market data can omit debuffs and the distribution of refines.
   // Passives, position and opposing types do not enter the game's power indicator.
