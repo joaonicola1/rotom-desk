@@ -106,8 +106,9 @@
   // Only the isolated collector passes validated, public listing rows here.
   if (!standalone) globalThis.RotomRadar = {
     priority:()=>sniper?.active()===true,
-    observe(rows) {
-      try{sniper?.observe(rows);}catch{notice('Não foi possível analisar o PvP.');}
+    armed:()=>sniper?.armed()===true,
+    observe(rows,timing) {
+      try{sniper?.observe(rows,timing);}catch{notice('Não foi possível analisar o PvP.');}
       try{upgrades?.observe(rows);}catch{notice('Não foi possível comparar a equipe.');}
       if(paused||!rules.length) return;
       const {alerts,seen}=G.watch(rows,rules,log.seen);

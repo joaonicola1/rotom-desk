@@ -9,7 +9,7 @@ const Scheduler = require('../extension/src/global-market-scheduler.js');
 
 class DetailEvent extends Event { constructor(type, init = {}) { super(type); this.detail = init.detail; } }
 
-function setup(values) {
+function setup(values,RotomRadar) {
   const timers = new Map(); let timerId = 0;
   const chrome = { runtime: { lastError: null }, storage: { local: {
     get(keys, cb) { const result = {}; for (const key of (Array.isArray(keys) ? keys : [keys])) if (key in values) result[key] = structuredClone(values[key]); cb(result); },
@@ -19,7 +19,7 @@ function setup(values) {
   }, onChanged: { addListener() {} } } };
   const window = new EventTarget(), emitted = [];
   window.addEventListener('feira-lab:global-task', event => emitted.push(JSON.parse(event.detail)));
-  const context = vm.createContext({ window, chrome, document: { querySelector: () => null },
+  const context = vm.createContext({ window, chrome, performance, RotomRadar, document: { querySelector: () => null },
     CustomEvent: DetailEvent, Event, Blob, TextEncoder, crypto: globalThis.crypto,
     setTimeout: (cb) => { const id = ++timerId; timers.set(id, cb); return id; },
     clearTimeout: id => timers.delete(id), Date, structuredClone, console });
@@ -121,4 +121,26 @@ test('restored collector respects a later pause across reloads and does not resu
   await next.collector.exportHistoryRows();
   assert.equal(next.collector.status().history.enabled,false);
   assert.deepEqual(values[historyKey].ids,['one']);
+});
+
+test('front-page priority keeps the catalog cursor and clocks each request',async()=>{
+  const timings=[];
+  let armed=true;
+  const {collector,window,timers,emitted}=setup({[globalKey]:true,[preference]:false,
+    'feira-lab:global:v1:index':{ids:[],species:{},pages:{},itemIds:[],warmupDone:true}},
+    {priority:()=>true,armed:()=>armed,observe:(_,t)=>timings.push(t)});
+  await collector.exportRows();
+  window.dispatchEvent(new DetailEvent('feira-lab:bridge-status',{detail:'{"state":"ready"}'}));
+  for(const page of [0,1,0,2,3,0,4]){
+    if(page===2)armed=false;
+    await [...timers.values()].at(-1)();
+    const task=emitted.at(-1);
+    assert.equal(task.page,page);
+    const data=Protocol.sanitizeResponse(task,{aba:'vitrine',pagina:page,total:240,linhas:[]});
+    window.dispatchEvent(new DetailEvent('feira-lab:market-result',{detail:JSON.stringify({task,data})}));
+    await new Promise(resolve=>setImmediate(resolve));
+    const timing=timings.at(-1);
+    assert.equal(timing.page,page);
+    assert.ok(timing.requestedAt<=timing.receivedAt);
+  }
 });

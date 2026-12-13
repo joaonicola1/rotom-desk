@@ -63,6 +63,35 @@ globalThis.RotomSniperCore=(()=>{
       q&&['species','level','power','ivTotal','shiny','aoeTm','zMove','refinement'].every(k=>p[k]===q[k])&&
       ['quality','note'].every(k=>Number.isFinite(p[k])&&Number(p[k].toFixed(3))===q[k]);
   }
-  return {key,valid,validTeam,signature,total,fingerprint,armed,consume,rank,score,matches,lifetime};
+  // Monotonic time for local durations. Release times use the game's wall clock.
+  function meter(){
+    const samples=[],gaps=[],seen=new Set();
+    let previous=null,hits=0,early=0,last=null;
+    function push(list,value){list.push(value);if(list.length>60)list.shift();}
+    const percentile=(list,f)=>list.length?[...list].sort((a,b)=>a-b)[Math.ceil(f*list.length)-1]:null;
+    function record(timing,done,leads,at){
+      const {requestedAt:start,receivedAt:end,page}=timing||{};
+      const timed=[start,end,done].every(Number.isFinite)&&start>=0&&end>=start&&done>=end;
+      if(timed&&page===0){
+        push(samples,done-start);
+        if(previous!==null&&start>previous)push(gaps,start-previous);
+        previous=start;
+      }
+      for(const h of leads){
+        const key=h.listingId+'|'+h.price+'|'+(h.retainedUntil||0);
+        if(seen.has(key))continue;
+        seen.add(key);
+        if(seen.size>1000)seen.delete(seen.values().next().value);
+        hits++;
+        const lead=h.retainedUntil?h.retainedUntil-at:null;
+        if(lead>0)early++;
+        last={name:h.name,at,lead,elapsed:timed?done-start:null};
+      }
+    }
+    const report=()=>({n:samples.length,median:percentile(samples,.5),p90:percentile(samples,.9),
+      gap:percentile(gaps,.5),hits,early,last});
+    return {record,report};
+  }
+  return {key,valid,validTeam,signature,total,fingerprint,armed,consume,rank,score,matches,lifetime,meter};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.RotomSniperCore;

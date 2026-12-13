@@ -48,3 +48,18 @@ test('prioritizes lower cost per point, verifies exact traits and invalidates sc
   assert.ok(done.enabled);assert.ok(!S.armed(done));assert.equal(done.receipt.listingId,'101');
   assert.equal(S.consume(done,'once',hit,env.now),null);
 });
+
+test('measures Coins front-page latency separately from cadence and remaining retention',()=>{
+  const meter=S.meter(),h=score();
+  meter.record({page:0,requestedAt:0,receivedAt:55},80,[h],env.now);
+  meter.record({page:1,requestedAt:7000,receivedAt:7500},7600,[h],env.now+7500);
+  meter.record({page:0,requestedAt:14500,receivedAt:14600},14720,[h],env.now+14720);
+  assert.deepEqual(meter.report(),{median:80,p90:220,n:2,gap:14500,hits:1,early:1,
+    last:{name:'Dragonite',at:env.now,lead:60000,elapsed:80}});
+  meter.record({},0,[{...h,price:1}],env.now+61000);
+  assert.equal(meter.report().last.lead,-1000);
+  assert.equal(meter.report().early,1);
+  for(let i=1;i<=70;i++)meter.record({page:0,requestedAt:i*30000,receivedAt:i*30000+5},i*30000+20,[],env.now);
+  assert.equal(meter.report().n,60);
+  assert.equal(meter.report().p90,20);
+});

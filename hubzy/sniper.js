@@ -11,6 +11,7 @@ globalThis.RotomSniper=(()=>{
     let nick='',cfg=null,root,draft=null,loading=false,epoch=0,working=false,offline=false;
     let message='',lastPage=0,seen=0,leads=[],lastDraw='',paused=false;
     const recent=new Map(),tried=new Set();
+    let meter=S.meter();
     const $=k=>root?.querySelector('#sn-'+k);
     const active=()=>!!(cfg?.enabled&&nick&&nick===B.account()&&collector?.status().enabled&&!paused);
     const env=()=>({nick:B.account(),level:D.trainer(),balance:B.balance('Coins'),now:Date.now(),find,matrix,estimate});
@@ -20,6 +21,7 @@ globalThis.RotomSniper=(()=>{
     const lock=(name,fn)=>navigator.locks.request('rotom-sniper-config:'+name,fn);
     function contextOK(e,name){return epoch===e&&nick===name&&name===B.account()&&!!name;}
     function reset(){
+      meter=S.meter();
       recent.clear();tried.clear();leads=[];lastPage=0;seen=0;message='';draft=null;lastDraw='';
     }
     async function sync(){
@@ -56,13 +58,15 @@ globalThis.RotomSniper=(()=>{
       for(const [id,row] of recent)if(state.now-row.at>=S.lifetime){recent.delete(id);tried.delete(id);}
       leads=active()?[...recent.values()].map(row=>S.score(cfg,row,state)).filter(Boolean).sort(S.rank):[];
     }
-    function observe(rows){
+    function observe(rows,timing){
       if(!active()||loading||!Array.isArray(rows))return;
       const coins=rows.filter(r=>r?.kind==='pokemon'&&r.currency==='Coins');
       if(!coins.length)return;
       lastPage=Date.now();seen+=coins.length;
       for(const r of coins)recent.set(r.listingId,{...r,at:lastPage});
-      analyze();draw();onBadge();void attempt();
+      analyze();
+      meter.record(timing,performance.now(),leads.filter(h=>h.at===lastPage),Date.now());
+      draw();onBadge();void attempt();
     }
     async function read(){
       if(working||loading||!nick||!D.free()||!navigator.locks){
@@ -231,6 +235,7 @@ globalThis.RotomSniper=(()=>{
           <div class="sn-stack"><button class="action" id="sn-arm"></button></div></details>`}`:''}
         </details>
         <div id="sn-list"></div>
+        ${on?'<details><summary>Velocidade de detecção</summary><div id="sn-speed"></div><small>Primeira página de Pokémon em Coins. A medição começa na consulta, não na publicação. Até 60 consultas por sessão.</small></details>':''}
         <details><summary>Como funciona</summary><small>Observações novas em Coins, inclusive em retenção. Menor custo por ponto de poder ganho primeiro. Sem estimativa confiável, a oferta fica de fora. O poder não inclui as passivas. Um alcance menor pode prejudicar a posição atual.</small>
         <small>A nova leitura do tabuleiro e a ficha do jogo precisam confirmar a troca. A aba precisa estar visível, conectada e sem outra janela do jogo. Esc durante a conferência cancela a autorização. Não há garantia de estoque.</small></details>`;
         const bind=(id,fn)=>{if($(id))$(id).onclick=e=>{if(e.isTrusted&&!loading&&B.account()===nick)fn();};};
@@ -276,13 +281,27 @@ globalThis.RotomSniper=(()=>{
         <small>${tried.has(h.listingId)?'Não confirmado':seconds?'Retido · '+seconds+' s':'Visto às '+stamp(h.at)} · #${h.listingId}</small></article>`;
       }).join(''):'';
       if(lastDraw!==cards){$('list').innerHTML=cards;lastDraw=cards;}
+      if($('speed')){
+        const {n,median,p90,gap,hits,early,last}=meter.report();
+        const ms=v=>v===null?'—':fmt(v)+' ms';
+        const seconds=v=>(v/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' s';
+        const summary=n?[
+          'Consulta até análise · '+fmt(n)+(n===1?' amostra':' amostras'),
+          'Mediana '+ms(median)+' · P90 '+ms(p90),
+          'Intervalo mediano entre consultas · '+(gap===null?'—':seconds(gap)),
+          'Detectadas antes da liberação · '+early+' de '+hits,
+          last?last.name+' às '+stamp(last.at)+' · '+ms(last.elapsed)+(last.lead===null?' · sem horário de liberação':
+            ' · '+seconds(Math.abs(last.lead))+(last.lead>0?' antes':' após a liberação')):''
+        ].filter(Boolean).join('\n'):'Aguardando a primeira consulta…';
+        if($('speed').textContent!==summary){$('speed').style.whiteSpace='pre-line';$('speed').textContent=summary;}
+      }
     }
     function mount(host){
       root=document.createElement('div');root.id='sniper-pvp';
       host.replaceChildren(root);draw(true);
     }
     void sync();setInterval(tick,1000);
-    return {active,observe,mount,label,highlight};
+    return {active,armed:()=>active()&&S.armed(cfg),observe,mount,label,highlight};
   }
   return {create};
 })();

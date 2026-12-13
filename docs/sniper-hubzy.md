@@ -17,3 +17,9 @@ Apenas novas leituras da Feira entram na análise, por no máximo dois minutos. 
 Antes de tentar, o sniper relê o PvP. Trocar os titulares desliga a autorização na conferência. O jogo precisa mostrar o anúncio exato, ficha compatível, poder confirmado e compra liberada. A extensão verifica novamente moeda, valor, vendedor e saldo no diálogo. Se não houver confirmação, a oportunidade pode passar. A troca de titular e a venda de Pokémon continuam manuais.
 
 Para verificar a implementação, rode `node --test tests/sniper.test.js`. Depois de gerar e extrair o ZIP de Hubzy, use `ROTOM_EXTENSION=/caminho/extraido node scripts/test_sniper.cjs` com Chrome e playwright-core. A simulação roda em perfil descartável sem conexão com o jogo.
+
+## Velocidade de detecção
+
+Em **Velocidade de detecção**, a mediana e o P90 medem o tempo do início da consulta até a análise, incluindo a resposta e a gravação local. O P90 indica o tempo em que 90% das análises terminaram. A frequência de consulta aparece separada. As estatísticas da primeira página de Pokémon em Coins usam até 60 amostras da sessão. Cada combinação de anúncio, preço e liberação conta uma vez nas últimas mil oportunidades distintas. A antecedência usa a hora de liberação informada pelo jogo e o relógio do aparelho.
+
+Com uma compra autorizada, a primeira página volta após uma outra tarefa. Em modo de avisos, volta após duas. O intervalo mínimo de sete segundos por consulta, as pausas de conexão e a fila das demais páginas continuam valendo. O mercado aberto pausa a coleta. Não há medição de velocidade de outra extensão nem garantia de vencer uma disputa.

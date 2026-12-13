@@ -36,7 +36,7 @@
   let task = null, timer = 0, failures = 0, busy = false, apiReady = false, itemQueue = [], idsSet = new Set();
   let enabled = false, modalWasOpen = false;
 
-  let initialLoad = null, sinceGold = 0;
+  let initialLoad = null, sinceGold = 0, requestedAt = null;
   let responsesSincePrune = 0, lastPruneAt = 0;
 
   function publish() { stats.history = historySummary(); emit('status', { ...stats }); }
@@ -470,6 +470,7 @@
     if (!apiReady) { setState('aguardando conexão do jogo'); schedule(10000); return; }
     if (!task) task = firstTask();
     busy = true; stats.current = taskLabel(task); setState('consultando');
+    requestedAt = performance.now();
     post('global-task', task);
     clearTimeout(timer);
     timer = setTimeout(() => {
@@ -503,6 +504,7 @@
     clearTimeout(timer); busy = false; failures = 0;
     try {
       const data = result.data;
+      const timing = { page: task.page, requestedAt, receivedAt: performance.now() };
       if (task.kind === 'history-page' && !history.enabled) {
         restoreHistoryCursor(task); await set({ [HISTORY_INDEX_KEY]: history });
         task = task.resumeTask || firstTask(); index.cursor = task; await saveIndex();
@@ -513,14 +515,15 @@
       if (data.kind === 'history-page') await storeSales(data);
       else await storeRows(data, task);
       if (data.kind === 'pokemon-page' || data.kind === 'item-page')
-        globalThis.RotomRadar?.observe(data.lines || []);
+        globalThis.RotomRadar?.observe(data.lines || [], timing);
       if ((data.kind === 'pokemon-page' || data.kind === 'item-page') && data.currency === 'Coins')
         emit('observations', { rows: data.lines || [], observedAt: Date.now(), task: taskKey(task) });
       const previous = task; task = nextTask(previous, data);
       // Prioritize fresh listings without changing the shared request cadence.
       // nextTask already unwinds resumeTask after the interleaved first page.
       sinceGold = previous.kind === 'pokemon-page' && previous.currency === 'gold' && previous.page === 0 ? 0 : sinceGold + 1;
-      if (sinceGold >= 2 && globalThis.RotomRadar?.priority?.() &&
+      const radar = globalThis.RotomRadar;
+      if (sinceGold >= (radar?.armed?.() ? 1 : 2) && radar?.priority?.() &&
           !(task.kind === 'pokemon-page' && task.currency === 'gold' && task.page === 0)) {
         task = { ...firstTask(), resumeTask: task };
       }
