@@ -59,6 +59,7 @@
     }catch{emit('weekly-result',{type:'offline'});}
   });
 
+  const book = globalThis.RotomBook?.listen?.(emit);
   function track(ws) {
     let socketUrl;
     try { socketUrl = new URL(ws.url); } catch { return; }
@@ -82,6 +83,9 @@
         (weekly.active() && /"t"\s*:\s*"(?:batalha|topCatch|ranking)"/.test(event.data)))){
         try{weekly.read(JSON.parse(event.data));}catch{/* Ignore partial game frames. */}
         return;
+      }
+      if (book && /"aba"\s*:\s*"(?:meus|historico)"/.test(event.data)) {
+        try { book(event.data); } catch { /* Ignore unrelated or malformed responses. */ }
       }
       if (!outstanding) return;
       if (!/"t"\s*:\s*"market(?:\.historicoGlobal)?"/.test(event.data)) return;

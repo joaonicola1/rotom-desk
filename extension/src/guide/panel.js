@@ -186,6 +186,7 @@
     });
     if(tab==='price') priceView();
     if(tab==='sniper')sniper.mount($('view'));
+    if(tab==='trade')RotomTrade.mount($('view'),{db,esc,fmt,readMarket});
   }
   function homeView(){
     const links=[
@@ -195,6 +196,7 @@
     if(buyer)links.splice(2,0,['buy','coin','Compras e reposição']);
     if(upgrades)links.splice(1,0,['upgrades','pvp','Radar de upgrades']);
     if(sniper)links.unshift(['sniper','pvp','Sniper de upgrades PvP']);
+    if(buyer&&globalThis.RotomTrade)links.splice(1,0,['trade','feira','Meu mercado']);
     $('view').innerHTML=`<div class="screen" id="trainer">
       <small id="trainer-level"></small><div class="number" id="trainer-name"></div>
       <small id="trainer-tip"></small></div>
@@ -206,13 +208,13 @@
       b.className='shortcut';b.type='button';b.id='go-'+key;
       b.innerHTML=PiTools.icon(sprite,28)+'<span>'+label+'<small id="info-'+key+'"></small></span><b aria-hidden="true">›</b>';
       b.onclick=()=>{
-        if(key==='sniper'){tab=key;render();return;}
+        if(key==='sniper'||key==='trade'){tab=key;render();return;}
         if(key==='upgrades'){tab='radar';render();radar.show('upgrades');return;}
         if(buttons[key])return $(key).click();
         if(!PiTools.openTool(key,key==='bolas'?'weekly-tab':null))
           notice('Ative esse painel nos ajustes da Rotom para abrir o atalho.');
       };
-      groups[buttons[key]||key==='upgrades'||key==='sniper'?0:1].append(b);
+      groups[buttons[key]||key==='upgrades'||key==='sniper'||key==='trade'?0:1].append(b);
     }
     refreshHome();
   }
@@ -233,6 +235,7 @@
     set('info-team',plan.pool.length?plan.pool.length+' no elenco · '+plan.rivals.length+' rivais':'Importar equipe ou buscar na Pokédex');
     set('info-price','Avaliar venda em Coins e Gemas');
     if(sniper)set('info-sniper',sniper.label()||'Comparar o poder no tabuleiro');
+    if($('info-trade'))set('info-trade','Anúncios, concorrentes e vendas');
     if(upgrades)set('info-upgrades',upgrades.label()||'Comparar ofertas com a equipe atual');
     if(buyer)set('info-buy',buyer.active()?buyer.label()+' · Ver andamento ou parar':'Reposição contínua ou compra no RMT');
     set('info-radar',paused?'Avisos pausados':rules.length?rules.filter(r=>!r.paused).length+' alertas ativos':'Shiny, P5, nota e catálogo por moeda');

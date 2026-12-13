@@ -13,7 +13,7 @@ class FakeSocket extends EventTarget {
 }
 FakeSocket.instances = [];
 
-function setupBridge() {
+function setupBridge(book=false) {
   const timers = new Map(); let timerId = 0;
   const window = new EventTarget(); window.WebSocket = FakeSocket;
   const context = vm.createContext({ window, WebSocket: FakeSocket, URL, location: { protocol: 'https:', host: 'pokeidle.io' },
@@ -21,7 +21,7 @@ function setupBridge() {
     setTimeout: callback => { const id = ++timerId; timers.set(id, callback); return id; },
     clearTimeout: id => timers.delete(id) });
   const root = path.join(__dirname, '../extension/src');
-  for (const file of ['global-market-protocol.js', 'capture/observer.js', 'global-market-bridge.js']) {
+  for (const file of ['global-market-protocol.js', 'capture/observer.js', ...(book?['../../hubzy/market-book.js']:[]), 'global-market-bridge.js']) {
     vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context, { filename: file });
   }
   return window;
@@ -125,4 +125,19 @@ test('weekly reads are opt-in, limited and anonymized, and never send a game act
   assert.ok(!JSON.stringify(seen).includes('PRIVATE'));
   cmd('stop');const n=seen.length;frame(rank);assert.equal(seen.length,n);
   assert.equal(ws.sent.length,2);
+});
+
+test('Hubzy reads only one requested personal page without sending any socket commands',()=>{
+  const window=setupBridge(true),ws=new window.WebSocket('wss://pokeidle.io');
+  const results=[];
+  window.addEventListener('feira-lab:book-result',e=>results.push(e.detail));
+  const send=aba=>ws.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({
+    t:'market',aba,linhas:[{id:1,tipo:'item',vendedor:'PRIVATE',nome:'Fire Stone',preco:10,moeda:'gold'}]})}));
+  send('meus');
+  window.dispatchEvent(new DetailEvent('feira-lab:book-read',{detail:'meus'}));
+  send('historico');send('meus');send('meus');
+  assert.equal(results.length,1);
+  assert.match(results[0],/Fire Stone/);
+  assert.doesNotMatch(results[0],/PRIVATE/);
+  assert.deepEqual(ws.sent,[]);
 });

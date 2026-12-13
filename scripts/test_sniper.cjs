@@ -115,7 +115,7 @@ $('[data-modal=community]').onclick=()=>{
   };
   const calls=()=>page.evaluate(()=>window.calls);
   const click=async(selector)=>{
-    const [x,y]=await run('(()=>{const el=ui("sniper-pvp").querySelector('+JSON.stringify(selector)+');el.scrollIntoView({block:"center"});const r=el.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()');
+    const [x,y]=await run('(()=>{const el=ui("view").querySelector('+JSON.stringify(selector)+');el.scrollIntoView({block:"center"});const r=el.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()');
     await page.mouse.click(x,y);
   };
   const open=async()=>{
@@ -183,6 +183,39 @@ $('[data-modal=community]').onclick=()=>{
   await page.evaluate(()=>window.variant='other');
   await observe({});
   await until(async()=>!(await read()).enabled);
+  assert.deepEqual(await calls(),[]);
+  await page.evaluate(()=>{
+    const reply=(aba,linhas)=>window.dispatchEvent(new CustomEvent('feira-lab:book-result',
+      {detail:JSON.stringify(RotomBook.project({t:'market',aba,linhas}))}));
+    document.querySelector('[data-modal=community]').onclick=()=>{
+      const modal=document.querySelector('#modal'),body=modal.querySelector('#modal-corpo');
+      modal.classList.remove('hidden');
+      body.innerHTML='<button id="cm-meus">Meus</button><button id="cm-historico">Vendas</button>';
+      const mine=body.querySelector('#cm-meus');
+      mine.onclick=()=>{
+        if(mine.classList.toggle('on'))reply('meus',[{tipo:'item',nome:'Leaf Stone',moeda:'gold',id:72,preco:110000,qtd:3}]);
+      };
+      body.querySelector('#cm-historico').onclick=()=>{
+        const sheet=document.createElement('div');
+        sheet.className='cm-folha';sheet.innerHTML='<div id="cm-hist-corpo">Vendas</div><button class="cm-fechar">X</button>';
+        modal.append(sheet);sheet.querySelector('button').onclick=()=>sheet.remove();
+        reply('historico',[{tipo:'pokemon',descricao:'Floatzel',moeda:'gold',em:Date.now(),bruto:28000000}]);
+      };
+    };
+  });
+  await run('ui("home").click();ui("go-trade").click()');
+  await until(()=>run('!ui("trd-sync").disabled'));
+  await run('ui("trd-sync").click()');
+  assert.equal(await run('RotomSniperDOM.free()'),true);
+  await click('#trd-sync');
+  await until(()=>run('!ui("trd-sync").disabled'));
+  assert.equal(await run('ui("trd-msg").textContent'),'');
+  assert.match(await run('ui("trd-content").textContent'),/3× Leaf Stone/);
+  assert.equal(await run('RotomSniperDOM.free()'),true);
+  await click('[data-tab=sales]');
+  assert.match(await run('ui("trd-content").textContent'),/Floatzel28\.000\.000 Coins/);
+  await page.evaluate(()=>document.querySelector('#tr-nick').textContent='Outra');
+  await until(()=>run('ui("rd-trade").textContent.includes("Treinador mudou")'));
   assert.deepEqual(await calls(),[]);
   assert.deepEqual(errors,[]);
   console.log('OK: opt-in, PvP snapshot, retention, power, one checkout across reloads, restock, drift and lineup guard');
