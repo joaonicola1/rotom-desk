@@ -3,6 +3,30 @@
 const {chromium}=require('playwright-core');
 const assert=require('node:assert/strict'),path=require('node:path');
 const dir=path.resolve(process.env.ROTOM_EXTENSION);
+// Check the rendered text against both opaque stops of the Guide's LCD gradient.
+function summaryLayout(){
+  const screen=ui('sn-mode').closest('.screen');
+  function luminance(rgb){
+    const [r,g,b]=rgb.match(/\d+/g).map(n=>n/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+    return .2126*r+.7152*g+.0722*b;
+  }
+  const stops=getComputedStyle(screen).backgroundImage.match(/rgb\([^)]+\)/g)||[];
+  const text=[...screen.querySelectorAll('*')].filter(el=>el.childElementCount===0&&el.getClientRects().length&&el.textContent.trim());
+  const ratios=text.flatMap(el=>stops.map(stop=>{
+    const fg=luminance(getComputedStyle(el).color),bg=luminance(stop);
+    return (Math.max(fg,bg)+.05)/(Math.min(fg,bg)+.05);
+  }));
+  const price=[...screen.querySelectorAll('dd')].find(el=>el.textContent.includes('Coins'));
+  // The decorative ball intentionally extends past the right edge.
+  const bounds=screen.getBoundingClientRect();
+  const overflow=text.some(el=>{
+    const range=document.createRange();
+    range.selectNodeContents(el);
+    return [...range.getClientRects()].some(r=>r.left<bounds.left||r.right>bounds.right);
+  });
+  return {contrast:Math.min(...ratios),overflow,
+    priceLines:price?Math.round(price.offsetHeight/parseFloat(getComputedStyle(price).lineHeight)):0};
+}
 const row={currency:'Coins',kind:'pokemon',observedState:'aberto',listingId:'101',price:18000000,quantity:1,
   pokemon:{species:'Dragonite',level:1091,power:3,quality:1.577,note:3.61,ivTotal:133,
     individualIVs:{hp:31,atk:27,def:14,spatk:3,spdef:29,speed:29},shiny:false,refinement:0,zMove:false,aoeTm:false}};
@@ -101,7 +125,14 @@ $('[data-modal=community]').onclick=()=>{
     await until(()=>run('!!ui("sn-read")&&!ui("sn-read").disabled'));
   };
   const observe=overrides=>run('RotomRadar.observe(['+JSON.stringify({...row,...overrides})+'])');
+  const checkSummary=async enabled=>{
+    const layout=await run('('+summaryLayout.toString()+')()');
+    assert.ok(Number.isFinite(layout.contrast)&&layout.contrast>=4.5,'Sniper summary contrast: '+layout.contrast);
+    assert.equal(layout.overflow,false);
+    assert.equal(layout.priceLines,enabled?1:0);
+  };
   await page.goto('https://pokeidle.io/app');await open();
+  await checkSummary(false);
   assert.equal(await read(),undefined);
   await until(()=>run('!!RotomBuyer.snapshot().session?.locked'));
   await click('#sn-read');
@@ -116,6 +147,10 @@ $('[data-modal=community]').onclick=()=>{
   await until(()=>run('!!RotomBuyer.snapshot().session?.locked&&RotomRadar.priority()'));
   await observe({retainedUntil:Date.now()+60000});
   assert.match(await run('ui("sn-list").textContent'),/Retido/);
+  await checkSummary(true);
+  await page.setViewportSize({width:320,height:708});
+  await checkSummary(true);
+  await page.setViewportSize({width:1240,height:890});
   await page.waitForTimeout(300);
   assert.deepEqual(await calls(),[]);
   await page.evaluate(()=>document.querySelector('.fi-placa b').textContent='⚔ 2.000');
@@ -134,6 +169,7 @@ $('[data-modal=community]').onclick=()=>{
   await page.reload();await open();
   await until(()=>run('RotomRadar.priority()'));
   await observe({});assert.equal(await run('ui("sn-mode").textContent'),'Só avisos');
+  await checkSummary(true);
   assert.deepEqual(await calls(),[]);
   await click('#sn-setup summary');await click('#sn-confirm summary');await click('#sn-arm');
   await until(async()=>!!(await read()).order);

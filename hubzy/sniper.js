@@ -178,9 +178,19 @@ globalThis.RotomSniper=(()=>{
         const receipt=cfg?.receipt;
         root.innerHTML=`<style>
           #sniper-pvp .sn-line{display:flex;align-items:center;justify-content:space-between;gap:6px}
-          #sniper-pvp .sn-line strong{color:var(--accent)}
-          #sniper-pvp small{display:block;font-size:12px;line-height:1.4;color:#efcfc0}
-          #sniper-pvp h3{margin:10px 0 5px}
+          #sniper-pvp small{display:block;font-size:12px;line-height:1.4}
+          #sniper-pvp .screen{margin-top:6px;color:#103536;font-variant-numeric:tabular-nums}
+          #sniper-pvp .screen::before{opacity:.08}
+          #sniper-pvp .screen :is(strong,small,dt,dd){color:inherit;text-shadow:none}
+          #sn-mode{font-size:15px}
+          #sn-status{margin-top:2px}
+          #sniper-pvp .sn-filters{grid-template-columns:auto minmax(0,1fr);gap:4px 10px;margin:7px 0 0;padding-top:7px;border-top:1px solid #31695a66}
+          #sniper-pvp .sn-filters dd{font-weight:bold;text-wrap:balance}
+          @media(max-width:380px){
+            #sniper-pvp .sn-filters{font-size:12px}
+            #sniper-pvp .sn-divider{display:none}
+            #sniper-pvp .sn-defense{display:block}
+          }
           #sniper-pvp button{min-height:31px}
           #sniper-pvp .sn-stack{display:grid;gap:6px;margin:8px 0}
           #sniper-pvp .sn-tile{padding:9px;border:1px solid #78484b;border-radius:7px;background:#331f2a;margin:6px 0}
@@ -195,10 +205,14 @@ globalThis.RotomSniper=(()=>{
           #sniper-pvp summary{cursor:pointer;font-weight:bold;padding:6px 0}
           #sniper-pvp .sn-stop{background:#742e39;color:#fff1de}
         </style><div class="sn-line"><b>Sniper de upgrades</b><small>${esc(nick)}</small></div>
-        <div class="screen"><div class="sn-line"><strong id="sn-mode"></strong><span>${team.length?'⚔ '+fmt(S.total(team)):''}</span></div>
+        <div class="screen"><div class="sn-line"><strong id="sn-mode"></strong><strong>${team.length?'⚔ '+fmt(S.total(team)):''}</strong></div>
         <small id="sn-status"></small>
-        ${on?`<small>${cfg.team.filter(t=>cfg.slots.includes(t.id)).map(t=>esc(t.name)).join(' ou ')} · +${cfg.gain}% no time · até ${money(cfg.limit)}</small>`:''}
-        <small>Ataque e defesa precisam cobrir todos os 18 tipos.</small></div>
+        ${on?`<dl class="sn-filters">
+          <dt>Vagas</dt><dd>${cfg.team.filter(t=>cfg.slots.includes(t.id)).map(t=>esc(t.name)).join(' ou ')}</dd>
+          <dt>Ganho mínimo</dt><dd>+${cfg.gain}% no time</dd>
+          <dt>Preço máximo</dt><dd>${money(cfg.limit)}</dd>
+          <dt>Cobertura</dt><dd>Ataque 18/18<span class="sn-divider"> · </span><span class="sn-defense">Defesa 18/18</span></dd>
+        </dl>`:'<small>Ataque e defesa precisam cobrir todos os 18 tipos.</small>'}</div>
         <small id="sn-msg" role="status"></small>
         ${receipt?`<small>Última autorização usada às ${stamp(receipt.at)} · ${esc(receipt.name)} · ${money(receipt.price)}. Confira em RMT → Histórico de compras.</small>`:''}
         ${on?`<div class="sn-stack">${auto?'<button id="sn-cancel" class="sn-stop">Cancelar compra e só avisar</button>':''}
@@ -252,7 +266,7 @@ globalThis.RotomSniper=(()=>{
         S.armed(cfg)?'1 compra autorizada':'Só avisos';
       $('status').textContent=!cfg?.enabled?'Comece pela formação em uso.':offline?'Aguardando conexão.':
         !active()?'Retome a coleta da Feira.':!lastPage?'Aguardando novas ofertas em Coins…':
-        stamp(lastPage)+' · '+fmt(seen)+' leituras · '+leads.length+' compatíveis';
+        stamp(lastPage)+' · '+fmt(seen)+(seen===1?' leitura':' leituras')+' · '+leads.length+(leads.length===1?' compatível':' compatíveis');
       const cards=active()?leads.slice(0,5).map(h=>{
         const seconds=Math.max(0,Math.ceil(((h.retainedUntil||0)-Date.now())/1000));
         return `<article class="sn-tile"><div class="sn-line"><strong>${esc(h.name)} · P${h.pokemon.power}</strong><b class="sn-tag">+${pct(h)}</b></div>
