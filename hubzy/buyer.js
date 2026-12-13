@@ -11,6 +11,7 @@ globalThis.RotomBuyer=(()=>{
   const db=chrome.storage.local;
   let checked='',closing=false,reserved=false;
   let session=null,render=null,progress=null,last=null,badge=null,disconnected=false;
+  let priority=()=>false;
   const view=()=>({account:D.account(),online:navigator.onLine&&!disconnected,visible:!document.hidden,now:Date.now()});
   const permitted=s=>session===s&&!s.stopping&&!closing&&C.allowed(s.p,view())&&!document.querySelector('[data-rotom-status="pilot"]');
   function finish(msg){
@@ -106,6 +107,12 @@ globalThis.RotomBuyer=(()=>{
       if(job.retry>now){waiting||=job.reason;continue;}
       next??=job;
     }
+    // Keep observing deliveries. A pending purchase must settle before lending
+    // the lock, but we can defer the next batch and release our own shelf.
+    if(priority(s.p.account)){
+      D.closeShop(s);
+      return 'Aguardando o sniper de PvP.';
+    }
     if(!next){
       D.closeShop(s);
       return waiting||'Estoque em dia. Monitorando…';
@@ -138,6 +145,12 @@ globalThis.RotomBuyer=(()=>{
     const saved=await db.get(key);
     if(session!==s||s.stopping)return;
     if(!sameConfig(s,saved[key]))return finish('Configuração alterada.');
+    if(priority(s.p.account)){
+      next.pending=null;
+      D.closeShop(s);
+      await saveProgress(s);
+      return 'Aguardando o sniper de PvP.';
+    }
     const button=authorized()&&D.checkout(candidate,item,authorized);
     if(!button||!authorized()){
       next.pending=null;
@@ -302,6 +315,7 @@ globalThis.RotomBuyer=(()=>{
         lock=>lock&&safe()?work(safe):undefined);
     }finally{reserved=false;}
   }
-  return {arm,stop,exclusive,preference,snapshot:()=>({session,last}),bind(draw,update){render=draw;progress=update;},
+  return {arm,stop,exclusive,preference,prioritize(check){priority=check;},
+    snapshot:()=>({session,last}),bind(draw,update){render=draw;progress=update;},
     onStatus(fn){badge=fn;}};
 })();

@@ -8,6 +8,45 @@ globalThis.RotomSniperCore=(()=>{
   const id=n=>typeof n==='string'&&/^[1-9]\d{0,19}$/.test(n);
   const key=nick=>'rotom:sniper:v1:'+encodeURIComponent(nick);
   const lifetime=120000;
+  const prepareAhead=18000,priorityAhead=prepareAhead+3000;
+  const historyKey=nick=>'rotom:sniper:history:v1:'+encodeURIComponent(nick);
+  const opportunity=h=>[h.listingId,h.price,h.retainedUntil||0].join('|');
+  function queue(leads,order,tried,now){
+    let ready=null,wake=Infinity,priority=false;
+    if(order)for(const h of leads){
+      if(tried.has(h.listingId)||order.listing&&order.listing!==h.listingId)continue;
+      // A retained offer may be prepared, never submitted from this clock.
+      if(h.observedState!=='aberto'&&!(h.retainedUntil&&['retido','retencao'].includes(G.normalize(h.observedState))))continue;
+      const left=(h.retainedUntil||0)-now;
+      if(left<=priorityAhead)priority=true;
+      if(left<=prepareAhead)ready??=h;
+      else wake=Math.min(wake,left-prepareAhead);
+    }
+    return {ready,wake,priority};
+  }
+  function trace(hit,timing,at,clock=performance){
+    const start=clock.now(),ms=t=>Math.max(0,Math.round(t*10)/10);
+    const stages={};
+    if(timing?.receivedAt>=timing?.requestedAt&&timing.receivedAt<=start){
+      stages.request=ms(timing.receivedAt-timing.requestedAt);
+      stages.analysis=ms(start-timing.receivedAt);
+    }
+    let prev=start,readyAt;
+    return {
+      mark(stage){
+        const now=clock.now();
+        stages[stage]=ms(now-prev);prev=now;
+        if(stage==='release')readyAt=now;
+      },
+      finish(reason,sent=false){
+        const end=clock.now();
+        return {at,name:hit.name,listingId:hit.listingId,price:hit.price,slot:hit.out.name,
+          manual:timing?.manual===true,lead:hit.retainedUntil?hit.retainedUntil-at:null,
+          reason,sent,stages:{...stages},total:ms(end-start),
+          reaction:sent&&readyAt!=null?ms(end-readyAt):null};
+      }
+    };
+  }
   const total=team=>team.reduce((s,t)=>s+t.pvp,0);
   const signature=team=>JSON.stringify(team.map(x=>[x.id,x.name]).sort());
   function validTeam(team,find){
@@ -92,6 +131,7 @@ globalThis.RotomSniperCore=(()=>{
       gap:percentile(gaps,.5),hits,early,last});
     return {record,report};
   }
-  return {key,valid,validTeam,signature,total,fingerprint,armed,consume,rank,score,matches,lifetime,meter};
+  return {key,valid,validTeam,signature,total,fingerprint,armed,consume,rank,score,matches,lifetime,meter,
+    historyKey,opportunity,queue,trace,prepareAhead};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.RotomSniperCore;

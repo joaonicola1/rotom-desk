@@ -33,12 +33,24 @@ globalThis.RotomSniperDOM=(()=>{
       close();
       for(const event of ['pointerdown','keydown','wheel'])window.removeEventListener(event,takeover,true);
     }
-    async function until(test,ms){
-      const deadline=Date.now()+ms;
-      while(valid()&&Date.now()<=deadline){
+    // Observe only the modal we opened. The timer covers missed style changes,
+    // loss of focus, revocation and replacement of the entire observed subtree.
+    async function until(test,ms,watch=one('#modal')){
+      const deadline=performance.now()+ms;
+      while(valid()&&performance.now()<=deadline){
         const value=test();
         if(value)return value;
-        await wait(110);
+        await new Promise(resolve=>{
+          function finish(){
+            observer.disconnect();
+            clearTimeout(timer);
+            resolve();
+          }
+          const observer=new MutationObserver(finish);
+          const timer=setTimeout(finish,110);
+          if(watch)observer.observe(watch,{subtree:true,childList:true,attributes:true,characterData:true,
+            attributeFilter:['class','disabled','data-retido-ate','hidden','aria-disabled','aria-hidden']});
+        });
       }
       return null;
     }
@@ -108,13 +120,32 @@ globalThis.RotomSniperDOM=(()=>{
       const plan={name:hit.name,currency:'Coins',price:hit.price,units:1,total:hit.price,balance,left:balance-hit.price};
       return {...current,plan};
     }
-    async function prepare(hit){
-      const el=await search(hit);
-      if(!el||!checkPower(el,hit))return null;
-      // Ignore a collector countdown for execution. The game removes the
-      // actual retention seal and enables the native button when ready.
-      return until(()=>card(hit)===el&&candidate(hit),Math.min(16000,
-        Math.max(3000,(hit.retainedUntil||0)-Date.now()+3500)));
+    async function prepare(hit,trace){
+      let el=await search(hit);
+      trace.mark('search');
+      if(!el)throw Error('Anúncio não localizado na vitrine.');
+      const seller=text('.cm-vend b',el);
+      if(!seller||!checkPower(el,hit))throw Error('Ficha ou poder divergente.');
+      trace.mark('power');
+      // The countdown only bounds preparation. The game must remove the seal
+      // and enable the real button. A replaced card needs a fresh power check.
+      const result=await until(()=>{
+        const next=card(hit);
+        if(!next)return null;
+        if(text('.cm-vend b',next)!==seller)throw Error('Vendedor mudou.');
+        if(next!==el){
+          if(!checkPower(next,hit))throw Error('Ficha ou poder divergente.');
+          el=next;
+        }
+        if(next.querySelector('.cm-retencao,[data-retido-ate],.cm-retido')||
+          !controls('.cm-botoes button.cm-btn.comprar',next))return null;
+        trace.mark('release');
+        const current=candidate(hit);
+        if(!current)throw Error('Preço, saldo ou dados do anúncio divergentes.');
+        return current;
+      },Math.min(S.prepareAhead+4000,Math.max(3500,(hit.retainedUntil||0)-Date.now()+3500)),surface());
+      if(!result)throw Error(card(hit)?'Compra não liberada a tempo.':'Anúncio saiu da vitrine.');
+      return result;
     }
     function submit(hit,prepared){
       const live=candidate(hit);
@@ -127,7 +158,7 @@ globalThis.RotomSniperDOM=(()=>{
       confirm.click();
       return true;
     }
-    return {valid,release,capture,prepare,submit};
+    return {valid,release,capture,prepare,submit,interrupted:()=>manual};
   }
   return {readTeam,free,trainer,operation};
 })();

@@ -73,7 +73,17 @@ $('[data-modal=community]').onclick=()=>{
     $('.cm-ficha').onclick=()=>{calls.push('ficha');show('#ficha');};
     const bt=$('.cm-btn');
     bt.onclick=()=>{calls.push('review');show('#confirmar');if(variant==='drift')$('.dlg-custo-num').textContent='18.000.001';};
-    setTimeout(()=>{bt.disabled=false;delete bt.dataset.retidoAte;},620);
+    setTimeout(()=>{
+      if(variant==='replace'){
+        const card=bt.closest('.cm-card'),copy=card.cloneNode(true);
+        copy.querySelector('.cm-ficha').onclick=$('.cm-ficha').onclick;
+        copy.querySelector('.comprar').onclick=bt.onclick;
+        card.replaceWith(copy);
+      }
+      const live=$('.cm-btn');
+      live.disabled=false;delete live.dataset.retidoAte;
+      window.released=performance.now();
+    },variant==='hold'?3000:620);
   };
 };
 </script>`;
@@ -95,6 +105,8 @@ $('[data-modal=community]').onclick=()=>{
   await popup.goto('chrome-extension://'+id+'/popup.html');
   const key='rotom:sniper:v1:Teste';
   const read=()=>popup.evaluate(async k=>(await chrome.storage.local.get(k))[k],key);
+  const history=()=>popup.evaluate(async()=>(
+    await chrome.storage.local.get('rotom:sniper:history:v1:Teste'))['rotom:sniper:history:v1:Teste']||[]);
   await popup.evaluate(()=>chrome.storage.local.set({'rotom:restock:Teste':{
     enabled:true,id:'shop',v:1,account:'Teste',items:[{category:0,name:'Ultra Ball',min:100,goal:300}]},
     'rotom:restockProgress:Teste':{id:'shop',jobs:[null]}}));
@@ -164,27 +176,81 @@ $('[data-modal=community]').onclick=()=>{
   assert.deepEqual(await calls(),[]);
   await page.evaluate(()=>document.querySelector('.fi-placa b').textContent='⚔ 2.000');
   await observe({});
-  await until(()=>run('ui("sn-msg").textContent.includes("sem confirmação")'));
+  await until(()=>run('ui("sn-msg").textContent.includes("Ficha ou poder divergente")'));
+  await until(async()=>(await history())[0]?.reason==='Ficha ou poder divergente.');
   assert.deepEqual(await calls(),['market','ficha']);
   assert.ok((await read()).order);
   await page.reload();await open();
   await until(()=>run('!!RotomBuyer.snapshot().session?.locked&&RotomRadar.priority()'));
-  await observe({});await observe({});
+  await page.evaluate(()=>window.variant='hold');
+  await observe({retainedUntil:Date.now()+16500});
+  await until(async()=>(await calls()).includes('ficha'),2500);
+  assert.deepEqual(await calls(),['market','ficha']);
+  await page.keyboard.press('ArrowDown');
+  await until(async()=>(await history())[0]?.reason?.includes('Interação manual'));
+  assert.ok((await read()).order);
+  assert.equal(await page.locator('#modal').isVisible(),true);
+  assert.deepEqual(await calls(),['market','ficha']);
+  await page.reload();await open();
+  await until(()=>run('!!RotomBuyer.snapshot().session?.locked&&RotomRadar.priority()'));
+  // A manual page is read-only. It can give the sniper priority but never
+  // authorizes taking over a visible RMT, even at the release deadline.
+  const manual=offset=>page.evaluate(({row,offset})=>{
+    window.dispatchEvent(new CustomEvent('feira-lab:sniper-page',{
+      detail:JSON.stringify({rows:[row],receivedAt:Date.now()+offset})}));
+  },{row,offset});
+  await manual(0);
+  assert.equal(await run('ui("sn-list").textContent'),'');
+  await page.evaluate(()=>{
+    document.querySelector('#modal').classList.remove('hidden');
+    document.querySelector('#modal-corpo').innerHTML='<div class="modal-caixa" data-modal="community">Manual</div>';
+  });
+  await manual(-10000);
+  assert.equal(await run('ui("sn-list").textContent'),'');
+  await manual(0);
+  await until(()=>run('RotomBuyer.snapshot().session.hint.includes("sniper")'));
+  assert.match(await run('ui("sn-status").textContent'),/RMT manual/);
+  assert.match(await run('ui("sn-list").textContent'),/Dragonite/);
+  assert.deepEqual(await calls(),[]);
+  assert.ok((await read()).order);
+  await page.evaluate(()=>{
+    window.variant='replace';
+    document.querySelector('#modal-fechar').click();
+  });
+  await until(async()=>(await calls()).includes('ficha'));
+  assert.ok((await read()).order);
+  assert.ok(!(await calls()).includes('review'));
   await until(async()=>(await calls()).includes('confirmed'));
   assert.equal((await read()).order,null);
   assert.equal((await read()).receipt.price,18000000);
   await observe({});await page.waitForTimeout(500);
-  assert.deepEqual(await calls(),['market','ficha','review','confirmed']);
+  assert.deepEqual(await calls(),['market','ficha','ficha','review','confirmed']);
+  await until(async()=>(await history())[0]?.sent);
+  const entry=(await history())[0];
+  assert.equal(entry.manual,true);
+  assert.ok(entry.reaction>=0&&entry.reaction<entry.total);
+  for(const k of ['queue','team','search','power','release','save','submit'])assert.ok(entry.stages[k]>=0,k);
+  assert.doesNotMatch(JSON.stringify(entry),/Outro|token|68\.000\.000/);
+  await until(()=>run('!RotomBuyer.snapshot().session.hint.includes("sniper")'));
+  await run('ui("sn-history").parentElement.open=true;ui("sn-history").querySelector("details").open=true');
+  await run('ui("sn-history").querySelector("details").scrollIntoView({block:"center"})');
+  await shot('history');
+  await page.setViewportSize({width:320,height:708});
+  assert.ok(await run('ui("sn-history").scrollWidth<=ui("sn-history").clientWidth'));
+  await shot('history-compact');
+  await page.setViewportSize({width:1240,height:890});
   await page.reload();await open();
   await until(()=>run('RotomRadar.priority()'));
   await observe({});assert.equal(await run('ui("sn-mode").textContent'),'Só avisos');
   await checkSummary(true);
+  assert.match(await run('ui("sn-history").textContent'),/Botão liberado até o clique/);
   assert.deepEqual(await calls(),[]);
   await click('#sn-setup summary');await click('#sn-confirm summary');await click('#sn-arm');
   await until(async()=>!!(await read()).order);
   await page.evaluate(()=>window.variant='drift');
   await observe({});
   await until(async()=>(await calls()).includes('review'));
+  await until(async()=>(await history())[0]?.reason?.includes('Pedido divergente'));
   assert.equal((await read()).order,null);
   assert.ok(!(await calls()).includes('confirmed'));
   await page.reload();await open();await click('#sn-setup summary');await click('#sn-confirm summary');await click('#sn-arm');

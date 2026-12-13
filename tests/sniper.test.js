@@ -63,3 +63,56 @@ test('measures Coins front-page latency separately from cadence and remaining re
   assert.equal(meter.report().n,60);
   assert.equal(meter.report().p90,20);
 });
+
+test('reserves the final seconds for an eligible order and never schedules an unknown listing',()=>{
+  const order={listing:null},now=env.now,lead=score(),tried=new Set();
+  const plan=(left,overrides={},auth=order)=>S.queue([{...lead,retainedUntil:now+left,...overrides}],auth,tried,now);
+  assert.deepEqual(plan(60000),{ready:null,wake:42000,priority:false});
+  assert.deepEqual(plan(20500),{ready:null,wake:2500,priority:true});
+  assert.equal(plan(18000,{observedState:'retido'}).ready.listingId,'101');
+  assert.equal(plan(0,{observedState:'desconhecido'}).ready,null);
+  assert.equal(plan(0,{observedState:'retido',retainedUntil:null}).ready,null);
+  assert.equal(plan(0,{},null).priority,false);
+  assert.equal(plan(0,{},{listing:'999'}).priority,false);
+  tried.add('101');
+  assert.equal(plan(0).ready,null);
+});
+
+test('local stage timing separates wait time from reaction and never stores account or seller',()=>{
+  let now=80;
+  const t=S.trace({...score(),seller:'PRIVATE'},{requestedAt:5,receivedAt:75},env.now,{now:()=>now});
+  now=42080;t.mark('queue');now+=12;t.mark('team');now+=45;t.mark('search');
+  now+=9;t.mark('power');now=60080;t.mark('release');now+=3;t.mark('save');now+=2;t.mark('submit');
+  const entry=t.finish('Enviada',true);
+  assert.equal(entry.reaction,5);
+  assert.equal(entry.lead,60000);
+  assert.equal(entry.total,60005);
+  assert.deepEqual(entry.stages,{request:70,analysis:5,queue:42000,team:12,search:45,power:9,release:17934,save:3,submit:2});
+  assert.doesNotMatch(JSON.stringify(entry),/PRIVATE|Teste|token|balance|individualIVs/);
+  const manual=S.trace(score(),{manual:true},env.now,{now:()=>now}).finish('Aba oculta.');
+  assert.equal(manual.manual,true);
+  assert.deepEqual(manual.stages,{});
+  assert.equal(manual.reaction,null);
+});
+
+test('journal stores only the last twenty outcomes per trainer, without replaying repeated observations',async()=>{
+  require('../hubzy/sniper-history');
+  const data={},db={get:async key=>({[key]:data[key]}),set:async patch=>Object.assign(data,patch)};
+  const journal=RotomSniperHistory.create(db,()=>{});
+  journal.load('Teste',[]);
+  for(let i=1;i<=22;i++){
+    const h={...score(),listingId:String(i)};
+    journal.track([h],undefined,env.now);
+    journal.track([h],undefined,env.now);
+    journal.get(h).blocked='Janela aberta.';
+    journal.track([],undefined,env.now);
+  }
+  journal.load('Outra',[]);
+  await new Promise(r=>setImmediate(r));
+  const saved=data[S.historyKey('Teste')];
+  assert.equal(saved.length,20);
+  assert.equal(saved[0].listingId,'22');
+  assert.equal(saved.at(-1).listingId,'3');
+  assert.ok(saved.every(e=>!e.sent&&e.reason==='Janela aberta.'));
+  assert.equal(data[S.historyKey('Outra')],undefined);
+});

@@ -11,9 +11,13 @@ globalThis.RotomSniper=(()=>{
     let nick='',cfg=null,root,draft=null,loading=false,epoch=0,working=false,offline=false;
     let message='',lastPage=0,seen=0,leads=[],lastDraw='',paused=false;
     const recent=new Map(),tried=new Set();
+    const history=RotomSniperHistory.create(db,()=>draw());
+    let wakeTimer=0,manualPages=0,watchClose;
     let meter=S.meter();
     const $=k=>root?.querySelector('#sn-'+k);
     const active=()=>!!(cfg?.enabled&&nick&&nick===B.account()&&collector?.status().enabled&&!paused);
+    const queue=()=>S.queue(leads,S.armed(cfg)?cfg.order:null,tried,Date.now());
+    RotomBuyer.prioritize(account=>account===nick&&!offline&&!document.hidden&&active()&&queue().priority);
     const env=()=>({nick:B.account(),level:D.trainer(),balance:B.balance('Coins'),now:Date.now(),find,matrix,estimate});
     const highlight=()=>active()&&(leads.length?'⚡ '+leads[0].name:S.armed(cfg)?'Sniper · 1x':'');
     const label=()=>!cfg?.enabled||cfg.nick!==B.account()?'':!active()?'Coleta pausada':
@@ -21,16 +25,20 @@ globalThis.RotomSniper=(()=>{
     const lock=(name,fn)=>navigator.locks.request('rotom-sniper-config:'+name,fn);
     function contextOK(e,name){return epoch===e&&nick===name&&name===B.account()&&!!name;}
     function reset(){
+      clearTimeout(wakeTimer);manualPages=0;
+      watchClose?.disconnect();watchClose=null;
+      history.clear('Autorização ou sessão alterada.');
       meter=S.meter();
       recent.clear();tried.clear();leads=[];lastPage=0;seen=0;message='';draft=null;lastDraw='';
     }
     async function sync(){
       const name=B.account(),e=++epoch;
-      nick=name;cfg=null;loading=true;reset();draw(true);
+      nick=name;cfg=null;loading=true;reset();history.load(name,[]);draw(true);
       try{
         if(!name)return;
-        const key=S.key(name),data=(await db.get(key))[key];
+        const key=S.key(name),hkey=S.historyKey(name),saved=await db.get([key,hkey]),data=saved[key];
         if(!contextOK(e,name))return;
+        history.load(name,saved[hkey]);
         if(S.valid(data,name,find))cfg=data;
         else if(data)message='Configuração inválida. Releia a formação.';
       }catch{if(epoch===e)message='Falha ao ler a autorização. Compras bloqueadas.';}
@@ -53,21 +61,48 @@ globalThis.RotomSniper=(()=>{
       }catch{if(epoch===e)message='Não foi possível salvar. Verifique o armazenamento do Hubzy.';}
       finally{if(epoch===e){loading=false;draw(true);onBadge();}}
     }
-    function analyze(){
+    function analyze(timing){
       const state=env();
       for(const [id,row] of recent)if(state.now-row.at>=S.lifetime){recent.delete(id);tried.delete(id);}
       leads=active()?[...recent.values()].map(row=>S.score(cfg,row,state)).filter(Boolean).sort(S.rank):[];
+      if(S.armed(cfg))history.track(leads.filter(h=>!tried.has(h.listingId)&&
+        (!cfg.order.listing||cfg.order.listing===h.listingId)),timing,state.now);
+      clearTimeout(wakeTimer);
+      const {wake}=queue();
+      if(Number.isFinite(wake))wakeTimer=setTimeout(tick,wake);
     }
     function observe(rows,timing){
-      if(!active()||loading||!Array.isArray(rows))return;
+      if(!active()||loading||offline||!Array.isArray(rows))return;
       const coins=rows.filter(r=>r?.kind==='pokemon'&&r.currency==='Coins');
       if(!coins.length)return;
       lastPage=Date.now();seen+=coins.length;
       for(const r of coins)recent.set(r.listingId,{...r,at:lastPage});
-      analyze();
+      if(timing?.manual)manualPages++;
+      analyze(timing);
       meter.record(timing,performance.now(),leads.filter(h=>h.at===lastPage),Date.now());
       draw();onBadge();void attempt();
     }
+    window.addEventListener('feira-lab:sniper-page',event=>{
+      // Never use a visible manual window for checkout. Only fresh search
+      // results can enter the queue. The ordinary checks run again after close.
+      if(working||!active()||!B.visible(B.one('#modal:not(.hidden) .modal-caixa[data-modal="community"]')))return;
+      let page;
+      try{page=JSON.parse(event.detail);}catch{return;}
+      const now=Date.now();
+      if(!Number.isSafeInteger(page?.receivedAt)||page.receivedAt>now||now-page.receivedAt>3000||
+         !Array.isArray(page.rows)||page.rows.length>500)return;
+      observe(page.rows,{manual:true});
+      if(!watchClose&&leads.length&&S.armed(cfg)){
+        const modal=B.one('#modal');
+        if(!modal)return;
+        watchClose=new MutationObserver(()=>{
+          if(!modal.classList.contains('hidden'))return;
+          watchClose.disconnect();watchClose=null;
+          tick();
+        });
+        watchClose.observe(modal,{attributes:true,attributeFilter:['class']});
+      }
+    });
     async function read(){
       if(working||loading||!nick||!D.free()||!navigator.locks){
         message='Feche outras janelas do jogo e tente novamente.';draw();return;
@@ -86,11 +121,19 @@ globalThis.RotomSniper=(()=>{
       finally{working=false;draw(true);}
     }
     async function attempt(){
-      if(!active()||!S.armed(cfg)||working||loading||offline||document.hidden||!D.free()||!navigator.locks)return;
+      if(!active()||!S.armed(cfg)||working||loading||offline)return;
       const c=cfg,order=c.order,e=epoch,name=nick,key=S.key(name);
-      const row=leads.find(h=>!tried.has(h.listingId)&&(!order.listing||order.listing===h.listingId)&&
-        h.observedState==='aberto'&&(!h.retainedUntil||h.retainedUntil-Date.now()<=11500));
+      const row=queue().ready;
       if(!row)return;
+      const item=history.get(row);
+      if(!item)return;
+      if(document.hidden||!D.free()||!navigator.locks){
+        item.blocked=document.hidden?'Aba oculta.':!navigator.locks?'Bloqueio exclusivo indisponível.':
+          'Janela do jogo ou pedido em andamento.';
+        return;
+      }
+      const id=S.opportunity(row),trace=item.trace;
+      item.blocked='Outra operação de compra em andamento.';
       working=true;
       try{
         await RotomBuyer.exclusive(name,async safe=>{
@@ -98,50 +141,70 @@ globalThis.RotomSniper=(()=>{
           const op=D.operation(valid);
           try{
             if(!op.valid()||!D.free())return;
+            item.running=true;
+            trace.mark('queue');
             message='Conferindo '+row.name+' no jogo…';draw();
             const team=await op.capture();
+            trace.mark('team');
             if(!op.valid()||!S.validTeam(team,find))throw Error('Não foi possível confirmar o tabuleiro.');
             if(S.signature(team)!==S.signature(c.team)){
+              history.end(id,'Formação alterada.');
               await save({...c,enabled:false,order:null});
               message='Formação alterada. Confira as novas vagas antes de ligar.';return;
             }
             const check=()=>{
               const fresh=recent.get(row.listingId);
-              if(!fresh||fresh.price!==row.price||JSON.stringify(fresh.pokemon)!==JSON.stringify(row.pokemon))return null;
-              return S.score({...c,team},fresh,env());
+              if(!fresh||S.opportunity(fresh)!==id||JSON.stringify(fresh.pokemon)!==JSON.stringify(row.pokemon))return null;
+              const hit=S.score({...c,team},fresh,env());
+              return hit?.out.id===row.out.id?hit:null;
             };
             const hit=check();
-            if(!hit||hit.out.id!==row.out.id)throw Error('Poder ou saldo mudou.');
-            const candidate=await op.prepare(hit);
-            if(!candidate||!op.valid())throw Error('Ficha, retenção ou preço sem confirmação.');
+            if(!hit)throw Error('Poder, oferta ou saldo mudou.');
+            const candidate=await op.prepare(hit,trace);
+            if(!candidate||!op.valid())throw Error('Conferência interrompida.');
             await lock(name,async()=>{
               const stored=(await db.get(key))[key];
               if(!op.valid()||!S.valid(stored,name,find)||S.fingerprint(stored)!==S.fingerprint(c)||
-                 stored.order?.listing!==order.listing||!check())return;
+                 stored.order?.listing!==order.listing||!check())throw Error('Autorização ou oferta mudou.');
               const done=S.consume(stored,order.token,hit,Date.now());
-              if(!done)return;
+              if(!done)throw Error('Autorização ou oferta mudou.');
               done.team=team;
-              // Durable consume BEFORE opening confirmation. A crash here
-              // must lose the opportunity, never duplicate the order.
+              // Consume before opening confirmation, even on a crash or price drift.
               await db.set({[key]:done});
+              trace.mark('save');
               if(!contextOK(e,name))return;
               cfg=done;
-              const sent=op.valid()&&check()&&op.submit(hit,candidate);
+              const sent=!!(op.valid()&&check()&&op.submit(hit,candidate));
+              trace.mark('submit');
               message=sent?'Tentativa enviada. Confira o histórico de compras.':'Pedido divergente. Autorização encerrada sem confirmar.';
+              history.end(id,message,sent);
+              history.clear('Outra oferta usou a autorização.');
               draw(true);onBadge();
             });
+          }catch(err){
+            if(op.interrupted())throw Error('Interação manual durante a conferência.');
+            if(document.hidden)throw Error('Aba oculta.');
+            throw err;
           }finally{op.release();}
         });
       }catch(err){
         if(e===epoch){
           tried.add(row.listingId);
-          message=(['Não foi possível confirmar o tabuleiro.','Poder ou saldo mudou.','Ficha, retenção ou preço sem confirmação.'].includes(err.message)?
-            err.message:'Falha ao validar a compra.')+' Nenhuma confirmação enviada.';
+          const reason=['Não foi possível confirmar o tabuleiro.','Poder, oferta ou saldo mudou.',
+            'Conferência interrompida.','Anúncio não localizado na vitrine.','Ficha ou poder divergente.',
+            'Vendedor mudou.','Preço, saldo ou dados do anúncio divergentes.','Compra não liberada a tempo.',
+            'Anúncio saiu da vitrine.','Interação manual durante a conferência.','Aba oculta.',
+            'Autorização ou oferta mudou.'].includes(err.message)?err.message:'Falha ao validar ou salvar o pedido.';
+          history.end(id,reason);
+          message=reason+' Nenhuma confirmação enviada.';
         }
       }finally{working=false;draw();onBadge();}
     }
     function tick(){
       if(B.account()!==nick){void sync();return;}
+      if(!active()&&cfg?.enabled){
+        history.clear('Coleta pausada.');recent.clear();leads=[];
+      }
       if(active()){
         const before=highlight();analyze();
         if(before!==highlight())onBadge();
@@ -162,10 +225,11 @@ globalThis.RotomSniper=(()=>{
     });
     window.addEventListener('feira-lab:bridge-status',e=>{
       try{const s=JSON.parse(e.detail).state;
-        if(['connecting','error','disconnected'].includes(s)){offline=true;recent.clear();leads=[];}
+        if(['connecting','error','disconnected'].includes(s)){offline=true;history.clear('Conexão interrompida.');recent.clear();leads=[];}
         if(s==='ready')offline=false;
       }catch{offline=true;}
     });
+    document.addEventListener('visibilitychange',tick);
     window.addEventListener('pagehide',()=>{paused=true;epoch++;reset();});
     window.addEventListener('pageshow',()=>{if(paused){paused=false;void sync();}});
     window.addEventListener('keydown',event=>{
@@ -235,8 +299,12 @@ globalThis.RotomSniper=(()=>{
           <div class="sn-stack"><button class="action" id="sn-arm"></button></div></details>`}`:''}
         </details>
         <div id="sn-list"></div>
+        <details><summary>Histórico de oportunidades</summary>
+        <small>Últimas 20 com autorização. Enviada indica o clique de confirmação. Veja o resultado no histórico de compras do RMT.</small>
+        <div id="sn-history"></div></details>
         ${on?'<details><summary>Velocidade de detecção</summary><div id="sn-speed"></div><small>Primeira página de Pokémon em Coins. A medição começa na consulta, não na publicação. Até 60 consultas por sessão.</small></details>':''}
         <details><summary>Como funciona</summary><small>Observações novas em Coins, inclusive em retenção. Menor custo por ponto de poder ganho primeiro. Sem estimativa confiável, a oferta fica de fora. O poder não inclui as passivas. Um alcance menor pode prejudicar a posição atual.</small>
+        <small>Durante a busca manual, analisa os anúncios individuais em Coins que o jogo retorna. Feche o RMT para retomar a varredura e permitir uma tentativa.</small>
         <small>A nova leitura do tabuleiro e a ficha do jogo precisam confirmar a troca. A aba precisa estar visível, conectada e sem outra janela do jogo. Esc durante a conferência cancela a autorização. Não há garantia de estoque.</small></details>`;
         const bind=(id,fn)=>{if($(id))$(id).onclick=e=>{if(e.isTrusted&&!loading&&B.account()===nick)fn();};};
         bind('read',read);
@@ -265,6 +333,7 @@ globalThis.RotomSniper=(()=>{
         lastDraw='';
       }
       if(!$('mode'))return;
+      history.draw($('history'));
       $('msg').textContent=message;
       $('read').disabled=loading||working||!nick;
       $('mode').textContent=loading?'Salvando…':!cfg?.enabled?'Desligado':!active()?'Coleta pausada':
@@ -272,6 +341,9 @@ globalThis.RotomSniper=(()=>{
       $('status').textContent=!cfg?.enabled?'Comece pela formação em uso.':offline?'Aguardando conexão.':
         !active()?'Retome a coleta da Feira.':!lastPage?'Aguardando novas ofertas em Coins…':
         stamp(lastPage)+' · '+fmt(seen)+(seen===1?' leitura':' leituras')+' · '+leads.length+(leads.length===1?' compatível':' compatíveis');
+      const pages=fmt(manualPages)+(manualPages===1?' página':' páginas')+' em Coins';
+      if(active()&&B.visible(B.one('#modal:not(.hidden) .modal-caixa[data-modal="community"]'))&&!working)
+        $('status').textContent='RMT manual · '+pages+' · '+leads.length+(leads.length===1?' compatível':' compatíveis')+'. Feche para retomar a busca automática.';
       const cards=active()?leads.slice(0,5).map(h=>{
         const seconds=Math.max(0,Math.ceil(((h.retainedUntil||0)-Date.now())/1000));
         return `<article class="sn-tile"><div class="sn-line"><strong>${esc(h.name)} · P${h.pokemon.power}</strong><b class="sn-tag">+${pct(h)}</b></div>
@@ -285,7 +357,7 @@ globalThis.RotomSniper=(()=>{
         const {n,median,p90,gap,hits,early,last}=meter.report();
         const ms=v=>v===null?'—':fmt(v)+' ms';
         const seconds=v=>(v/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' s';
-        const summary=n?[
+        const auto=n?[
           'Consulta até análise · '+fmt(n)+(n===1?' amostra':' amostras'),
           'Mediana '+ms(median)+' · P90 '+ms(p90),
           'Intervalo mediano entre consultas · '+(gap===null?'—':seconds(gap)),
@@ -293,6 +365,7 @@ globalThis.RotomSniper=(()=>{
           last?last.name+' às '+stamp(last.at)+' · '+ms(last.elapsed)+(last.lead===null?' · sem horário de liberação':
             ' · '+seconds(Math.abs(last.lead))+(last.lead>0?' antes':' após a liberação')):''
         ].filter(Boolean).join('\n'):'Aguardando a primeira consulta…';
+        const summary=auto+'\nRMT manual nesta sessão · '+pages;
         if($('speed').textContent!==summary){$('speed').style.whiteSpace='pre-line';$('speed').textContent=summary;}
       }
     }
