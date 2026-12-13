@@ -15,7 +15,10 @@ function summarize(rows){
       belowSale:deltas.length?deltas.filter(v=>v<0).length/deltas.length:null,
       belowBy20:deltas.length?deltas.filter(v=>v<-.2).length/deltas.length:null}];
   });
-  return {sales:rows.length,priced:usable.length,...Object.fromEntries(bands)};
+  const sparse=rows.filter(r=>r.observedError!=null);
+  return {sales:rows.length,priced:usable.length,...Object.fromEntries(bands),
+    observed:{count:sparse.length,medianAbsError:median(sparse.map(r=>Math.abs(r.observedError)))},
+    withNearby:rows.filter(r=>r.nearby).length};
 }
 function validate(rows,{asObserved=true}={}){
   const buckets=new Map(),groups=new Map();
@@ -37,7 +40,9 @@ function validate(rows,{asObserved=true}={}){
     const prior=bucket.filter(x=>x.at<r.at&&(!asObserved||(x.observedAt>0&&x.observedAt<r.at)));
     const q={...r.pokemon,name,kind:r.kind,quantity:r.quantity};
     const report=V.evaluate(q,prior,[],r.at)[r.currency];
-    const result={relative:report.prices?.map(p=>(p-r.unitPrice)/r.unitPrice)};
+    const result={relative:report.prices?.map(p=>(p-r.unitPrice)/r.unitPrice),
+      observedError:report.observedMedian==null?null:(report.observedMedian-r.unitPrice)/r.unitPrice,
+      nearby:report.nearby.length>0};
     add(tag,result);add(key,result);
     add(tag+' / volume '+(report.countDay<5?'0–4':report.countDay<20?'5–19':'20+'),result);
     bucket.push(r);

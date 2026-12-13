@@ -41,7 +41,7 @@ Alertas, Preços e a Feira manual também oferecem sugestões de espécies duran
 ### Avaliar venda
 
 1. Em **Guia → Preços → Avaliar venda**, selecione uma espécie visível na equipe ou no depósito, ou um item do bolso aberto da mochila. Se trocou de página, pressione **Atualizar**. Também dá para pesquisar pelo nome exato, incluindo a variante.
-2. Confira os campos importados. Para Pokémon, complete nível, potência e shiny. Abra **Nota, IVs e melhorias** para preencher os demais dados conhecidos. Um campo vazio significa desconhecido. Para itens, informe quantas unidades deseja vender.
+2. Ao escolher um Pokémon, o Guia preenche nível, potência, IV total, qualidade e nota quando consegue ler esses dados na ficha visível. Confira os valores e a indicação de shiny. Em **Nota, IVs e melhorias**, complete o que souber. Deixe em branco os atributos desconhecidos. Para itens, informe quantas unidades deseja vender.
 3. Selecione **Avaliar em Coins e Gemas**. As duas colunas usam históricos independentes. **Ver vendas** traz até oito exemplos por moeda. Os anúncios vistos nas últimas 24 horas ficam separados das vendas.
 4. Clique em um preço da coluna para calcular o líquido. Em **Simular meu preço**, experimente outro valor, ajuste os dias de pensão e informe o custo por unidade se quiser calcular o lucro. Ao trocar de moeda, informe o custo novamente. A pensão sai em Coins mesmo quando a venda é em Gemas.
 
@@ -49,7 +49,7 @@ Alertas, Preços e a Feira manual também oferecem sugestões de espécies duran
 
 A venda rápida, a referência e o preço para quem pode esperar correspondem aos três quartis das vendas comparáveis. A projeção usa a faixa observada e não garante prazo. Com uma ficha parcial, confira os exemplos antes de anunciar. Um aviso aparece se o preço ficar abaixo do primeiro quartil e mais de 20% abaixo da referência. A ferramenta não altera anúncios nem movimenta moedas.
 
-Se aparecer **Amostra insuficiente**, confira os filtros e a coleta. Os dados de Gemas começam a se acumular ao carregar a nova versão com a coleta ligada. Veja os [critérios do avaliador](modelo.md#avaliador-de-venda).
+Se aparecer **Amostra insuficiente**, confira os filtros e a coleta. Com três ou quatro vendas, o painel pode mostrar a mediana observada sem recomendar preço. **Fichas próximas** mostra até três vendas da mesma forma e potência fora das tolerâncias normais. Use **Simular este valor** para calcular o líquido de um exemplo. Os dados de Gemas começam a se acumular ao carregar a nova versão com a coleta ligada. Veja os [critérios do avaliador](modelo.md#avaliador-de-venda).
 
 ### Histórico
 

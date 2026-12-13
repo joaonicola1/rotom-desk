@@ -67,6 +67,36 @@ test('lot unit price, total, commission, and optional acquisition cost stay in t
   assert.equal(V.proceeds({...q,currency:'Coins',price:200000}).profit,null);
   assert.equal(V.proceeds({...lot,currency:'Gemas',price:Number.MAX_SAFE_INTEGER}),null);
 });
+test('limited evidence displays an observed median without pricing, warnings or cross-currency pooling',()=>{
+  const few=sales(q,'Coins',[100,150,135,110]);
+  const r=V.evaluate(q,[...few,...few,...sales(q,'Gemas',[5,6,8])],[],now);
+  assert.equal(r.Coins.observedMedian,122.5);
+  assert.equal(r.Gemas.observedMedian,6);
+  assert.equal(r.Coins.prices,null);
+  assert.equal(V.warn(1,r.Coins),false);
+  for(const rows of [few.slice(0,2),sales(),few.map(x=>({...x,at:now-1})),
+    few.map(x=>({...x,at:x.at-4*86400000})),sales(q,'Coins',[1,2,100])]){
+    assert.equal(estimate(q,rows).observedMedian,null);
+  }
+  assert.equal(validate(sales())['Coins/pokemon'].observed.count,2);
+});
+test('nearby sales explain differing attributes and never change the strict sample',()=>{
+  const nearby=sales({...q,level:140,note:3.7},'Coins',[150,160,170,180]);
+  const r=estimate(q,[...nearby,...nearby]);
+  assert.equal(r.nearby.length,3);
+  assert.deepEqual(r.nearby[0].differences,['level','note']);
+  assert.equal(r.count,0);assert.equal(r.prices,null);assert.equal(r.observedMedian,null);
+  assert.equal(estimate(q,nearby.map(x=>({...x,at:now-1}))).nearby.length,1);
+  assert.equal(estimate(q,[...sales(),...nearby]).nearby.length,0);
+  assert.equal(estimate({...q,power:null},nearby).nearby.length,0);
+  for(const change of [{name:'Mega Magneton'},{power:2},{level:151},{note:3.8},{ivTotal:171},
+    {quality:1.7},{individualIVs:{spatk:10}},{shiny:true},{aoeTm:true},{zMove:true},{refinement:2}]){
+    assert.equal(estimate(q,sales({...q,level:140,...change})).nearby.length,0);
+  }
+  for(const change of [{currency:'Gemas'},{observedAt:now+1},{at:now},{at:now-14*86400000-1}]){
+    assert.equal(estimate(q,nearby.map(x=>({...x,...change}))).nearby.length,0);
+  }
+});
 test('walk forward tests never treat late imports, same-time sales or future sales as predictions',()=>{
   const rows=sales(lot);
   assert.equal(validate(rows)['Coins/item'].priced,2);

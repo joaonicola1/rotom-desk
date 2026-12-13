@@ -16,7 +16,7 @@ globalThis.RotomValuation=(()=>{
   const fields=['level','power','note','quality','ivTotal','shiny','zMove','aoeTm','refinement'];
   // Match the exact form and explicit upgrades. Do not assign premiums to
   // correlated attributes already reflected in the grade.
-  function distance(q,source){
+  function distance(q,source,nearby=false){
     const p=features(source);
     let penalty=0,unknown=false;
     for(const key of ['power','shiny','zMove','aoeTm','refinement','tmElemental']){
@@ -29,11 +29,15 @@ globalThis.RotomValuation=(()=>{
       }
       if(key==='tmElemental'?G.normalize(q[key])!==G.normalize(p[key]):q[key]!==p[key])return null;
     }
+    const differences=[];
     for(const [key,width] of [['level',Math.max(10,(q.level||0)*.25)],['ivTotal',20],['note',.10],['quality',.10]]){
       if(!known(q[key]))continue;
       if(!known(p[key]))return null;
       const delta=Math.abs(p[key]-q[key])/width;
-      if(delta>1.000001)return null;
+      if(delta>1.000001){
+        if(!nearby||delta>(key==='level'?2:2.5)+1e-6)return null;
+        differences.push(key);
+      }
       penalty+=delta;
     }
     const selected=stats.filter(k=>known(q.individualIVs?.[k]));
@@ -46,7 +50,29 @@ globalThis.RotomValuation=(()=>{
       if(delta>12)return null;
       penalty+=delta/(12*selected.length);
     }
-    return {penalty,unknown};
+    return {penalty,unknown,differences};
+  }
+  const saleKey=r=>r.saleId?'id:'+r.saleId:r.fingerprint?'fp:'+r.fingerprint:JSON.stringify([r.at,r.unitPrice,r.quantity,r.pokemon]);
+
+  // These are individual observations, never inputs to the price bands.
+  function nearbySales(q,pool,currency,seen,minutes){
+    if(!positive(q.level)||!positive(q.power))return [];
+    const candidates=[];
+    for(const row of pool){
+      if(row.currency!==currency||seen.has(saleKey(row)))continue;
+      const fit=distance(q,row.pokemon,true);
+      if(fit?.differences.length)candidates.push({row,...fit});
+    }
+    candidates.sort((a,b)=>a.penalty-b.penalty||b.row.at-a.row.at);
+    const selected=[],used=new Set(minutes.keys());
+    for(const {row,differences} of candidates){
+      const minute=Math.floor(row.at/60000),key=saleKey(row);
+      if(used.has(minute)||seen.has(key))continue;
+      used.add(minute);seen.add(key);
+      selected.push({row,differences});
+      if(selected.length===3)break;
+    }
+    return selected;
   }
   function quantile(rows,f){
     const sorted=[...rows].sort((a,b)=>a.value-b.value);
@@ -81,7 +107,7 @@ globalThis.RotomValuation=(()=>{
         if(r.currency!==currency)continue;
         const fit=compare(r);
         if(!fit)continue;
-        const key=r.saleId?'id:'+r.saleId:r.fingerprint?'fp:'+r.fingerprint:JSON.stringify([r.at,r.unitPrice,r.quantity,r.pokemon]);
+        const key=saleKey(r);
         if(seen.has(key))continue;
         seen.add(key);
         const minute=Math.floor(r.at/60000);
@@ -110,9 +136,17 @@ globalThis.RotomValuation=(()=>{
         examples:rows.slice(0,8).map(x=>x.row),offers:listings.slice(0,4),competition:listings.length,
         countDay:rows.filter(r=>now-r.row.at<=DAY).length,
         volume:rows.reduce((n,x)=>n+(x.row.quantity||1),0),basic,unknown:rows.some(r=>r.unknown),
-        confidence:'insuficiente',prices:null,trend:null};
+        confidence:'insuficiente',prices:null,trend:null,observedMedian:null,nearby:[]};
       if(count<5||distinct<3||now-last>3*DAY){
         result.reason=count<5?'Menos de 5 vendas comparáveis':distinct<3?'Vendas concentradas em menos de 3 minutos distintos':'Última venda há mais de 72 h';
+        if(mon&&count<5){
+          result.nearby=nearbySales(q,pool,currency,seen,minutes);
+          if(distinct>=3&&now-last<=3*DAY){
+            const sorted=rows.map(r=>r.value).sort((a,b)=>a-b);
+            const middle=(sorted[Math.floor((count-1)/2)]+sorted[Math.floor(count/2)])/2;
+            if(sorted.at(-1)-sorted[0]<=middle)result.observedMedian=middle;
+          }
+        }
         return [currency,result];
       }
       const [low,mid,high]=[.25,.5,.75].map(f=>Math.max(1,Math.round(quantile(rows,f))));

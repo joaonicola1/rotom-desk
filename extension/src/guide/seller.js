@@ -4,6 +4,23 @@
 globalThis.RotomSeller=(()=>{
   const V=globalThis.RotomValuation;
   const names={hp:'HP',atk:'Atk',def:'Def',spatk:'Sp. Atk',spdef:'Sp. Def',speed:'Vel.'};
+  function visibleStats(name){
+    // Stay inside one Pokémon's card, even when the name has extra wrappers.
+    let card=name;
+    while(card.parentElement && !card.parentElement.matches('#time,#depot-guardados') &&
+          card.parentElement.querySelectorAll('.pl-nome').length===1){
+      card=card.parentElement;
+    }
+    const keys={P:'power',IV:'ivTotal',Q:'quality',N:'note'},values={};
+    for(const badge of card.querySelectorAll('*')){
+      if(name.contains(badge)||badge.contains(name))continue;
+      const match=/^(P|IV|Q|N)\s*(\d{1,3}(?:[.,]\d{1,3})?)$/.exec(badge.innerText?.trim());
+      if(!match||!badge.checkVisibility({checkVisibilityCSS:true,checkOpacity:true}))continue;
+      const key=keys[match[1]],value=Number(match[2].replace(',','.'));
+      values[key]=key in values && values[key]!==value ? null : value;
+    }
+    return values;
+  }
   function owned(dex){
     const list=[],byName=new Map(dex.map(p=>[RotomGuide.normalize(p.name),p.name]));
     for(const [source,selector] of [['Equipe','#time .pl-nome'],['Depósito','#centro-depot-modal:not(.hidden) #depot-guardados .pl-nome']]){
@@ -14,7 +31,7 @@ globalThis.RotomSeller=(()=>{
         const aoe=!!copy.querySelector('.tm-selo.aoe');
         copy.querySelectorAll('.pl-lv,.pl-colecao-marca,.tm-selo,.pk-medalha-top,img,svg,small,sup,i,[aria-hidden=true]').forEach(n=>n.remove());
         const name=copy.textContent.replace(/^\s*(?:✨\s*)?(?:shiny\s+)?/i,'').trim();
-        if(name)list.push({name:byName.get(RotomGuide.normalize(name))||name,level,shiny,aoe,source,kind:'pokemon'});
+        if(name)list.push({name:byName.get(RotomGuide.normalize(name))||name,level,shiny,aoe,source,kind:'pokemon',...visibleStats(el)});
       }
     }
     for(const el of document.querySelectorAll('#bolsa-corpo .bolsa-card')){
@@ -49,6 +66,9 @@ globalThis.RotomSeller=(()=>{
     #seller .quote summary{font-size:12px}
     #seller .quote .line{display:block;font-size:12px}
     #seller .quote .line small{font-size:11px}
+    #seller .nearby .line{display:block}
+    #seller .nearby small{display:block;margin-top:3px}
+    #seller .nearby button{margin-top:6px;font-size:12px}
     #seller [hidden]{display:none!important}
     #seller .rd-title{font-size:12px}
     @media(max-width:350px){#seller .quotes{gap:4px}#seller .quote{padding:5px}#seller .quote button{font-size:11px}}
@@ -96,6 +116,7 @@ globalThis.RotomSeller=(()=>{
         <small>Custo opcional na moeda escolhida. Comissão estimada pelo total do lote. Vendas em partes podem mudar o arredondamento.</small>
       </section>
       <details><summary>Como ler a avaliação</summary><p>As faixas são os quartis das vendas comparáveis. O preço mais baixo pode ajudar a vender rápido, sem garantia de prazo. Anúncios ficam separados.</p>
+      <p>Com 3 ou 4 negócios recentes e consistentes, a mediana descreve apenas essas vendas. As fichas próximas têm diferenças maiores e ficam fora do cálculo.</p>
       <p>Vendas recentes pesam mais. Negócios no mesmo minuto dividem o peso. Exigimos 5 vendas em 3 minutos distintos e pelo menos uma nas últimas 72 h. Ative os dois coletores em Feira → Coleta.</p></details>`;
     const field=$('name');
     const picker=RotomPicker.mount(field,dex,{items});
@@ -134,7 +155,12 @@ globalThis.RotomSeller=(()=>{
     $('owned').onchange=()=>{
       const x=choices[$('owned').value];if(!x)return;
       resetAttributes();switchKind(x.kind);field.value=x.name;
-      if(x.level)$('level').value=x.level;
+      for(const id of ['level','power','ivTotal','quality','note']){
+        if(x[id]==null)continue;
+        const input=$(id);
+        input.value=x[id];
+        if(!input.validity.valid)input.value='';
+      }
       if(x.shiny)$('shiny').value='1';
       if(x.aoe)$('aoeTm').value='1';
       $('status').textContent=x.kind==='item'?'Confira o tamanho do lote.':'Confira a ficha e complete os atributos que faltam.';
@@ -196,12 +222,28 @@ globalThis.RotomSeller=(()=>{
     };
     for(const k of ['ask','cost','days'])$(k).oninput=receipt;
     const amount=n=>n.toLocaleString('pt-BR',{maximumFractionDigits:2});
+    function description(p){
+      return [p.level?'Nv. '+p.level:'',p.power?'P'+p.power:'',p.ivTotal!=null?'IV '+p.ivTotal:'',
+        p.note!=null?'N '+p.note:'',p.quality!=null?'Q '+p.quality:'',p.shiny?'Shiny':'',p.tmAoe||p.aoeTm?'AoE':'',
+        p.tmElemental||'',p.refinement?'Ref. '+p.refinement:''].filter(Boolean).join(' · ');
+    }
+    function nearby(r){
+      if(!r.nearby.length)return '';
+      const label={level:'nível',ivTotal:'IV total',note:'nota',quality:'qualidade'};
+      return `<section class="nearby box"><h3>Fichas próximas · ${r.currency}</h3>
+        <p class="hint">Vendas da mesma forma e potência, fora da faixa de comparação. Não entram na estimativa.</p>
+        ${r.nearby.map(({row,differences})=>`<div class="line">
+          <b>${fmt(row.unitPrice)} ${r.currency}</b> · ${time(row.at)}${row.source==='CSV'?' · CSV':''}
+          <small>${esc(description(row.pokemon))}</small>
+          <small>Fora da tolerância em ${differences.map(k=>label[k]).join(', ')}.</small>
+          <button data-price="${row.unitPrice}" data-currency="${r.currency}">Simular este valor</button>
+        </div>`).join('')}</section>`;
+    }
     function quote(r){
       const amounts=r.prices?.map((p,i)=>`<button data-currency="${r.currency}" data-price="${p}" class="${i===1?'action':''}"><small>${['Venda rápida','Referência','Sem pressa'][i]}</small><b>${fmt(p)}</b></button>`).join('');
       const evidence=r.examples.map(x=>{
         const p=x.pokemon;
-        const info=p?[p.level?'Nv. '+p.level:'',p.power?'P'+p.power:'',p.ivTotal!=null?'IV '+p.ivTotal:'',
-          p.note?'N '+p.note:'',p.quality?'Q '+p.quality:'',p.shiny?'Shiny':'',p.tmAoe?'AoE':'',p.tmElemental||'',p.refinement?'Ref. '+p.refinement:''].filter(Boolean).join(' · '):fmt(x.quantity||1)+' un.';
+        const info=p?description(p):fmt(x.quantity||1)+' un.';
         return '<div class="line">'+amount(x.unitPrice)+'<small>'+esc(info)+'</small><small>'+time(x.at)+(x.source==='CSV'?' · CSV':'')+'</small></div>';
       }).join('');
       const estimate=r.prices&&V.proceeds({kind,price:r.prices[1],quantity:query.quantity,currency:r.currency});
@@ -209,13 +251,14 @@ globalThis.RotomSeller=(()=>{
         ${amounts||'<b>Amostra insuficiente</b><p>'+r.reason+'</p>'}
         ${estimate?'<p class="net">Na referência, líquido ≈ '+fmt(estimate.liquid)+(kind==='item'?' pelo lote':r.currency==='Coins'?' com 1 dia':' e −100.000 Coins')+'</p>':''}
         <p>${r.count} vendas · ${r.countDay} em 24 h</p>
+        ${r.observedMedian!=null?'<p>Mediana observada<br><b>'+amount(r.observedMedian)+' '+r.currency+'</b><br>Sem recomendação</p>':''}
         ${r.archive?'<p>'+r.archive+' da base CSV · extras incompletos</p>':''}
         ${query.kind==='item'&&r.count?'<p>'+fmt(r.volume)+' un. vendidas</p>':''}
         ${r.last?'<p>Última · '+time(r.last)+'</p>':''}
         ${r.prices?'<p>Confiança '+r.confidence+'<br>Dispersão '+fmt(r.spread*100)+'%</p>':''}
         ${r.trend!=null?'<p>24 h vs. antes · '+(r.trend>=0?'+':'')+fmt(100*r.trend)+'%</p>':''}
         <p>${r.competition} anúncios vistos em 24 h${r.offers.length?'<br>Desde '+fmt(r.offers[0].lastPrice??r.offers[0].price):''}</p>
-        ${evidence?'<details><summary>Ver vendas</summary>'+evidence+'</details>':''}</div>`;
+        ${evidence?'<details'+(r.count<5&&!r.prices?' open':'')+'><summary>Ver vendas</summary>'+evidence+'</details>':''}</div>`;
     }
     $('run').onclick=async()=>{
       invalidate();
@@ -229,15 +272,17 @@ globalThis.RotomSeller=(()=>{
         if(token!==revision||!host.isConnected)return;
         reports=V.evaluate(query,sample,ads);
         const list=Object.values(reports);
-        $('status').textContent=list.some(x=>x.basic)?'Ficha parcial. A faixa mistura atributos não informados.':
-          list.some(x=>x.unknown)?'Há vendas sem IVs individuais ou extras confirmados. Estimativa com ressalvas.':
+        const priced=list.filter(x=>x.prices);
+        $('status').textContent=!priced.length?'Sem sugestão de preço. Veja o motivo em cada moeda ou simule um valor abaixo.':
+          priced.some(x=>x.basic)?'Ficha parcial. A faixa mistura atributos não informados.':
+          priced.some(x=>x.unknown)?'Há vendas sem IVs individuais ou extras confirmados. Estimativa com ressalvas.':
           'Preços por unidade. Toque em um valor para calcular o líquido.';
-        $('results').innerHTML='<div class="quotes">'+list.map(quote).join('')+'</div>';
+        $('results').innerHTML='<div class="quotes">'+list.map(quote).join('')+'</div>'+list.map(nearby).join('');
         $('results').querySelectorAll('button').forEach(b=>b.onclick=()=>{
           choose(b.dataset.currency,Number(b.dataset.price));$('receipt').scrollIntoView({block:'nearest'});
         });
         $('calc').hidden=false;
-        const first=list.find(x=>x.prices);
+        const [first]=priced;
         choose(first?.currency||'Coins',first?.prices[1]);
         if(!first)$('receipt').textContent='Digite um valor para calcular o líquido sem recomendação.';
       }catch(e){if(token===revision)$('status').textContent='Não foi possível avaliar. Confira os dados da coleta.';}
