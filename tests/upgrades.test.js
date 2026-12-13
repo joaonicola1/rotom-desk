@@ -60,3 +60,14 @@ test('official Coins CSV import strips identities, unusable quotes, other curren
   assert.ok(!JSON.stringify(list).includes('name'));
   assert.equal(U.parseCsv('wrong header\n'+line,t).length,0);
 });
+
+test('optional per-listing analysis keeps variants, respects its time window and leaves panel defaults intact',()=>{
+  const older={...row,listingId:'124',lastSeenAt:now-U.TTL,price:80000000};
+  const duplicate={...row,price:91000000,lastSeenAt:now-1};
+  const input=[row,older,duplicate];
+  assert.deepEqual(check(input).results.map(r=>r.listingId),['123']);
+  assert.deepEqual(check(input,{windowMs:2*U.TTL}).results.map(r=>r.listingId),['124']);
+  const all=check(input,{windowMs:2*U.TTL,perListing:true}).results;
+  assert.deepEqual(all.map(r=>[r.listingId,r.price]),[['124',80000000],['123',90000000]]);
+  for(const windowMs of [0,NaN,Infinity,7*24*U.TTL+1])assert.ok(check(input,{windowMs}).warning);
+});

@@ -22,8 +22,9 @@ globalThis.RotomUpgrades=(()=>{
     return team.map(p=>({...p,dex:find(p.name)}));
   }
   // Recalculate at most once per species and outgoing slot in this pass.
-  function scan({rows,team,level,balance,find,matrix,settings,now=Date.now()}){
+  function scan({rows,team,level,balance,find,matrix,settings,now=Date.now(),windowMs=TTL,perListing=false}){
     const empty=warning=>({warning,results:[],read:0,eligible:0});
+    if(!between(windowMs,1,7*24*TTL))return empty('Janela de observação inválida.');
     if(!valid(settings))return empty('Revise os filtros de pesquisa.');
     if(!between(level,1,9999999))return empty('Aguardando o nível do treinador.');
     if(!between(balance,0,Number.MAX_SAFE_INTEGER))return empty('Aguardando saldo em Coins.');
@@ -36,12 +37,12 @@ globalThis.RotomUpgrades=(()=>{
     const cache=new Map(), latest=new Map();
     for(const row of rows){
       if(!row?.listingId||row.currency!=='Coins'||row.kind!=='pokemon'||
-        !Number.isFinite(row.lastSeenAt)||row.lastSeenAt>now||now-row.lastSeenAt>=TTL)continue;
+        !Number.isFinite(row.lastSeenAt)||row.lastSeenAt>now||now-row.lastSeenAt>=windowMs)continue;
       const prev=latest.get(String(row.listingId));
       if(!prev||prev.lastSeenAt<=row.lastSeenAt)latest.set(String(row.listingId),row);
     }
     let eligible=0;
-    const bySpecies=new Map();
+    const best=new Map();
     for(const row of latest.values()){
       const p=row.pokemon, price=row.lastPrice??row.price;
       if(!p?.species||!between(price,1,Math.min(balance,settings.limit))||
@@ -68,11 +69,12 @@ globalThis.RotomUpgrades=(()=>{
         const levels=p.level-change.out.level;
         if(change.gain<0||levels<0||(!change.gain&&levels<100))continue;
         const item={...change,levels,name,p,price,left:balance-price,at:row.lastSeenAt,listingId:String(row.listingId)};
-        const prev=bySpecies.get(name);
-        if(!prev||compare(item,prev)<0)bySpecies.set(name,item);
+        const key=perListing?item.listingId:name;
+        const prev=best.get(key);
+        if(!prev||compare(item,prev)<0)best.set(key,item);
       }
     }
-    return {results:[...bySpecies.values()].sort(compare),current,eligible,read:latest.size,slots};
+    return {results:[...best.values()].sort(compare),current,eligible,read:latest.size,slots};
   }
   function compare(a,b){
     return b.gain-a.gain||a.minus.length+a.unsafe.length-b.minus.length-b.unsafe.length||
