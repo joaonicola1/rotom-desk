@@ -20,6 +20,10 @@ globalThis.RotomUpgradePanel=(()=>{
     let host,team=[],level,balance,result={results:[]},fingerprint='',hydrated=false,lastScan=0;
     let archive=null,savedSales=[],lastHistory=-1,salesRead=false,salesError=false;
     const recent=new Map();
+    let sales=new Map(),seedError='',retryAt=0;
+    function resetMarket(){
+      recent.clear();sales=new Map();hydrated=false;seedError='';retryAt=0;
+    }
     const visible=()=>host?.isConnected&&!host.closest('.hidden')&&!host.closest('[hidden]');
     const el=id=>host?.querySelector('#up-'+id);
     const status=()=>collector?.status()||{};
@@ -49,20 +53,25 @@ globalThis.RotomUpgradePanel=(()=>{
       snapshot();
       const now=Date.now();
       for(const [id,row] of recent)if(now-row.lastSeenAt>=U.TTL)recent.delete(id);
-      result=U.scan({rows:settings.enabled?recent.values():[],settings,team,level,balance,find,matrix:data.matrix,now});
+      for(const [key,at] of sales)if(now-at>=U.TTL)sales.delete(key);
+      result=U.scan({rows:settings.enabled?recent.values():[],sales,settings,team,level,balance,find,matrix:data.matrix,now});
       lastScan=now;
       signal();
     }
     async function seed(){
       if(!settings.enabled||hydrated||!ready)return;
-      const n=generation;
-      hydrated=true;
-      try{
-        const rows=await readListings();
-        if(n===generation&&settings.enabled&&account()===nick){ingest(rows);scan();}
-      }catch{
-        if(n===generation)showError('Catálogo indisponível. Aguardando novas leituras.');
-      }
+      const index=sales;
+      hydrated=true;retryAt=0;
+      // Reconcile the cache before publishing old listings. Keep any newer
+      // sales received through storage.onChanged while the reads were pending.
+      const [offers,history]=await Promise.allSettled([readListings(),collector.exportHistoryRows()]);
+      if(index!==sales||!settings.enabled||account()!==nick)return;
+      if(history.status==='fulfilled')U.indexSales(history.value,Date.now(),U.TTL,sales);
+      if(offers.status==='fulfilled')ingest(offers.value);
+      seedError=history.status==='rejected'?'Histórico indisponível. Algumas ofertas podem já ter saído.':
+        offers.status==='rejected'?'Catálogo indisponível. Aguardando novas leituras.':'';
+      if(seedError)retryAt=Date.now()+30000;
+      scan();
     }
     async function history(){
       if(!visible()||!settings.enabled||!result.results.length||salesRead)return;
@@ -84,8 +93,8 @@ globalThis.RotomUpgradePanel=(()=>{
       const name=account();
       if(name===nick&&ready)return;
       const n=++generation;
-      nick=name;ready=false;settings={...U.defaults};pending=false;team=[];recent.clear();
-      result={results:[]};lastHistory=-1;hydrated=false;salesRead=false;salesError=false;savedSales=[];archive=null;balance=level=null;error='';
+      nick=name;ready=false;settings={...U.defaults};pending=false;team=[];resetMarket();
+      result={results:[]};lastHistory=-1;salesRead=false;salesError=false;savedSales=[];archive=null;balance=level=null;error='';
       if(host?.isConnected)mount(host);
       onBadge();
       if(!name)return;
@@ -104,11 +113,20 @@ globalThis.RotomUpgradePanel=(()=>{
       if(visible())void history();
     }
     function changed(changes){
-      if(!nick||!ready||account()!==nick||pending)return;
+      if(!nick||!ready||account()!==nick)return;
+      if(settings.enabled){
+        const batch=[];
+        for(const [key,change] of Object.entries(changes)){
+          const row=change.newValue;
+          if(key.startsWith('feira-lab:history:v1:sale:')&&row?.kind==='pokemon'&&row.currency==='Coins')batch.push(row);
+        }
+        if(batch.length){U.indexSales(batch,Date.now(),U.TTL,sales);scan();}
+      }
+      if(pending)return;
       const change=changes[U.key(nick)];
       if(change){
         settings=U.valid(change.newValue||{})?change.newValue:{...U.defaults};
-        if(!settings.enabled){recent.clear();hydrated=false;}
+        if(!settings.enabled)resetMarket();
         if(host?.isConnected)mount(host);
         scan();void seed();
       }
@@ -117,6 +135,7 @@ globalThis.RotomUpgradePanel=(()=>{
     function tick(){
       if(nick!==account()||!ready&&account()&&!error){void sync();return;}
       if(!ready)return;
+      if(retryAt&&Date.now()>=retryAt){hydrated=false;void seed();}
       if((visible()||settings.enabled)&&Date.now()-lastScan>=(visible()?4500:20000))scan();
       if(visible()){draw();void history();}
     }
@@ -150,7 +169,7 @@ globalThis.RotomUpgradePanel=(()=>{
         await db.set({[U.key(name)]:next});
         if(n!==generation||name!==account())return;
         settings=next;
-        if(!next.enabled){recent.clear();hydrated=false;}
+        if(!next.enabled)resetMarket();
         fingerprint='';
         if(host?.isConnected)mount(host);
         scan();void seed();
@@ -211,7 +230,7 @@ globalThis.RotomUpgradePanel=(()=>{
       put('status',pending?'Salvando…':ok?'Ligado':running?'Coleta pausada':'Desligado');
       el('status').classList.toggle('up-live',!!ok);
       put('wallet',Number.isSafeInteger(balance)&&ready?fmt(balance)+' Coins disponíveis':'Aguardando saldo');
-      put('warn',error||result.warning||'');
+      put('warn',error||result.warning||seedError);
       put('start',ok?'Desligar radar':running?'Retomar radar e coleta':'Ativar radar e coleta');
       el('start').disabled=!ready||pending||(!running&&!!result.warning);
       el('start').classList.toggle('action',!ok);
@@ -232,10 +251,12 @@ globalThis.RotomUpgradePanel=(()=>{
         ?'Lendo mercado':st.state||'aguardando conexão';
       put('stats',(st.enabled?state:'Retome a coleta para receber ofertas')+
         ' · '+(result.read===1?'1 ficha':fmt(result.read||0)+' fichas')+' em Coins na última hora'+
-        (st.history?.enabled?' · '+fmt(st.history.pokemonCount||0)+' vendas locais':' · histórico pausado'));
+        (st.history?.enabled?' · '+fmt(st.history.pokemonCount||0)+' vendas locais':' · histórico pausado')+
+        (result.hidden===1?' · 1 anúncio oculto por venda compatível':
+          result.hidden?' · '+fmt(result.hidden)+' anúncios ocultos por vendas compatíveis':''));
       const shown=result.results.slice(0,8);
       const sig=JSON.stringify([shown.map(r=>[r.listingId,r.price,r.left,r.at,r.p,r.out.name,r.out.level,r.after]),lastHistory,salesError,
-        Math.floor(Date.now()/60000),result.warning,!!ok]);
+        Math.floor(Date.now()/60000),result.warning,!!result.read,!!ok]);
       if(sig===fingerprint)return;
       fingerprint=sig;
       const expanded=new Set([...list.querySelectorAll('details[open]')].map(d=>d.parentElement.dataset.upId));
@@ -283,7 +304,8 @@ globalThis.RotomUpgradePanel=(()=>{
       <small>Usa os cinco da equipe visível. Por padrão compara os dois de contato de menor nível, ou os dois mais baixos quando faltam atacantes de contato. Confira se a formação de PvP é a mesma.</small>
       <small>Oferta em Coins dentro do saldo, nível do treinador e filtros. Só entram espécies novas, de nível igual ou maior, que ampliam a cobertura de tipos ou mantêm a soma e ganham pelo menos 100 níveis. A ordem prioriza cobertura, menos perdas e menor preço. Até oito espécies.</small>
       <small>Ataque e defesa contam tipos com vantagem e resistência entre os 18. O PvP comprime níveis. A diferença de nível não prevê dano ou vitórias.</small>
-      <small>Vendas de 14 dias, incluindo arquivo local. Sem amostra suficiente, não há estimativa. A revenda desconta 15% e um dia de pensão. Anúncios vistos há menos de uma hora podem já ter saído.</small></details>`;
+      <small>O radar oculta anúncios da última hora quando encontra uma venda posterior com o mesmo preço, ficha e seis IVs. Uma nova leitura do anúncio permite que ele volte. O histórico pode atrasar. Confira a disponibilidade no RMT.</small>
+      <small>Vendas de 14 dias, incluindo arquivo local. Sem amostra suficiente, não há estimativa. A revenda desconta 15% e um dia de pensão.</small></details>`;
       el('csv').onchange=async e=>{const input=e.target;await importCsv(input.files[0]);input.value='';};
       el('forget').onclick=async()=>{
         const n=generation;

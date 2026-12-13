@@ -16,6 +16,7 @@ const fixture=`<!doctype html><meta charset="utf-8">
    viewport:{width:1280,height:800},args:['--enable-unsafe-extension-debugging','--disable-background-networking'],
    ignoreDefaultArgs:['--disable-extensions']});
  const errors=[],messages=[];
+ let listed=true;
  try{
   const cdp=await ctx.browser().newBrowserCDPSession();
   const {id}=await cdp.send('Extensions.loadUnpacked',{path:extension});
@@ -27,9 +28,12 @@ const fixture=`<!doctype html><meta charset="utf-8">
   await ctx.routeWebSocket(/.*/,ws=>ws.onMessage(raw=>{
     const m=JSON.parse(raw),q=m.pedidos?.[0];messages.push(m.t);
     if(m.t!=='market.atualizar'){errors.push(m.t);return;}
-    if(q?.t==='market.listar')ws.send(JSON.stringify({t:'market',aba:'vitrine',pagina:q.pagina,
-      moeda:q.moeda,total:1,linhas:[{id:731,tipo:'pokemon',preco:90000000,moeda:q.moeda,
-        ficha:{nome:'Lucario',level:1005,nota:3.704,potencia:1,iv:140,quality:1.8,shiny:false}}]}));
+    if(q?.t==='market.listar'){
+      const linhas=listed&&q.moeda==='gold'?[{id:731,tipo:'pokemon',preco:90000000,moeda:q.moeda,
+        ficha:{nome:'Lucario',level:1005,nota:3.704,potencia:1,iv:140,quality:1.8,shiny:false,
+          ivs:{hp:22,atk:18,def:30,spatk:21,spdef:18,speed:31},refinoTotal:0,zMove:false,tmAoe:false}}]:[];
+      ws.send(JSON.stringify({t:'market',aba:'vitrine',pagina:q.pagina,moeda:q.moeda,total:linhas.length,linhas}));
+    }
   }));
   const popup=await ctx.newPage();
   await popup.goto('chrome-extension://'+id+'/popup.html');
@@ -85,6 +89,27 @@ const fixture=`<!doctype html><meta charset="utf-8">
   await page.reload();await open();
   await until('ui("up-status").textContent==="Ligado"&&ui("up-list").textContent.includes("Lucario")');
   assert.match(await run('ui("up-csv-info").textContent'),/5 vendas importadas/);
+  listed=false;
+  await run('ui("close").click()');
+  // Mirror the collector's storage batch while the guide is closed. No new
+  // listing page should be needed to clear either the count or the card.
+  const offer=await popup.evaluate(async()=>{
+    const key='feira-lab:global:v1:listing:731',prefix='feira-lab:history:v1:';
+    const db=chrome.storage.local,rows=await db.get([key,prefix+'index']),r=rows[key];
+    const {aoeTm,...p}=r.pokemon;
+    await db.set({[prefix+'index']:{...rows[prefix+'index'],ids:['mock'],pokemonCount:1,itemCount:0,pagesRead:1},
+      [prefix+'sale:mock']:{kind:'pokemon',currency:'Coins',at:Date.now(),unitPrice:r.lastPrice,
+        gross:r.lastPrice,quantity:1,pokemon:{...p,tmAoe:aoeTm}}});
+    return r;
+  });
+  await until('ui("toggle").title.includes("Upgrades · Buscando")');
+  await run('ui("toggle").click();ui("show-upgrades").click()');
+  await until('ui("up-stats").textContent.includes("1 anúncio oculto")&&!ui("up-list").querySelector("article")');
+  await page.reload();await open();
+  await until('ui("up-stats").textContent.includes("1 anúncio oculto")&&!ui("up-list").querySelector("article")');
+  assert.match(await run('ui("toggle").title'),/Upgrades · Buscando/);
+  await run('RotomRadar.observe(['+JSON.stringify(offer)+'])');
+  await until('ui("up-list").textContent.includes("Lucario")&&ui("toggle").title.includes("1 opção")');
   await run('ui("up-form").open=true;ui("up-limit").value=80000000;ui("up-apply").click()');
   await until('ui("up-summary").textContent.includes("80.000.000")&&!ui("up-list").textContent.includes("Lucario")');
   await page.evaluate(()=>document.querySelector('#tr-nick').textContent='Outro');
@@ -98,6 +123,6 @@ const fixture=`<!doctype html><meta charset="utf-8">
   const saved=await popup.evaluate(()=>chrome.storage.local.get(['rotom:rules','feiraLab:global-enabled','feiraLab:history-enabled']));
   assert.deepEqual(saved,{'feiraLab:global-enabled':true,'feiraLab:history-enabled':true});
   assert.deepEqual(errors,[]);assert.ok(messages.length);
-  console.log('Upgrade radar OK · mock listing, closed guide, mobile, reload, filters, trainer isolation, persisted off, no trading or external traffic');
+  console.log('Upgrade radar OK · mock listing, closed guide, matched sale, reload, reappearance, mobile, filters, trainer isolation, persisted off, no trading or external traffic');
  }finally{await ctx.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
