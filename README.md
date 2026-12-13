@@ -89,6 +89,8 @@ Para usar o **[piloto opcional do Hubzy](docs/uso.md#piloto-automático-do-hubzy
 
 No Chrome, abra `chrome://extensions`, ative o modo do desenvolvedor e escolha **Carregar sem compactação**. Selecione [extension/](extension/). No Hubzy, carregue a pasta extraída do ZIP de sufixo `Hubzy` para usar o piloto ou as compras opcionais. A pasta [`extension/`](extension/) serve para a versão comum. O arquivo `manifest.json` fica diretamente nessa pasta. O [guia de uso](docs/uso.md) cobre a atualização das versões separadas, a coleta em segundo plano e os controles de simulação.
 
+No macOS, a [integração local com o T3 Code](mcp/README.md) consulta anúncios e vendas da Feira no Hubzy e compara reforços por preço, atributos, poder estimado e cobertura de tipos. O servidor MCP funciona apenas para leitura.
+
 ## Testes
 
 Na raiz do projeto, com Node.js 22 ou superior e Python 3.11 ou superior, execute os dois comandos.

@@ -1,0 +1,45 @@
+# Mercado da Rotom Desk no T3 Code
+
+Este servidor MCP local consulta os registros da **Feira** no Hubzy para macOS. Ele lê ofertas e vendas, calcula estimativas e simula trocas. Não abre o jogo, não controla a conta e não envia ordens. O Hubzy continua responsável por coletar dados. Uma consulta não força a atualização da vitrine.
+
+## Instalação e uso
+
+1. Instale a Rotom Desk em `~/Library/Application Support/Rotom Desk/Hubzy`. No jogo, habilite a coleta de anúncios e vendas da Feira.
+2. Use Node.js 22 ou mais recente. Na raiz deste repositório, rode `npm ci --prefix mcp --ignore-scripts`. O pacote de LevelDB deve ter binário pré-compilado para a máquina.
+3. No T3, registre o MCP **rotom-desk** apenas no projeto desejado. Para um agente T3, a operação é `t3_mcp_server_update` com o `projectId`, um `command` apontando para o executável de Node e o caminho absoluto de `mcp/server.cjs` como único argumento. Obtenha os dois caminhos com `node -p 'JSON.stringify([process.execPath,require("node:path").resolve("mcp/server.cjs")])'`. Prefira o caminho estável do executável, inclusive ao usar fnm.
+4. Se houver mais de uma conta com a extensão, configure a variável **ROTOM_PARTITION** no servidor com o nome da pasta `acc_…` em `~/Library/Application Support/Hubzy/Partitions`. A escolha fica na configuração local do projeto. Nenhuma ferramenta recebe caminhos ou chaves de armazenamento.
+5. Confirme com `t3_mcp_servers_read` no projeto e consulte `rotom_status`. Se a sessão atual ainda não listar o servidor, o cliente `node mcp/query.cjs` usa as mesmas ferramentas pelo transporte stdio. A descoberta no T3 pode exigir uma nova sessão do agente. Para remover o registro, use a mesma operação de cadastro com `server: null` no projeto.
+
+## Perguntas e ferramentas
+
+| Pergunta | Ferramenta |
+| --- | --- |
+| Quando a Feira atualizou a base? | `rotom_status` |
+| Quais Lucario custam até 90 milhões de Coins? | `rotom_ofertas` |
+| Qual a média das Water Stones vendidas em sete dias? | `rotom_vendas` |
+| Quem pode substituir um dos titulares sem piorar a cobertura total? | `rotom_upgrades` |
+
+As buscas por nome são exatas e ignoram acentos e maiúsculas. A moeda padrão é Coins. Use `"moeda":"Gemas"` para a outra moeda. Ofertas e vendas de itens usam preço por unidade. A média das vendas divide o total negociado pela quantidade. As janelas são calculadas na leitura, em tempo corrido, e os horários de saída usam UTC. Para paginar, envie `proximoInicio` como `inicio`. O limite padrão é 10, com máximo de 40 por página.
+
+```sh
+node mcp/query.cjs rotom_status
+node mcp/query.cjs rotom_ofertas '{"nome":"Lucario","teto":90000000,"nivelMin":800,"ivMin":120,"ordem":"pvp"}'
+node mcp/query.cjs rotom_vendas '{"tipo":"item","nome":"Water Stone","dias":7}'
+node mcp/query.cjs rotom_upgrades '{"equipe":[{"nome":"Venusaur","nivel":1400},{"nome":"Charizard","nivel":400},{"nome":"Tyranitar","nivel":620},{"nome":"Garchomp","nivel":355},{"nome":"Gyarados","nivel":460}],"vagas":["Gyarados"],"nivelTreinador":1400,"saldo":100000000,"minutos":1440}'
+```
+
+**A equipe, as vagas, o saldo e o nível do treinador são entradas da simulação.** O exemplo é ilustrativo. O radar usa o mesmo motor da extensão e retorna uma linha por anúncio com a melhor vaga permitida. Ordena pela variação de cobertura, tipos perdidos, preço e nota. O poder estimado é uma coluna independente. O padrão de upgrades é uma hora, 100 milhões de Coins, nível mínimo 800, nota mínima 3,5 e IV mínimo 100. A busca geral de ofertas cobre 24 horas. Ambas aceitam até sete dias. O histórico cobre até 30 dias, conforme os dados locais disponíveis.
+
+## Limitações e privacidade
+
+- Um anúncio observado pode ter sido retirado. A coleta recente indica uma atualização da Feira nos últimos dois minutos. Cada linha tem sua própria idade. O histórico de vendas pode ter lacunas. Sempre confira a oferta no RMT antes de uma compra.
+- O histórico não liga a venda ao ID do anúncio. Por padrão, excluímos ofertas de Pokémon com venda posterior de mesma espécie, preço, moeda, nível, qualidade, nota, potência, seis IVs e extras compatíveis. Com `incluirVendasCompativeis` em `rotom_ofertas` é possível auditar essa hipótese. A ausência de um anúncio nunca prova venda.
+- O cálculo de poder usa a tabela de espécies do Guia e os números dos golpes. A estimativa desconsidera passivas e penalidades individuais. Fica indisponível com dados insuficientes, refino, Z-Move ou formas fora da cobertura. Mudanças nas regras do jogo e arredondamentos podem criar divergências.
+- O servidor só usa stdio. Copia os arquivos de dados do LevelDB da **extensão Rotom Desk** para uma pasta temporária privada e abre somente a cópia. Isso evita bloquear o banco original. A cópia transitória pode incluir preferências da própria extensão. A consulta seleciona índices e registros da Feira e retorna apenas os campos definidos no código. O servidor descarta a cópia ao concluir a leitura, inclusive em caso de erro. Não abre o armazenamento de sessão do jogo. Se o banco mudar durante a cópia, repete a leitura até três vezes.
+- O formato do cache e o identificador derivado do caminho da extensão são detalhes locais do Hubzy. Uma mudança nesses formatos pode exigir adaptação. A configuração não altera o pacote da loja nem a instalação do Hubzy.
+
+## Verificação e dados
+
+Execute `npm --prefix mcp test` e `node --test tests/upgrades.test.js`. Os testes usam bancos temporários e o protocolo MCP. O cliente de terminal permite verificar a integração com o perfil local.
+
+As fórmulas numéricas foram conferidas na versão 1.542.6 do [PokéIdle](https://pokeidle.io/app), nas regras de [poder de arena](https://pokeidle.io/shared/ginasios.mjs), [qualidade e potência](https://pokeidle.io/shared/nota-pokemon.mjs) e [lendários](https://pokeidle.io/shared/mistico.mjs). A tabela compacta em `moves.json` vem da mesma edição do [simulador comunitário](https://pokeidle-ferramentas.pages.dev/hunt) usada pelo [Guia](../docs/creditos.md). Para reconstruí-la, use `python3 mcp/build_moves.py < simulador.html`. A geração verifica a data e a lista da Pokédex local. Nenhum script remoto roda nas consultas.
