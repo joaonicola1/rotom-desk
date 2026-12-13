@@ -14,7 +14,18 @@ async function until(fn,ms=4500){
   do {if(await fn()) return;await pause(90);}while(Date.now()<end);
   throw Error('Timeout: '+fn.toString().slice(0,130));
 }
-const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{background:#251a23;margin:24px}.dir{width:368px;margin-left:auto}</style><main id="app"><span id="tr-nick">Teste</span><div id="time"><div class="pl-nome">✨ Venusaur <span class="tm-selo">GRASS</span> <span class="tm-selo aoe">AoE</span> <span class="pl-lv">Nv 100</span></div><div class="pl-nome">Magneton</div></div><div id="centro-depot-modal"><div id="depot-guardados"><div class="pl-nome">Onix</div></div></div><div id="bolsa-corpo"><div class="bolsa-card"><div class="mk-nome">Leaf Stone</div><div class="bolsa-qtd"><b>4</b></div></div></div><div id="auto-ball-opts"><button class="auto-chip" title="Ultra Ball"><span class="q">950</span></button><button class="auto-chip" title="Beast Ball"><span class="q">8</span></button></div><aside class="col dir"></aside></main><script>window.gameSocket=new WebSocket("wss://pokeidle.io/mock")</script></html>';
+const team=`<div id="time">
+  <div>
+    <div><div class="pl-nome">✨ Venusaur <span class="tm-selo">GRASS</span> <span class="tm-selo aoe">AoE</span> <span class="pl-lv">Nv 100</span></div></div>
+    <div><span>P2</span><span>IV <b>162</b></span><span>Q 1,600</span><span>N 3,714</span></div>
+    <div><span hidden>P5</span></div>
+  </div>
+  <div>
+    <div class="pl-nome">Magneton <span class="pl-colecao-marca">★</span></div>
+    <span>P3</span><span>IV 193</span><span>Q 1.75</span><span>N 3.519</span><span>N 3.2</span>
+  </div>
+</div>`;
+const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{background:#251a23;margin:24px}.dir{width:368px;margin-left:auto}</style><main id="app"><span id="tr-nick">Teste</span>'+team+'<div id="centro-depot-modal"><div id="depot-guardados"><div class="pl-nome">Onix</div></div></div><div id="bolsa-corpo"><div class="bolsa-card"><div class="mk-nome">Leaf Stone</div><div class="bolsa-qtd"><b>4</b></div></div></div><div id="auto-ball-opts"><button class="auto-chip" title="Ultra Ball"><span class="q">950</span></button><button class="auto-chip" title="Beast Ball"><span class="q">8</span></button></div><aside class="col dir"></aside></main><script>window.gameSocket=new WebSocket("wss://pokeidle.io/mock")</script></html>';
 (async()=>{
  const metrics=require('../extension/src/pvp/metrics');
  const testMonth=metrics.monthOf(Date.now());
@@ -55,7 +66,7 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{
       const query=msg.pedidos?.[0];
       if(query?.t==='market.listar'){
         ws.send(JSON.stringify({t:'market',aba:'vitrine',pagina:query.pagina,moeda:query.moeda,total:1,
-          linhas:[{id:731,tipo:'pokemon',preco:1250000,moeda:query.moeda,ficha:{nome:'Magneton',nota:4.1,shiny:true}}]}));
+          linhas:[{id:731,tipo:'pokemon',preco:1250000,moeda:query.moeda,ficha:{nome:'Magneton',nota:4.1,shiny:true,potencia:5,iv:150}}]}));
       }
     });
   });
@@ -156,7 +167,44 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{
   assert.equal(await guide('#name','value'),'Magneton');
   await fill('limit',2000000);await guide('#watch');
   await until(async()=> (await guide('#rules','textContent')).includes('Magneton'));
-  console.log('Team landing page and radar rule OK');
+  if(!await guide('#rule-editor','open'))await guide('#rule-heading');
+  await guide('#any-mon');await fill('limit',1500000);await fill('gems-limit',12);
+  await guide('#watch');
+  assert.match(await guide('#message','textContent'),/pelo menos um filtro/);
+  await guide('#p5');await guide('#shiny');await fill('note',4);await guide('#watch');
+  await until(async()=> (await guide('#rules','textContent')).includes('P5'));
+  const lastRule='#rules .box:last-child ';
+  await guide(lastRule+'[data-edit]');
+  assert.equal(await guide('#gems-limit','value'),'12');
+  await fill('gems-limit',11);await guide('#watch');
+  await until(async()=> (await guide('#rules','textContent')).includes('11 Gemas'));
+  await guide(lastRule+'[data-pause]');
+  await until(async()=> (await guide('#rule-count','textContent')).includes('1 ativa'));
+  await guide(lastRule+'[data-pause]');
+  await until(async()=> (await guide('#rule-count','textContent')).includes('2 ativas'));
+  await guide('#show-events');
+  assert.match(await guide('#audit','textContent'),/12 Gemas → 1.500.000 Coins · 11 Gemas/);
+  await guide('#show-stock');
+  await until(()=>run('!!tool("guia","#supply-run")'));
+  assert.equal(await guide('#stock-0','value'),'950');
+  await fill('balance',10000);await fill('reserve',8000);await fill('stock-0',100);
+  await guide('#supply-run');
+  assert.match(await guide('#supply-result','textContent'),/1\.950 Coins · saldo final 8\.050/);
+  const hasBuyer=await run('!!tool("guia","#buy")');
+  if(hasBuyer){
+    await guide('#supply-result .prepare');
+    await until(()=>run('!!tool("guia","#buy-min-0")'));
+    assert.equal(await guide('#buy-min-0','value'),'200');
+    assert.equal(await guide('#buy-goal-0','value'),'1.000');
+    assert.equal(await guide('#buy-use-0','checked'),true);
+    assert.equal(await run('!!tool("guia","#buy-reserve") || !!tool("guia","#buy-budget")'),false);
+    await guide('#radar');
+    await guide('#rules [data-buy]');
+    assert.equal(await guide('#buy-price','value'),'2.000.000');
+    await guide('#radar');
+  }
+  await guide('#show-alerts');
+  console.log('Team, global and per-species rules, changes, pause and stock reserve OK');
   for(const width of [375,1280,320,430,768,1280]){
     await page.setViewportSize({width,height:740});
     await page.locator('.dir').evaluate((node,w)=>node.style.width=w<500?'290px':'368px',width);
@@ -252,6 +300,23 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{
   assert.ok(frames.every(f=>f.t==='market.atualizar' && f.pedidos.length===1 && f.pedidos[0].t==='market.listar'));
   console.log('Tracker opt-in, viewport, read-only WebSocket, alert OK');
   await guide('#toast');
+  assert.match(await guide('#hits','textContent'),/Magneton.*Shiny · P5/s);
+  assert.equal(await guide('#pane-events','hidden'),false);
+  await guide('#show-catalog');
+  await until(async()=> (await guide('#catalog-list','textContent')).includes('Magneton'));
+  await guide('#catalog-list summary');
+  await until(async()=> (await guide('#catalog-list .offers','textContent')).includes('1.250.000'));
+  if(hasBuyer){
+    await guide('#catalog-list .offers .prepare');
+    assert.equal(await guide('#buy-price','value'),'1.250.000');
+    assert.equal(await guide('#buy-confirm','hidden'),true);
+    await guide('#radar');await guide('#show-catalog');
+    await until(async()=> (await guide('#catalog-list','textContent')).includes('Magneton'));
+    await guide('#catalog-list summary');
+  }
+  await guide('#catalog-list .buttons button');
+  assert.equal(await guide('#limit','value'),'1250000');
+  assert.equal(await guide('#name','value'),'Magneton');
   await guide('#price');
   assert.match(await guide('#sv-owned','textContent'),/Venusaur.*Magneton.*Onix.*Leaf Stone/);
   const change=async(id,value,type='input')=>{
@@ -261,8 +326,19 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{
   assert.equal(await guide('#sv-name','value'),'Venusaur');
   assert.equal(await guide('#sv-level','value'),'100');
   assert.equal(await guide('#sv-aoeTm','value'),'1');
+  const imported=()=>Promise.all(['power','ivTotal','quality','note','shiny'].map(id=>guide('#sv-'+id,'value')));
+  assert.deepEqual(await imported(),['2','162','1.6','3.714','1']);
+  await change('owned','1','change');
+  // Ignore conflicting grades, impossible totals and the collection star.
+  assert.deepEqual(await imported(),['3','','1.75','','']);
+  await change('owned','2','change');
+  assert.deepEqual(await imported(),['','','','','']);
+  await change('owned','0','change');
   await guide('#sv-run');
   await until(async()=> (await guide('#sv-results','textContent')).includes('Amostra insuficiente'));
+  assert.match(await guide('#sv-status','textContent'),/Sem sugestão de preço/);
+  await change('ask','1000000');
+  assert.match(await guide('#sv-receipt','textContent'),/750\.000 Coins/);
   await popup.evaluate(async()=>{
     const prefix='feira-lab:history:v1:',ids=[],values={};
     for(const currency of ['Coins','Gemas'])for(let i=0;i<7;i++){
@@ -270,6 +346,15 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{
       ids.push(id);values[prefix+'sale:'+id]={itemName:'Leaf Stone',currency,quantity:4,kind:'item',
         at:Date.now()-60000*(1+i),gross:4*unitPrice,unitPrice};
     }
+    ids.push('nearby');
+    values[prefix+'sale:nearby']={kind:'pokemon',currency:'Coins',quantity:1,at:Date.now()-60000,
+      gross:1000000,unitPrice:1000000,pokemon:{species:'Teste Local',level:140,power:3}};
+    const ads='feira-lab:global:v1:',index=(await chrome.storage.local.get(ads+'index'))[ads+'index'];
+    for(const [listingId,currency,lastPrice] of [['855','Coins',56000],['856','Gemas',12]]){
+      index.ids.push(listingId);
+      values[ads+'listing:'+listingId]={listingId,kind:'item',itemName:'Leaf Stone',currency,lastSeenAt:Date.now(),lastPrice,quantity:4};
+    }
+    values[ads+'index']=index;
     values[prefix+'index']={ids};await chrome.storage.local.set(values);
   });
   // Standalone reads storage directly. Keep the live collector's index untouched until reload.
@@ -282,10 +367,39 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{
     return el[prop];
   },[selector,prop]);
   await until(async()=>!!await action('#example','textContent')||!!await action('#body','textContent'));
-  await action('#price');await action('#sv-item');await action('#sv-name','set:Leaf Stone');
+  await action('#radar');await action('#show-stock');
+  await until(async()=>await action('#reserve','value')==='8000');
+  await action('#show-catalog');await action('#catalog-name','set:leaf');
+  await until(async()=> (await action('#catalog-list','textContent')).includes('56.000 Coins · 12 Gemas'));
+  await action('#catalog-list summary');
+  await until(async()=> (await action('#catalog-list .offers','textContent')).includes('224.000'));
+  await action('#catalog-list .offers .tabs button:last-child');
+  await action('#catalog-list .line button');
+  await until(async()=> (await action('#catalog-list .offers','textContent')).includes('Desmarcar'));
+  assert.match(await action('#catalog-list .offers','textContent'),/total 48/);
+  await action('#catalog-list .buttons button');
+  assert.equal(await action('#gems-limit','value'),'12');
+  assert.equal(await action('#limit','value'),'56000');
+  await action('#watch');
+  await until(async()=> (await action('#rules','textContent')).includes('Leaf Stone'));
+  await action('#rules .box:last-child [data-test]');
+  await until(async()=> (await action('#rules .box:last-child .replay','textContent')).includes('48 Gemas'));
+  assert.match(await action('#rules .box:last-child .replay','textContent'),/224\.000 Coins/);
+  await action('#rules .box:last-child [data-remove]');
+  await until(async()=> !(await action('#rules','textContent')).includes('Leaf Stone'));
+  console.log('Catalog, lots, bookmarks, dual prices, saved goals and deletion OK');
+  await action('#price');await action('#sv-name','set:Teste Local');await action('#sv-level','set:100');
+  await action('#sv-power','set:3');await action('#sv-run');
+  await until(async()=> (await action('#sv-results','textContent')).includes('Fichas próximas'));
+  assert.equal(await action('#sv-ask','value'),'');
+  await action('#sv-results .nearby button');
+  assert.equal(await action('#sv-ask','value'),'1000000');
+  assert.match(await action('#sv-receipt','textContent'),/750\.000 Coins/);
+  await action('#sv-item');await action('#sv-name','set:Leaf Stone');
   await action('#sv-quantity','set:4');await action('#sv-run');
   await until(async()=> (await action('#sv-results','textContent'))?.includes('63.000'));
   assert.match(await action('#sv-results','textContent'),/Gemas/);
+  assert.match(await action('#sv-status','textContent'),/Preços por unidade/);
   await action('#sv-ask','set:10000');assert.match(await action('#sv-receipt','textContent'),/abaixo/);
   await action('#sv-cost','set:4000');await action('[data-currency=Gemas]');
   assert.equal(await action('#sv-cost','value'),'');
@@ -296,6 +410,7 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{
   assert.equal(await guide('#sv-item','getAttribute("aria-pressed")'),'true');
   await guide('#sv-run');
   await until(async()=> (await guide('#sv-results','textContent')).includes('Amostra insuficiente'));
+  assert.match(await guide('#sv-status','textContent'),/Sem sugestão de preço/);
   await guide('#history-tab');
   console.log('Seller: team, depot, bag, both currencies, no evidence, lots, fees and warning OK');
   await fill('name','Magneton');await guide('#check');

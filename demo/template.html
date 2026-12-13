@@ -28,7 +28,7 @@ figure{margin:15px 0 0}figcaption{font-size:12px;color:#fff9e6;text-shadow:1px 1
 <div class="title"><img src="@@ICON@@" alt=""><div><h1>Rotom Desk</h1><span>PokéIdle · Demonstração offline</span></div></div>
 <div id="preview">
 <b>Experimente os quatro atalhos</b>
-<p>No Guia, monte um time e compare os confrontos. Na Feira, compare os preços de venda por unidade. Em Bolas, simule uma queda no estoque e veja a autonomia mudar. Em PvP, confira a distância até a vaga 2.000.</p>
+<p>No Guia, monte um time ou abra Radar → Catálogo para comparar ofertas de Leaf Stone em Coins e Gemas. Na Feira, compare os preços de venda por unidade. Em Bolas, simule uma queda no estoque e veja a autonomia mudar. Em PvP, confira a distância até a vaga 2.000.</p>
 <button class="demo" id="use">Usar 50 Ultra Balls</button><button class="demo" id="reset">Reiniciar</button>
 <p class="hint" id="hint">Dados de exemplo em memória. A captura abaixo é ilustrativa.</p>
 </div>
@@ -86,6 +86,11 @@ for(let i=0;i<deals.length;i++){
  index.ids.push(id);
  db['feira-lab:global:v1:listing:'+id]={listingId:id,currency:'Coins',kind:item?'item':'pokemon',firstSeenAt:now,lastSeenAt:now,firstPrice:p,lastPrice:p,seenCount:1,quantity:q,itemName:item?name:null,pokemon:item?null:{species:name}};
 }
+for(const [listingId,currency,price,quantity] of [['100006','Gemas',12,4],['100007','Coins',58000,6]]){
+ index.ids.push(listingId);
+ db['feira-lab:global:v1:listing:'+listingId]={listingId,currency,kind:'item',itemName:'Leaf Stone',price,lastPrice:price,quantity,quantityKnown:true,firstSeenAt:now,lastSeenAt:now};
+}
+Object.assign(db['feira-lab:global:v1:listing:100001'].pokemon,{power:5,level:190,ivTotal:164,shiny:true,note:4.1});
 db['feira-lab:global:v1:index']=index;
 db['shiny-swap-meter:v2:demo']={startedAt:now-2*hour,lastAt:now,lastStock:{Ultra:960,Beast:108},initial:{Ultra:1200,Beast:120},consumed:{Ultra:240,Beast:12},replenished:{Ultra:0,Beast:0},unattributedNet:{Ultra:0,Beast:0},activeMs:2*hour,paused:false,visible:true,gaps:0};
 window.chrome=window.chrome||{};

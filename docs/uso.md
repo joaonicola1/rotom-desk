@@ -20,7 +20,7 @@ Se estiver migrando de **Feira Lab, Shiny Swap e Top 2000 PvP**, preserve as pas
 
 ## Guia
 
-Em **Início**, escolha uma tarefa. A parte de cima reúne time, preços e alertas. A de baixo resume Top Catch, Feira virtual e PvP. Abrir o Guia não inicia coletas nem lança bolas. Em uma aba separada, o Guia começa por **Time**.
+Em **Início**, escolha uma tarefa. A parte de cima reúne time, preços e radar. A de baixo resume Top Catch, Feira virtual e PvP. Abrir o Guia não inicia coletas nem lança bolas. Em uma aba separada, o Guia começa por **Time**.
 
 <img src="img/inicio.png" width="360" alt="Tela inicial do Guia com seis atalhos">
 
@@ -34,9 +34,17 @@ Para comparar locais de caça e XP, use o `/hunt` do jogo. A Rotom Desk não env
 
 **Time** escolhe até cinco integrantes desse elenco. Inclua até cinco espécies rivais para comparar tipos, conferir o posicionamento por alcance e rodar 200 duelos aproximados. A escalação não altera a equipe do jogo.
 
-Alertas, Preços e a Feira manual também oferecem sugestões de espécies durante a digitação. Alertas e Preços aceitam nomes de itens fora das sugestões.
+### Radar de mercado
 
-**Alertas** aceita até 30 regras por nome exato, valor unitário, moeda, nota mínima e exigência de shiny. Ao observar a próxima oferta compatível, exibe um aviso por dez segundos e guarda os últimos 30 avisos. Remova a regra em **Excluir**. Para receber alertas, mantenha o Guia visível na barra, a coleta de anúncios ativa e o jogo conectado. A outra aba serve para consultar e editar o plano. O alerta aparece no jogo.
+Abra **Guia → Radar**. Os avisos usam as ofertas recebidas enquanto o jogo está conectado e a coleta global de anúncios está ligada em **Feira → Coleta**. **Abrir coleta** só leva até essa tela. Você também pode consultar e editar as regras na aba separada. Os avisos aparecem no jogo.
+
+- **Alertas** aceita até 30 regras. Escolha o nome exato de um item ou espécie, ou **Qualquer Pokémon** com pelo menos um filtro. Para monitorar shiny ou P5, crie duas regras. Para exigir shiny e P5 no mesmo Pokémon, marque as duas opções em uma regra. Em **Filtros de Pokémon**, excluir Outland descarta também as ofertas sem origem confirmada.
+- Informe o teto por unidade em Coins, Gemas ou ambos. Uma moeda em branco fica de fora da regra. Quando várias regras ativas se aplicam, vale o menor teto nessa moeda. A quantidade máxima limita a simulação de cada oferta. Criar ou testar um alerta não autoriza uma compra. Use **Testar** para conferir quantas ofertas do catálogo passariam e quanto custaria o melhor lote em cada moeda. Isso funciona até com uma regra pausada e não altera os avisos.
+- **Catálogo** mostra os anúncios vistos nas últimas 24 horas, agrupados por nome e ordenados pela última leitura. Toque no nome para comparar as ofertas por moeda, marcar um anúncio ou preparar uma regra com os menores preços. **Marcados por mim** reúne favoritos locais. Toque em **Atualizar** para reler os dados locais. A disponibilidade pode ter mudado.
+- **Atividade** guarda os últimos 30 avisos e 100 alterações de regras. O aviso no jogo dura dez segundos. Toque nele para abrir a lista. Em **Alertas**, use **Pausar avisos** para suspender tudo ou **Pausar** para uma única regra.
+- **Simular** calcula o custo da reposição em Coins. Informe saldo e reserva, marque os itens e confira preços e estoques. Se o estoque ficar abaixo do mínimo, o cálculo tenta completar a meta na ordem de bolas, poções e revives. O painel salva as metas e a reserva. Preencha à mão os estoques que não estiverem visíveis.
+
+<img src="img/radar-catalogo.png" width="340" alt="Catálogo de demonstração da Leaf Stone com ofertas em Coins e Gemas e totais por lote">
 
 ### Avaliar venda
 
@@ -53,9 +61,9 @@ Se aparecer **Amostra insuficiente**, confira os filtros e a coleta. Com três o
 
 ### Histórico
 
-**Preços → Histórico** compara as vendas coletadas dos últimos 14 dias em Coins ou Gemas e os anúncios vistos em 24 horas na moeda escolhida. A mediana inclui todas as potências e todos os níveis que passam no filtro. Use a Feira para modelar atributos. Use **Criar alerta** para levar o nome, a moeda e os filtros à aba de alertas. Para descontar comissão, custo e pensão, abra **Calcular lucro de uma venda**. Em Gemas o simulador mantém a pensão separada em Coins.
+**Preços → Histórico** compara as vendas coletadas dos últimos 14 dias em Coins ou Gemas e os anúncios vistos em 24 horas na moeda escolhida. A mediana inclui todas as potências e todos os níveis que passam no filtro. Use a Feira para modelar atributos. Use **Criar alerta** para levar o nome, a moeda e os filtros ao Radar. Para descontar comissão, custo e pensão, abra **Calcular lucro de uma venda**. Em Gemas o simulador mantém a pensão separada em Coins.
 
-<img src="img/precos.png" width="340" alt="Histórico de vendas"> <img src="img/alertas.png" width="340" alt="Configuração de alertas">
+<img src="img/precos.png" width="340" alt="Histórico de vendas">
 
 ## Feira
 

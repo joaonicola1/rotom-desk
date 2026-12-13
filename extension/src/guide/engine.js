@@ -74,21 +74,78 @@ globalThis.RotomGuide = (() => {
   }
 
   const label = row => row.kind === 'item' ? row.itemName : row.pokemon?.species;
+  const hasFilter=r=>!!(r.shiny||r.power||r.note||r.minIV||r.minLevel||r.aoe||r.zMove);
+  function passes(row,r){
+    const p=row.pokemon;
+    if(!hasFilter(r)&&!r.excludeOutland)return true;
+    return row.kind==='pokemon'&&!!p&&(!r.shiny||p.shiny===true)&&(!r.power||p.power===r.power)
+      && (!r.note||Number.isFinite(p.note)&&p.note>=r.note)
+      && (!r.minIV||Number.isInteger(p.ivTotal)&&p.ivTotal>=r.minIV)
+      && (!r.minLevel||Number.isInteger(p.level)&&p.level>=r.minLevel)
+      && (!r.aoe||p.aoeTm===true)&&(!r.zMove||p.zMove===true)
+      && (!r.excludeOutland||p.outland===false);
+  }
+  const ceilings=r=>r.ceilings||{[r.currency]:r.limit};
   function matches(row,rule) {
-    return Boolean(normalize(rule.name)) && normalize(label(row)) === normalize(rule.name)
-      && row.currency === rule.currency && (!rule.shiny || row.pokemon?.shiny===true)
-      && (!rule.note || Number(row.pokemon?.note)>=rule.note);
+    const named=normalize(rule.name);
+    return (named?normalize(label(row))===named:rule.anyPokemon===true&&hasFilter(rule))
+      && (rule.ceilings?!!rule.ceilings[row.currency]:row.currency===rule.currency)&&passes(row,rule);
+  }
+  const validPrice=n=>Number.isSafeInteger(n)&&n>0;
+  const active=row=>row.listingId&&label(row)&&['Coins','Gemas'].includes(row.currency)
+    && ['aberto','desconhecido','retencao'].includes(normalize(row.observedState||'aberto'));
+  function traits(p){
+    if(!p)return '';
+    return [p.shiny===true?'Shiny':'',p.power?'P'+p.power:'',p.level?'Nv. '+p.level:'',
+      p.note!=null?'N '+p.note:'',p.ivTotal!=null?'IV '+p.ivTotal:'',p.aoeTm?'AoE':'',p.zMove?'Z-Move':''].filter(Boolean).join(' · ');
+  }
+  function category(row){
+    if(row.kind==='pokemon')return 'Pokémon';
+    const text=normalize([row.category,label(row)].join(' '));
+    if(/fragment|shard/.test(text))return 'Fragmentos';
+    if(/stone|pedra/.test(text))return 'Pedras';
+    if(/boss.?token|token.*boss/.test(text))return 'Boss Tokens';
+    if(/casa|house/.test(text))return 'Casas';
+    if(/bike|bicicleta/.test(text))return 'Bicicletas';
+    if(/mystic.?ticket/.test(text))return 'Mystic Ticket';
+    return 'Outros';
+  }
+  function catalog(rows,filter={},now=Date.now()){
+    const groups=new Map(),latest=new Map(),term=normalize(filter.name);
+    for(const row of rows){
+      if(!row.listingId||!Number.isFinite(row.lastSeenAt)||row.lastSeenAt>now||now-row.lastSeenAt>=86400000)continue;
+      const id=row.currency+':'+row.listingId;
+      if(!latest.has(id)||latest.get(id).lastSeenAt<=row.lastSeenAt)latest.set(id,row);
+    }
+    for(const row of latest.values()){
+      const price=row.lastPrice??row.price;
+      if(!validPrice(price)||!active(row)||!passes(row,filter))continue;
+      const name=label(row),key=row.kind+':'+normalize(name),group=category(row);
+      if(!normalize(name).includes(term)||filter.category&&filter.category!==group)continue;
+      if(!groups.has(key))groups.set(key,{name,category:group,Coins:[],Gemas:[],lastSeenAt:0});
+      const g=groups.get(key);
+      g.lastSeenAt=Math.max(g.lastSeenAt,row.lastSeenAt);
+      g[row.currency].push({...row,price});
+    }
+    for(const group of groups.values())for(const currency of ['Coins','Gemas'])
+      group[currency].sort((a,b)=>a.price-b.price||b.lastSeenAt-a.lastSeenAt);
+    return [...groups.values()].sort((a,b)=>b.lastSeenAt-a.lastSeenAt||a.name.localeCompare(b.name,'pt-BR'));
   }
   function watch(rows,rules,seen = []) {
     const alerts=[], known=new Set(seen);
     for (const row of rows) {
-      if (!row.listingId || !Number.isSafeInteger(row.price) || row.price<=0 ||
-          !['aberto','desconhecido','retencao'].includes(normalize(row.observedState || 'aberto'))) continue;
-      if (!rules.some(r=>matches(row,r) && row.price <= r.limit)) continue;
+      if(!active(row)||!validPrice(row.price))continue;
+      const targets=rules.filter(r=>!r.paused&&matches(row,r)&&validPrice(ceilings(r)[row.currency]));
+      if(!targets.length)continue;
+      const limit=Math.min(...targets.map(r=>ceilings(r)[row.currency]));
+      if(row.price>limit)continue;
       const id=JSON.stringify([row.listingId,row.currency,row.price]);
       if (known.has(id)) continue;
       known.add(id);
-      alerts.push({id,name:label(row),price:row.price,currency:row.currency,retainedUntil:row.retainedUntil});
+      const available=row.kind==='pokemon'?1:row.quantityKnown!==false&&validPrice(row.quantity)?row.quantity:null;
+      const units=available&&Math.min(available,...targets.map(r=>r.maxUnits||available));
+      alerts.push({id,name:label(row),price:row.price,currency:row.currency,retainedUntil:row.retainedUntil,
+        traits:traits(row.pokemon),limit,units,total:units&&validPrice(units*row.price)?units*row.price:null});
     }
     return {alerts,seen:[...known].slice(-500)};
   }
@@ -115,6 +172,6 @@ globalThis.RotomGuide = (() => {
       : gross*15/100;
     return {after:Math.floor(gross-fee),pension:pokemon?100000*days:0};
   }
-  return {types,normalize,matchup,range,coverage,squad,duel,label,matches,watch,prices,net};
+  return {types,normalize,matchup,range,coverage,squad,duel,label,matches,watch,prices,net,ceilings,traits,hasFilter,catalog};
 })();
 if (typeof module !== 'undefined') module.exports=globalThis.RotomGuide;

@@ -3,7 +3,7 @@
 (async () => {
   const G = globalThis.RotomGuide;
   const db = chrome.storage.local;
-  const PLAN = 'rotom:plan', RULES = 'rotom:rules', LOG = 'rotom:hits';
+  const PLAN = 'rotom:plan', RULES = 'rotom:rules', LOG = 'rotom:hits', PAUSED = 'rotom:radarPaused';
   const standalone = location.protocol === 'chrome-extension:';
   const host = standalone ? document.querySelector('#standalone') : document.createElement('div');
   const root = host.attachShadow({mode:'closed'});
@@ -13,12 +13,14 @@
     .replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;");
   const factor = x => '×' + x.toLocaleString('pt-BR',{maximumFractionDigits:2});
   const time = t => new Date(t).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
-  const saved = await db.get([PLAN,RULES,LOG]);
+  const saved = await db.get([PLAN,RULES,LOG,PAUSED]);
   let plan = saved[PLAN] || {pool:[],rivals:[]};
   let rules = saved[RULES] || [], log = saved[LOG] || {seen:[],hits:[]};
+  let radar, paused=!!saved[PAUSED];
   let data, names, tab = standalone?'team':'home', timer;
   const save = () => db.set({[PLAN]:plan}).catch(()=>notice('Não foi possível salvar este plano.'));
-  const buttons = {...(standalone?{}:{home:'Início'}),team:'Time',price:'Preços',radar:'Alertas'};
+  const buyer=!standalone&&globalThis.RotomBuyerPanel;
+  const buttons = {...(standalone?{}:{home:'Início'}),team:'Time',price:'Preços',radar:'Radar',...(buyer?{buy:'Compras'}:{})};
   root.innerHTML = `
   <style>${PiTools.css}
     .standalone{position:static;width:100%;max-height:none}
@@ -40,6 +42,10 @@
     details{margin:8px 0}summary{font-weight:bold;color:#ffe2a3}
     label{display:block;font-size:12px;color:#f4d7c5}
     .tabs button{font-size:12px;padding:6px 2px}
+    #guide-nav:has(#buy){display:grid;grid-template-columns:1fr .92fr 1.05fr 1fr 1.27fr}
+    #guide-nav:has(#buy) button{min-width:0;padding-inline:1px}
+    #guide-nav:has(#buy) button::before{display:none}
+    #guide-nav #buy:not([aria-pressed=true]){color:#ffdb87}
     .shortcuts{display:grid;gap:6px}
     .shortcut{display:grid;grid-template-columns:30px 1fr 12px;align-items:center;gap:9px;text-align:left;padding:8px 10px}
     .shortcut b{font-size:21px;color:var(--accent)}.shortcut small{display:block;font-size:11px;line-height:1.4;font-weight:500;color:#f0cebe;margin-top:2px}
@@ -63,7 +69,7 @@
   <section id="guide" aria-label="Guia do treinador" class="panel ${standalone?'standalone':'hidden'}">
     <div class="head">Guia <small>PokéIdle</small><button id="close" aria-label="Fechar" ${standalone?'hidden':''}>×</button></div>
     <div class="inside">
-      <div class="tabs">${Object.entries(buttons).map(([k,v])=>`<button id="${k}">${v}</button>`).join('')}</div>
+      <div class="tabs" id="guide-nav">${Object.entries(buttons).map(([k,v])=>`<button id="${k}">${v}</button>`).join('')}</div>
       <div id="message" role="status"></div>
       <div id="view">Carregando o guia…</div>
     </div>
@@ -81,18 +87,25 @@
     $('toast').hidden=true;
     tab='radar';
     if(!open()) $('toggle').click(); else render();
+    radar?.show('events');
   };
   function badge() {
-    if(!standalone) $('pi-mini').textContent=rules.length ? rules.length+(rules.length===1?' alerta':' alertas') : 'Início';
+    const n=rules.filter(r=>!r.paused).length;
+    if(!standalone){
+      const activity=buyer?.label();
+      $('pi-mini').textContent=activity||(paused?'Radar pausado':n?n+(n===1?' alerta':' alertas'):'Início');
+      $('toggle').title=activity?'Guia · '+activity+' · Abra Compras para parar':'Rotom Desk · Guia do treinador';
+    }
   }
   if(!standalone) PiTools.mount(host,root,'guia','Guia','Rotom Desk · Guia do treinador');
+  if(buyer)buyer.onStatus(badge);
   badge();
   for(const key of Object.keys(buttons)) $(key).onclick=()=>{tab=key;render();};
 
   // Only the isolated collector passes validated, public listing rows here.
   if (!standalone) globalThis.RotomRadar = {
     observe(rows) {
-      if(!rules.length) return;
+      if(paused||!rules.length) return;
       const {alerts,seen}=G.watch(rows,rules,log.seen);
       if(!alerts.length) return;
       const at=Date.now();
@@ -108,6 +121,7 @@
   };
   chrome.storage.onChanged.addListener((changes,area)=>{
     if(area!=='local') return;
+    if(changes[PAUSED]) { paused=!!changes[PAUSED].newValue;badge(); }
     if(changes[RULES]) { rules=changes[RULES].newValue||[]; badge(); }
     if(changes[LOG]) log=changes[LOG].newValue||{seen:[],hits:[]};
     if(changes[PLAN]){
@@ -119,7 +133,8 @@
         else notice('O plano mudou em outra aba. Reabra esta seção para atualizar.');
       }
     }
-    if((changes[RULES] || changes[LOG]) && tab==='radar' && open() && $('hits')) renderHits();
+    if(tab==='radar'&&open())radar?.changed(changes);
+    if(tab==='buy'&&open()&&(changes[RULES]||changes[PAUSED]))buyer.changed();
   });
 
   try{
@@ -131,10 +146,14 @@
   }
   const find=name=>names.get(G.normalize(name));
   const selection=key=>plan[key].map(find).filter(Boolean);
-  function render(){
+  function openBuyer(seed){
+    tab='buy';render(seed);
+  }
+  function render(seed){
     if(!data) return;
     notice('');
     for(const key of Object.keys(buttons)) $(key).setAttribute('aria-pressed',String(key===tab));
+    radar=null;
     $('view').replaceChildren();
     root.querySelector('.inside').scrollTop=0;
     if(tab==='home')homeView();
@@ -142,14 +161,23 @@
       roster();teamView();
       if($('add-rivals'))$('add-rivals').onclick=()=>{$('roster').open=true;$('rivals').click();$('lookup').focus();};
     }
-    if(tab==='radar') radarView();
+    if(tab==='radar') radar=RotomMarketRadar.mount({
+      $,db,fmt,esc,time,marketPicker,readListings,notice,RULES,LOG,PAUSED,openBuyer:buyer?openBuyer:null,
+      coinBalance:buyer?()=>RotomBuyDOM.balance('Coins'):null,
+      state:()=>({rules,log,paused})
+    });
+    if(tab==='buy')buyer.mount($('view'),{
+      state:()=>({rules,paused}),marketPicker,fmt,esc,seed,isPokemon:name=>!!find(name),
+      openRadar:k=>{tab='radar';render();radar.show(k);}
+    });
     if(tab==='price') priceView();
   }
   function homeView(){
     const links=[
-      ['team','guia','Montar time'],['price','coin','Consultar preços'],['radar','feira','Alertas de preço'],
+      ['team','guia','Montar time'],['price','coin','Consultar preços'],['radar','feira','Radar de mercado'],
       ['bolas','ultra','Top Catch'],['feira','feira','Feira virtual'],['pvp','pvp','PvP mensal']
     ];
+    if(buyer)links.splice(2,0,['buy','coin','Compras e reposição']);
     $('view').innerHTML=`<div class="screen" id="trainer">
       <small id="trainer-level"></small><div class="number" id="trainer-name"></div>
       <small id="trainer-tip"></small></div>
@@ -165,7 +193,7 @@
         if(!PiTools.openTool(key,key==='bolas'?'weekly-tab':null))
           notice('Ative esse painel nos ajustes da Rotom para abrir o atalho.');
       };
-      groups[i<3?0:1].append(b);
+      groups[i<(buyer?4:3)?0:1].append(b);
     }
     refreshHome();
   }
@@ -185,7 +213,8 @@
       'Confira o time salvo e os resultados dos seus painéis.');
     set('info-team',plan.pool.length?plan.pool.length+' no elenco · '+plan.rivals.length+' rivais':'Importar equipe ou buscar na Pokédex');
     set('info-price','Avaliar venda em Coins e Gemas');
-    set('info-radar',rules.length?rules.length+' de 30 alertas ativos':'Definir quanto você quer pagar');
+    if(buyer)set('info-buy',buyer.active()?buyer.label()+' · Ver andamento ou parar':'Reposição contínua ou compra no RMT');
+    set('info-radar',paused?'Avisos pausados':rules.length?rules.filter(r=>!r.paused).length+' alertas ativos':'Shiny, P5, nota e catálogo por moeda');
     set('info-bolas',(weekly?.score!=null?weekly.score+' / '+(weekly.goal??'—')+' espécies':'Simular rota')+
       (weekly?.stock!=null?' · '+fmt(weekly.stock)+' Ultra':'')+(weekly?.practice?' · treino':''));
     set('info-feira',market?(market.enabled?'':'Pausada · ')+'Resultado '+fmt(market.profit)+' Coins · '+market.inventory+' em estoque':'Abrir carteira simulada');
@@ -294,19 +323,6 @@
       <p>O treino usa o mesmo nível e força de golpe para ambos os lados. Velocidade e variação de dano mudam a ordem e o resultado. Alvos da frente caem primeiro. Não simula movimento, equipamentos, passivas, qualidade ou recargas.</p></details>`;
   }
 
-  function renderHits(){
-    $('hits').innerHTML=log.hits.slice(0,8).map(h=>`
-      <div class="line"><div>${esc(h.name)}<small>${time(h.at)}${h.retainedUntil> Date.now()?' · em retenção':''}</small></div>
-      <b>${fmt(h.price)} ${esc(h.currency)}</b></div>`).join('')||'<p>Sem alertas registrados neste perfil.</p>';
-    $('rule-count').textContent='Meus alertas · '+rules.length+'/30';
-    $('rules').innerHTML=rules.map((r,i)=>`
-      <div class="line"><div>${esc(r.name)}${r.shiny?' ✨':''}${r.note?' · nota ≥ '+r.note:''}<small>Até ${fmt(r.limit)} ${esc(r.currency)} por unidade</small></div>
-      <button data-remove="${i}" aria-label="Excluir alerta de ${esc(r.name)}">Excluir</button></div>`).join('');
-    root.querySelectorAll('[data-remove]').forEach(btn=>btn.onclick=()=>{
-      rules.splice(Number(btn.dataset.remove),1);
-      db.set({[RULES]:rules});renderHits();badge();
-    });
-  }
   function filterFields(){
     return `<label>Espécie ou item<input id="name" maxlength="100" placeholder="Buscar Pokémon ou item"></label>
     <div class="market-search">
@@ -316,8 +332,7 @@
     </div>
     <label><input id="shiny" type="checkbox"> Somente shiny</label></details>`;
   }
-  function marketPicker(){
-    const input=$('name');
+  function marketPicker(input=$('name')){
     const items=['Leaf Stone','Water Stone','Fire Stone','Earth Stone','Enigma Stone'];
     const picker=RotomPicker.mount(input,data.dex,{items});
     const key='feira-lab:history:v1:index';
@@ -326,40 +341,12 @@
       for(const r of records[key]?.recent||[]) if(r.kind==='item' && r.name) items.push(r.name);
       picker.addItems(items);
     }).catch(()=>{});
+    return picker;
   }
   function rule(){
     return {name:$('name').value.trim(),currency:$('currency').value,shiny:$('shiny').checked,note:$('note').valueAsNumber||0};
   }
-  function radarView(){
-    $('view').innerHTML=`<h3>Alerta de preço</h3>
-      <p class="intro">Receba um aviso quando o valor por unidade estiver dentro do seu limite. Nenhuma compra é feita.</p>
-      ${filterFields()}
-      <div class="fields"><label>Teto por unidade<input id="limit" type="number" min="1" required placeholder="2000000"></label>
-      <button class="action" id="watch">Criar alerta</button></div>
-      <p id="collection" class="intro"></p><h3 id="rule-count"></h3><div id="rules"></div>
-      <h3>Ofertas encontradas</h3><div id="hits"></div>
-      <small>O anúncio pode ter saído desde a última leitura.</small>`;
-    marketPicker();
-    db.get('feiraLab:global-enabled').then(d=>{
-      if($('collection')) $('collection').textContent=d['feiraLab:global-enabled']?
-        'Coleta configurada. Mantenha o jogo conectado.':'Para receber avisos, ative a coleta global em Feira → Coleta.';
-    });
-    $('watch').onclick=async()=>{
-      const r={...rule(),limit:$('limit').valueAsNumber};
-      if(!r.name || !$('note').checkValidity() || !Number.isSafeInteger(r.limit) || r.limit<1)
-        return notice('Confira o nome, a nota e o teto por unidade.');
-      if(rules.length>=30) return notice('Limite de 30 regras. Remova uma para continuar.');
-      if(rules.some(x=>JSON.stringify(x)===JSON.stringify(r))) return notice('Essa regra já existe.');
-      await db.set({[RULES]:[...rules,r]});
-      notice('Alerta salvo neste perfil.');
-    };
-    renderHits();
-  }
-
-  async function readMarket(){
-    const collector=globalThis.__FeiraLabGlobalCollector;
-    if(collector) return Promise.all([collector.exportRows(),collector.exportHistoryRows()]);
-    const read=async (prefix,kind,convert)=>{
+  async function readStored(prefix,kind,convert){
       const key=prefix+':index';
       const ids=(await db.get(key))[key]?.ids||[], rows=[];
       for(let i=0;i<ids.length;i+=250){
@@ -367,10 +354,14 @@
         rows.push(...Object.values(chunk).map(x=>convert(x)));
       }
       return rows;
-    };
-    const C=globalThis.__FeiraLabMarketProtocol;
-    return Promise.all([read('feira-lab:global:v1','listing',C.normalizeStoredItemRecord),
-      read('feira-lab:history:v1','sale',C.normalizeSale)]);
+  }
+  function readListings(){
+    return globalThis.__FeiraLabGlobalCollector?.exportRows()??
+      readStored('feira-lab:global:v1','listing',__FeiraLabMarketProtocol.normalizeStoredItemRecord);
+  }
+  function readMarket(){
+    return Promise.all([readListings(),globalThis.__FeiraLabGlobalCollector?.exportHistoryRows()??
+      readStored('feira-lab:history:v1','sale',__FeiraLabMarketProtocol.normalizeSale)]);
   }
   function priceView(){
     $('view').innerHTML=`<div class="tabs">
@@ -411,10 +402,7 @@
       if(!$('note').checkValidity()){$('extra-filters').open=true;$('note').reportValidity();return;}
       if(!r.name)return notice('Escolha uma espécie ou um item.');
       $('radar').click();
-      $('name').value=r.name;$('currency').value=r.currency;
-      $('note').value=r.note||'';$('shiny').checked=r.shiny;
-      $('extra-filters').open=!!r.note||r.shiny;
-      $('limit').focus();
+      radar.edit(r);
     };
     let last=null;
     function net(){

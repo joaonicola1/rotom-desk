@@ -181,7 +181,7 @@
         <div class="tabs" role="group" aria-label="Seções">
           <button data-tab="auto" aria-pressed="true">Carteira</button>
           <button data-tab="trial" aria-pressed="false">Teste</button>
-          <button data-tab="data" aria-pressed="false">Coleta</button>
+          <button id="collection-tab" data-tab="data" aria-pressed="false">Coleta</button>
           <button data-tab="manual" aria-pressed="false">Manual</button>
           <button data-tab="prefs" aria-pressed="false">Ajustes</button>
         </div>

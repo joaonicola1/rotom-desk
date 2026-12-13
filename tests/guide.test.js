@@ -88,3 +88,91 @@ test('manifesto e página de privacidade no pacote público',()=>{
   for(const name of ['guide.html','privacy.html','popup.html','support.js'])
     assert.ok(fs.existsSync(require.resolve('../extension/'+name)));
 });
+
+test('o menor teto prevalece por moeda nas regras ativas, incluindo as antigas',()=>{
+  const row={...offer,pokemon:{...offer.pokemon,power:5,note:4}};
+  const global={anyPokemon:true,shiny:true,power:5,note:4,ceilings:{Coins:1500000,Gemas:12}};
+  const gem={...row,currency:'Gemas',price:12};
+  const check=(r,rules)=>G.watch([r],rules).alerts;
+  assert.equal(check(row,[rule,global]).length,0);
+  assert.equal(check(row,[global,rule]).length,0);
+  assert.equal(check(row,[{...global,paused:true},rule])[0].limit,2000000);
+  assert.equal(check({...row,price:1500000},[global,rule])[0].limit,1500000);
+  assert.equal(check(gem,[global,rule])[0].total,12);
+  assert.equal(check(gem,[{...global,ceilings:{Coins:1500000}}]).length,0);
+  assert.equal(check(gem,[{anyPokemon:true,ceilings:{Gemas:12}}]).length,0);
+  assert.equal(check(gem,[{...global,note:4.1}]).length,0);
+  assert.equal(check(offer,[global]).length,0);
+});
+
+test('filtros de IV, nível, extras e origem exigem informação positiva',()=>{
+  const criteria={anyPokemon:true,minIV:150,minLevel:100,aoe:true,zMove:true,excludeOutland:true,ceilings:{Coins:2100000}};
+  const pokemon={...offer.pokemon,ivTotal:150,level:100,aoeTm:true,zMove:true,outland:false};
+  const matches=fields=>G.matches({...offer,pokemon:{...pokemon,...fields}},criteria);
+  assert.ok(matches({}));
+  for(const bad of [{ivTotal:149},{level:99},{aoeTm:false},{zMove:null},{outland:true},{outland:undefined}])
+    assert.equal(matches(bad),false);
+  assert.equal(G.matches({...offer,kind:'item',itemName:'Leaf Stone',pokemon:null},criteria),false);
+});
+
+test('simulação aplica o menor limite de unidades, sem presumir estoque desconhecido',()=>{
+  const r={name:'Leaf Stone',ceilings:{Gemas:12},maxUnits:4};
+  const sale={listingId:'9',currency:'Gemas',kind:'item',itemName:r.name,price:11,quantity:7};
+  const check=fields=>G.watch([{...sale,...fields}],[r,{...r,maxUnits:6}]).alerts[0];
+  assert.equal(check({}).total,44);
+  assert.equal(check({quantity:2}).total,22);
+  assert.equal(check({quantityKnown:false}).total,null);
+  assert.equal(check({quantity:-1}).total,null);
+  assert.equal(check({price:0}),undefined);
+});
+
+test('catálogo separa moedas, ignora vencidos e considera o último estado por anúncio',()=>{
+  const now=Date.now(),item={listingId:'1',kind:'item',currency:'Coins',itemName:'Leaf Stone',lastPrice:55000,lastSeenAt:now-1000};
+  const rows=[item,{...item,lastPrice:100,lastSeenAt:now-2000},
+    {...item,listingId:'2',lastPrice:53000},{...item,listingId:'3',currency:'Gemas',lastPrice:8},
+    {...item,listingId:'4'},{...item,listingId:'4',lastSeenAt:now,observedState:'retirado'},
+    {...item,listingId:'5',lastSeenAt:now-86400000},{...item,listingId:'6',lastSeenAt:now+1},
+    {...offer,lastSeenAt:now}];
+  const [leaf]=G.catalog(rows,{category:'Pedras',name:'léaf'},now);
+  assert.deepEqual(leaf.Coins.map(o=>o.price),[53000,55000]);
+  assert.equal(leaf.Gemas[0].price,8);
+  assert.deepEqual(G.catalog(rows,{shiny:true},now).map(g=>g.name),['Magneton']);
+  assert.deepEqual(G.catalog(rows,{power:5},now),[]);
+});
+
+test('reposição só abaixo do mínimo, por prioridade, sem gastar a reserva',()=>{
+  const {replenish}=require('../extension/src/guide/radar');
+  const ball={name:'Ultra Ball',stock:1,min:2,target:5,price:130};
+  const potion={name:'Small Potion',stock:0,min:1,target:5,price:50};
+  const {plan,cost,left}=replenish([ball,potion],1000,365);
+  assert.deepEqual(plan.map(r=>r.units),[4,2]);assert.equal(cost,620);assert.equal(left,380);
+  assert.equal(replenish([{...ball,stock:2}],2000,0).cost,0);
+  assert.equal(replenish([ball],90,100).cost,0);
+  for(const bad of [{target:1},{price:0},{stock:null},{min:-1},{target:4.2}])
+    assert.equal(replenish([{...ball,...bad}],2000,0),null);
+  assert.equal(replenish([ball],null,0),null);
+});
+
+test('teste de regra pausada usa os demais tetos e não altera o estado do radar',()=>{
+  const {replay}=require('../extension/src/guide/radar');
+  const now=Date.now();
+  const paused={...rule,paused:true};
+  const rules=[paused,{anyPokemon:true,shiny:true,ceilings:{Coins:1500000}}];
+  const snapshot=structuredClone(rules);
+  const rows=[offer,{...offer,listingId:'2',price:1400000},{...offer,listingId:'3',price:800000}]
+    .map(o=>({...o,lastSeenAt:now}));
+  const [report]=replay(rows,paused,rules,now);
+  assert.equal(report.count,2);assert.equal(report.best.price,800000);
+  assert.deepEqual(rules,snapshot);
+  assert.equal(G.watch(rows,[paused]).alerts.length,0);
+  assert.equal(G.watch(rows,rules).alerts.length,2);
+});
+
+test('a origem Outland só é aceita como booleana na ficha pública',()=>{
+  const protocol=require('../extension/src/global-market-protocol');
+  const read=outland=>protocol.sanitizeLine({id:2,tipo:'pokemon',preco:10,
+    ficha:{nome:'Magneton',outland}},'gold').pokemon.outland;
+  assert.equal(read(true),true);
+  assert.equal(read(false),false);
+  for(const raw of [undefined,'false',null,0,1,{}])assert.equal(read(raw),undefined);
+});

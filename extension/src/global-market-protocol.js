@@ -150,6 +150,7 @@ globalThis.__FeiraLabMarketProtocol = (() => {
             : Number.isFinite(Number(refinementRaw)) && Number(refinementRaw) > 0 ? 'present' : 'malformed';
       out.pokemon = {
         speciesId: positive(ficha.speciesId) ?? null,
+        ...(typeof ficha.outland === 'boolean' ? { outland: ficha.outland } : {}),
         species: text(ficha.nome, 80),
         level: positive(ficha.level) ?? null,
         power: positive(ficha.potencia) ?? null,

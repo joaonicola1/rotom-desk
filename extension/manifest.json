@@ -60,6 +60,7 @@
         "src/guide/valuation.js",
         "src/guide/seller.js",
         "src/content.js",
+        "src/guide/radar.js",
         "src/guide/panel.js"
       ],
       "run_at": "document_idle"
