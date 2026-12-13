@@ -47,7 +47,11 @@ const fixture=`<!doctype html><meta charset="utf-8">
 <script>
 const $=s=>document.querySelector(s),hide=id=>$(id).classList.add('hidden'),show=id=>$(id).classList.remove('hidden');
 window.calls=[];window.variant='';
-$('#modal-fechar').onclick=()=>{hide('#modal');$('#modal-corpo').replaceChildren();};
+$('#modal-fechar').onclick=()=>{
+  if($('#cm-busca'))window.restored=[$('#cm-busca').value,$('#cm-nivel-min').value,$('#cm-preco-max').value,
+    $('#cm-agregar').classList.contains('on'),$('.cm-moeda.on').dataset.moedaFiltro,$('#cm-p5').classList.contains('on')];
+  hide('#modal');$('#modal-corpo').replaceChildren();
+};
 $('#ficha-fechar').onclick=()=>hide('#ficha');
 $('#confirmar-sim').onclick=()=>{calls.push('confirmed');hide('#confirmar')};
 $('[data-modal=pvp]').onclick=()=>{
@@ -61,7 +65,22 @@ $('[data-modal=pvp]').onclick=()=>{
 $('[data-modal=community]').onclick=()=>{
   calls.push('market');show('#modal');
   $('#modal-corpo').innerHTML='<button data-tipo="pokemon" class="cm-filtro on">Pokemon</button>'+
-    '<button data-moeda-filtro="gold" class="cm-moeda on">Coins</button><input id="cm-busca"><section id="cm-lista"></section>';
+    '<button data-moeda-filtro="gold" class="cm-moeda">Coins</button><button data-moeda-filtro="orb" class="cm-moeda on">Gemas</button>'+
+    '<button id="cm-agregar" class="on">Agrupar</button><button id="cm-p5" class="on">P5</button>'+
+    '<input id="cm-nivel-min" type="number" value="1005"><input id="cm-preco-max" value="90000000">'+
+    '<button id="cm-limpar">Limpar</button><input id="cm-busca" value="Lucario"><section id="cm-lista"></section>';
+  $('#cm-limpar').onclick=()=>{
+    for(const id of ['#cm-nivel-min','#cm-preco-max','#cm-busca'])$(id).value='';
+    for(const id of ['#cm-agregar','#cm-p5'])$(id).classList.remove('on');
+  };
+  $('#modal-corpo').onclick=e=>{
+    const b=e.target;
+    if(b.matches('.cm-moeda')){
+      $('.cm-moeda.on').classList.remove('on');b.classList.add('on');
+      $('#cm-agregar').replaceWith($('#cm-agregar').cloneNode(true));
+    }
+    if(b.matches('#cm-agregar,#cm-p5'))b.classList.toggle('on');
+  };
   $('#cm-busca').oninput=()=>{
     if($('#cm-busca').value!=='Dragonite')return;
     $('#cm-lista').innerHTML='<div class="cm-card poke"><button class="cm-fav" data-fav="101">Fav</button>'+
@@ -163,6 +182,15 @@ $('[data-modal=community]').onclick=()=>{
   assert.deepEqual((await read()).slots,['3','4']);
   await page.reload();await open();
   await until(()=>run('!!RotomBuyer.snapshot().session?.locked&&RotomRadar.priority()'));
+  await page.evaluate(()=>document.body.insertAdjacentHTML('beforeend','<div id="sessao-tomada"><button id="sessao-tomada-jogar">Jogar aqui</button></div>'));
+  await until(()=>run('ui("toggle").title.includes("Jogo pausado")'));
+  await observe({});
+  assert.equal(await run('RotomRadar.priority()'),false);
+  assert.deepEqual(await calls(),[]);
+  assert.ok((await read()).order);
+  await page.evaluate(()=>document.querySelector('#sessao-tomada').remove());
+  await until(()=>run('RotomRadar.priority()&&!ui("toggle").title.includes("Jogo pausado")'));
+  assert.deepEqual(await calls(),[]);
   await observe({retainedUntil:Date.now()+60000});
   assert.match(await run('ui("sn-list").textContent'),/Retido/);
   assert.match(await run('ui("sn-speed").textContent'),/Mediana .* ms/);
@@ -179,6 +207,8 @@ $('[data-modal=community]').onclick=()=>{
   await until(()=>run('ui("sn-msg").textContent.includes("Ficha ou poder divergente")'));
   await until(async()=>(await history())[0]?.reason==='Ficha ou poder divergente.');
   assert.deepEqual(await calls(),['market','ficha']);
+  const restored=['Lucario','1005','90000000',true,'orb',true];
+  assert.deepEqual(await page.evaluate(()=>window.restored),restored);
   assert.ok((await read()).order);
   await page.reload();await open();
   await until(()=>run('!!RotomBuyer.snapshot().session?.locked&&RotomRadar.priority()'));
@@ -190,6 +220,8 @@ $('[data-modal=community]').onclick=()=>{
   await until(async()=>(await history())[0]?.reason?.includes('Interação manual'));
   assert.ok((await read()).order);
   assert.equal(await page.locator('#modal').isVisible(),true);
+  assert.equal(await page.locator('#cm-busca').inputValue(),'Dragonite');
+  assert.match(await run('ui("sn-msg").textContent'),/restauração foi interrompida/);
   assert.deepEqual(await calls(),['market','ficha']);
   await page.reload();await open();
   await until(()=>run('!!RotomBuyer.snapshot().session?.locked&&RotomRadar.priority()'));
@@ -225,6 +257,7 @@ $('[data-modal=community]').onclick=()=>{
   assert.equal((await read()).receipt.price,18000000);
   await observe({});await page.waitForTimeout(500);
   assert.deepEqual(await calls(),['market','ficha','ficha','review','confirmed']);
+  assert.deepEqual(await page.evaluate(()=>window.restored),restored);
   await until(async()=>(await history())[0]?.sent);
   const entry=(await history())[0];
   assert.equal(entry.manual,true);

@@ -10,21 +10,28 @@ globalThis.RotomSniper=(()=>{
     const stamp=t=>new Date(t).toLocaleTimeString('pt-BR');
     let nick='',cfg=null,root,draft=null,loading=false,epoch=0,working=false,offline=false;
     let message='',lastPage=0,seen=0,leads=[],lastDraw='',paused=false;
+    let lastAuto=0,since=Date.now(),lastBadge='',filterWarning='';
     const recent=new Map(),tried=new Set();
     const history=RotomSniperHistory.create(db,()=>draw());
     let wakeTimer=0,manualPages=0,watchClose;
     let meter=S.meter();
     const $=k=>root?.querySelector('#sn-'+k);
-    const active=()=>!!(cfg?.enabled&&nick&&nick===B.account()&&collector?.status().enabled&&!paused);
+    const active=()=>!!(cfg?.enabled&&nick&&nick===B.account()&&collector?.status().enabled&&!paused&&!offline&&!D.taken());
+    const manual=()=>!working&&B.visible(B.one('#modal:not(.hidden) .modal-caixa[data-modal="community"]'));
+    const health=()=>S.connection({taken:D.taken(),offline,enabled:collector?.status().enabled,
+      hidden:document.hidden,manual:manual(),lastAuto,since,now:Date.now()});
     const queue=()=>S.queue(leads,S.armed(cfg)?cfg.order:null,tried,Date.now());
     RotomBuyer.prioritize(account=>account===nick&&!offline&&!document.hidden&&active()&&queue().priority);
     const env=()=>({nick:B.account(),level:D.trainer(),balance:B.balance('Coins'),now:Date.now(),find,matrix,estimate});
-    const highlight=()=>active()&&(leads.length?'⚡ '+leads[0].name:S.armed(cfg)?'Sniper · 1x':'');
-    const label=()=>!cfg?.enabled||cfg.nick!==B.account()?'':!active()?'Coleta pausada':
-      (S.armed(cfg)?'1 compra · até '+money(cfg.limit):'Só avisos')+(leads.length?' · '+leads[0].name:'');
+    const watching=()=>cfg?.enabled&&cfg.nick===B.account();
+    const highlight=()=>watching()&&(health()?.short||(leads.length?'⚡ '+leads[0].name:S.armed(cfg)?'Sniper · 1x':''));
+    const label=()=>!watching()?'':[
+      health()?.short,S.armed(cfg)?'1 compra · até '+money(cfg.limit):'Só avisos',leads[0]?.name
+    ].filter(Boolean).join(' · ');
     const lock=(name,fn)=>navigator.locks.request('rotom-sniper-config:'+name,fn);
     function contextOK(e,name){return epoch===e&&nick===name&&name===B.account()&&!!name;}
     function reset(){
+      lastAuto=0;since=Date.now();filterWarning='';
       clearTimeout(wakeTimer);manualPages=0;
       watchClose?.disconnect();watchClose=null;
       history.clear('Autorização ou sessão alterada.');
@@ -76,6 +83,7 @@ globalThis.RotomSniper=(()=>{
       const coins=rows.filter(r=>r?.kind==='pokemon'&&r.currency==='Coins');
       if(!coins.length)return;
       lastPage=Date.now();seen+=coins.length;
+      if(!timing?.manual)lastAuto=lastPage;
       for(const r of coins)recent.set(r.listingId,{...r,at:lastPage});
       if(timing?.manual)manualPages++;
       analyze(timing);
@@ -185,7 +193,10 @@ globalThis.RotomSniper=(()=>{
             if(op.interrupted())throw Error('Interação manual durante a conferência.');
             if(document.hidden)throw Error('Aba oculta.');
             throw err;
-          }finally{op.release();}
+          }finally{
+            const restored=op.release();
+            if(contextOK(e,name))filterWarning=restored?'':'Confira os filtros do RMT. A restauração foi interrompida.';
+          }
         });
       }catch(err){
         if(e===epoch){
@@ -203,13 +214,15 @@ globalThis.RotomSniper=(()=>{
     function tick(){
       if(B.account()!==nick){void sync();return;}
       if(!active()&&cfg?.enabled){
+        lastAuto=0;since=Date.now();
         history.clear('Coleta pausada.');recent.clear();leads=[];
       }
       if(active()){
-        const before=highlight();analyze();
-        if(before!==highlight())onBadge();
+        analyze();
         void attempt();
       }
+      const status=label();
+      if(status!==lastBadge){lastBadge=status;onBadge();}
       draw();
     }
     chrome.storage.onChanged.addListener((changes,area)=>{
@@ -225,9 +238,11 @@ globalThis.RotomSniper=(()=>{
     });
     window.addEventListener('feira-lab:bridge-status',e=>{
       try{const s=JSON.parse(e.detail).state;
-        if(['connecting','error','disconnected'].includes(s)){offline=true;history.clear('Conexão interrompida.');recent.clear();leads=[];}
-        if(s==='ready')offline=false;
+        if(['connecting','error','disconnected'].includes(s))offline=true;
+        if(s==='ready'&&offline){offline=false;since=Date.now();}
       }catch{offline=true;}
+      if(offline){lastAuto=0;history.clear('Conexão interrompida.');recent.clear();leads=[];}
+      draw();onBadge();
     });
     document.addEventListener('visibilitychange',tick);
     window.addEventListener('pagehide',()=>{paused=true;epoch++;reset();});
@@ -334,16 +349,17 @@ globalThis.RotomSniper=(()=>{
       }
       if(!$('mode'))return;
       history.draw($('history'));
-      $('msg').textContent=message;
+      $('msg').textContent=[message,filterWarning].filter(Boolean).join(' ');
       $('read').disabled=loading||working||!nick;
-      $('mode').textContent=loading?'Salvando…':!cfg?.enabled?'Desligado':!active()?'Coleta pausada':
+      const state=health();
+      $('mode').textContent=loading?'Salvando…':!cfg?.enabled?'Desligado':!active()?state?.short||'Pausado':
         S.armed(cfg)?'1 compra autorizada':'Só avisos';
-      $('status').textContent=!cfg?.enabled?'Comece pela formação em uso.':offline?'Aguardando conexão.':
-        !active()?'Retome a coleta da Feira.':!lastPage?'Aguardando novas ofertas em Coins…':
-        stamp(lastPage)+' · '+fmt(seen)+(seen===1?' leitura':' leituras')+' · '+leads.length+(leads.length===1?' compatível':' compatíveis');
       const pages=fmt(manualPages)+(manualPages===1?' página':' páginas')+' em Coins';
-      if(active()&&B.visible(B.one('#modal:not(.hidden) .modal-caixa[data-modal="community"]'))&&!working)
-        $('status').textContent='RMT manual · '+pages+' · '+leads.length+(leads.length===1?' compatível':' compatíveis')+'. Feche para retomar a busca automática.';
+      $('status').textContent=!cfg?.enabled?'Comece pela formação em uso.':[
+        state?.short==='RMT manual'?'RMT manual · '+pages:null,state?.detail,
+        lastAuto?'Última automática às '+stamp(lastAuto):null,
+        lastPage?fmt(seen)+' leituras · '+leads.length+(leads.length===1?' compatível':' compatíveis'):null
+      ].filter(Boolean).join(' · ');
       const cards=active()?leads.slice(0,5).map(h=>{
         const seconds=Math.max(0,Math.ceil(((h.retainedUntil||0)-Date.now())/1000));
         return `<article class="sn-tile"><div class="sn-line"><strong>${esc(h.name)} · P${h.pokemon.power}</strong><b class="sn-tag">+${pct(h)}</b></div>

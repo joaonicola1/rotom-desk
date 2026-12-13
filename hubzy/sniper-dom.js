@@ -18,10 +18,11 @@ globalThis.RotomSniperDOM=(()=>{
         pvp:C.amount(stats.match(/⚔\s*([0-9.]+)/)?.[1])};
     });
   }
-  const free=()=>one('#modal')?.classList.contains('hidden')&&!busy();
+  const taken=()=>visible(one('#sessao-tomada'))||visible(one('#sessao-tomada-jogar'));
+  const free=()=>!taken()&&one('#modal')?.classList.contains('hidden')&&!busy();
   function operation(safe){
-    let owner='',manual=false;
-    const valid=()=>safe()&&!manual&&!document.hidden;
+    let owner='',manual=false,filters=null;
+    const valid=()=>safe()&&!manual&&!document.hidden&&!taken();
     const takeover=e=>{if(e.isTrusted)manual=true;};
     for(const event of ['pointerdown','keydown','wheel'])window.addEventListener(event,takeover,true);
     const owned=()=>owner&&visible(one('#modal:not(.hidden) '+owner));
@@ -30,8 +31,14 @@ globalThis.RotomSniperDOM=(()=>{
       owner='';
     }
     function release(){
-      close();
-      for(const event of ['pointerdown','keydown','wheel'])window.removeEventListener(event,takeover,true);
+      try{
+        if(!filters)return true;
+        return RotomSniperFilters.restore(filters,()=>valid()&&owned()&&!busy());
+      }catch{return false;}
+      finally{
+        if(!taken())close();
+        for(const event of ['pointerdown','keydown','wheel'])window.removeEventListener(event,takeover,true);
+      }
     }
     // Observe only the modal we opened. The timer covers missed style changes,
     // loss of focus, revocation and replacement of the entire observed subtree.
@@ -77,6 +84,8 @@ globalThis.RotomSniperDOM=(()=>{
     }
     async function search(hit){
       if(!await open('community','#cm-lista'))return null;
+      filters=RotomSniperFilters.capture(surface());
+      if(!filters)return null;
       // Clearing the RMT filters also turns off grouping. Search a specific
       // species to avoid depending on its position on the unfiltered page.
       for(const selector of ['.cm-filtro[data-tipo="pokemon"]:not(.on)','#cm-limpar:not(.hidden)',
@@ -160,5 +169,5 @@ globalThis.RotomSniperDOM=(()=>{
     }
     return {valid,release,capture,prepare,submit,interrupted:()=>manual};
   }
-  return {readTeam,free,trainer,operation};
+  return {readTeam,free,trainer,operation,taken};
 })();

@@ -10,6 +10,17 @@ globalThis.RotomSniperCore=(()=>{
   const lifetime=120000;
   const prepareAhead=18000,priorityAhead=prepareAhead+3000;
   const historyKey=nick=>'rotom:sniper:history:v1:'+encodeURIComponent(nick);
+  // Only automatic Pokémon pages in Coins prove that this feed is advancing.
+  function connection({taken,offline,enabled,hidden,manual,lastAuto,since,now}){
+    if(taken)return {short:'Jogo pausado',detail:'Conta aberta em outra sessão. Retome no jogo para voltar a monitorar.'};
+    if(offline)return {short:'Sem conexão',detail:'Aguardando reconexão com o jogo.'};
+    if(!enabled)return {short:'Coleta pausada',detail:'Retome a coleta da Feira.'};
+    if(hidden)return {short:'Aba oculta',detail:'Volte à aba do jogo para permitir a conferência.'};
+    if(manual)return {short:'RMT manual',detail:'Feche o RMT para retomar a busca automática.'};
+    if(now-(lastAuto||since)>=lifetime)return {short:'Sem leituras',detail:'Há 2 min ou mais sem novas fichas automáticas em Coins. Confira a conexão e a Feira.'};
+    if(!lastAuto)return {short:'Iniciando',detail:'Aguardando a primeira leitura automática de Pokémon em Coins.'};
+    return null;
+  }
   const opportunity=h=>[h.listingId,h.price,h.retainedUntil||0].join('|');
   function queue(leads,order,tried,now){
     let ready=null,wake=Infinity,priority=false;
@@ -132,6 +143,6 @@ globalThis.RotomSniperCore=(()=>{
     return {record,report};
   }
   return {key,valid,validTeam,signature,total,fingerprint,armed,consume,rank,score,matches,lifetime,meter,
-    historyKey,opportunity,queue,trace,prepareAhead};
+    historyKey,opportunity,queue,trace,prepareAhead,connection};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.RotomSniperCore;

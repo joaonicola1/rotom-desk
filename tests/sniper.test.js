@@ -116,3 +116,14 @@ test('journal stores only the last twenty outcomes per trainer, without replayin
   assert.ok(saved.every(e=>!e.sent&&e.reason==='Janela aberta.'));
   assert.equal(data[S.historyKey('Outra')],undefined);
 });
+
+test('a saúde usa a última coleta automática e distingue sessão, foco e RMT manual',()=>{
+  const live={now:200000,enabled:true,since:100,lastAuto:199900};
+  assert.equal(S.connection(live),null);
+  for(const [patch,short] of [[{taken:true,offline:true},'Jogo pausado'],[{offline:true},'Sem conexão'],
+    [{enabled:false},'Coleta pausada'],[{hidden:true},'Aba oculta'],[{manual:true},'RMT manual'],
+    [{lastAuto:80000},'Sem leituras'],[{lastAuto:0,since:190000},'Iniciando'],
+    [{lastAuto:0,since:100},'Sem leituras']]){
+    assert.equal(S.connection({...live,...patch}).short,short);
+  }
+});
