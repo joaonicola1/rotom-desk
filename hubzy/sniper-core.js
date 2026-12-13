@@ -82,31 +82,52 @@ globalThis.RotomSniperCore=(()=>{
   function rank(a,b){
     return a.price/a.delta-b.price/b.delta||b.delta-a.delta||a.price-b.price||a.listingId.localeCompare(b.listingId);
   }
-  function score(c,r,env){
+  // Review uses the same slot math as live scoring. Only score() accepts a
+  // fresh observation for the queue. Review can also explain a failed filter.
+  function compare(c,r,env,review){
     const {now,level,balance,find,matrix,estimate,nick}=env;
     if(!valid(c,nick,find)||!c.enabled||!pos(level)||!pos(balance)||!pos(now)||
        r?.kind!=='pokemon'||r.currency!=='Coins'||!id(r.listingId)||r.own||r.auction||
-       !pos(r.price)||r.price>Math.min(c.limit,balance)||!pos(r.at)||r.at>now||now-r.at>=lifetime||
+       !pos(r.price)||!pos(r.at)||r.at>now||
        (r.quantity!=null&&r.quantity!==1)||!['aberto','desconhecido','retido','retencao'].includes(G.normalize(r.observedState))||
        (r.retainedUntil!=null&&!pos(r.retainedUntil)))return null;
     const p=r.pokemon,mon=find(p?.species);
-    if(!mon||mon.name!==p.species||!pos(p.level)||p.level>level||!Number.isFinite(p.note)||
-       p.note<=0||p.note>10||typeof p.aoeTm!=='boolean')return null;
-    const pvp=estimate(p)?.pvp;
-    if(!pos(pvp)||pvp>1e9)return null;
-    const base=total(c.team);
-    let best=null;
-    for(const t of c.team){
-      if(!c.slots.includes(t.id)||c.team.some(x=>x.id!==t.id&&x.name===mon.name))continue;
-      const delta=pvp-t.pvp;
-      if(delta*100<base*c.gain)continue;
-      const after=G.coverage(c.team.map(x=>x===t?mon:find(x.name)),matrix);
-      if(after.attack.length!==18||after.safe.length!==18)continue;
-      const hit={...r,name:mon.name,out:t,base,delta,pvp,reach:G.range(mon),oldReach:G.range(find(t.name))};
-      if(!best||rank(hit,best)<0)best=hit;
+    if(!mon||mon.name!==p.species||!pos(p.level))return null;
+    const reasons=[];
+    if(r.price>c.limit)reasons.push('limit');
+    if(r.price>balance)reasons.push('balance');
+    if(p.level>level)reasons.push('level');
+    if(!review&&reasons.length)return null;
+    const known=Number.isFinite(p.note)&&p.note>0&&p.note<=10&&typeof p.aoeTm==='boolean';
+    const power=known?estimate(p)?.pvp:null;
+    const pvp=pos(power)&&power<=1e9?power:null;
+    if(pvp===null){
+      if(!review)return null;
+      reasons.push('unknown');
     }
-    return best;
+    const base=total(c.team);
+    const options=[];
+    for(const t of c.team){
+      if(!c.slots.includes(t.id))continue;
+      const blocked=[...reasons];
+      if(c.team.some(x=>x.id!==t.id&&x.name===mon.name))blocked.push('duplicate');
+      const delta=pvp===null?null:pvp-t.pvp;
+      if(delta!==null&&delta*100<base*c.gain)blocked.push('gain');
+      if(!review&&blocked.length)continue;
+      const after=G.coverage(c.team.map(x=>x===t?mon:find(x.name)),matrix);
+      if(after.attack.length!==18)blocked.push('attack');
+      if(after.safe.length!==18)blocked.push('defense');
+      if(!review&&blocked.length)continue;
+      const hit={...r,name:mon.name,out:t,base,delta,pvp,reach:G.range(mon),oldReach:G.range(find(t.name))};
+      options.push(review?{...hit,after,blocked}:hit);
+    }
+    return options;
   }
+  function score(c,r,env){
+    if(!pos(r?.at)||env.now-r.at>=lifetime)return null;
+    return compare(c,r,env,false)?.sort(rank)[0]??null;
+  }
+  const review=(c,r,env)=>compare(c,r,env,true)??[];
   function matches(hit,row){
     const p=hit.pokemon,q=row?.pokemon;
     return row?.listingId===hit.listingId&&row.currency==='Coins'&&row.kind==='pokemon'&&row.price===hit.price&&
@@ -142,7 +163,7 @@ globalThis.RotomSniperCore=(()=>{
       gap:percentile(gaps,.5),hits,early,last});
     return {record,report};
   }
-  return {key,valid,validTeam,signature,total,fingerprint,armed,consume,rank,score,matches,lifetime,meter,
+  return {key,valid,validTeam,signature,total,fingerprint,armed,consume,rank,score,review,matches,lifetime,meter,
     historyKey,opportunity,queue,trace,prepareAhead,connection};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.RotomSniperCore;

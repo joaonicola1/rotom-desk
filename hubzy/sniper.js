@@ -4,7 +4,7 @@
 // permitted outgoing slots and the displayed filters. No catalog replay.
 globalThis.RotomSniper=(()=>{
   const S=RotomSniperCore,D=RotomSniperDOM,B=RotomBuyDOM;
-  function create({db,find,matrix,fmt,esc,onBadge,collector}){
+  function create({db,find,matrix,fmt,esc,onBadge,collector,openUpgrades,onManual}){
     const money=n=>fmt(n)+' Coins';
     const estimate=p=>RotomCombat.calculate(p,find,RotomMoves);
     const stamp=t=>new Date(t).toLocaleTimeString('pt-BR');
@@ -100,6 +100,7 @@ globalThis.RotomSniper=(()=>{
       if(!Number.isSafeInteger(page?.receivedAt)||page.receivedAt>now||now-page.receivedAt>3000||
          !Array.isArray(page.rows)||page.rows.length>500)return;
       observe(page.rows,{manual:true});
+      onManual?.(page.rows);
       if(!watchClose&&leads.length&&S.armed(cfg)){
         const modal=B.one('#modal');
         if(!modal)return;
@@ -314,6 +315,7 @@ globalThis.RotomSniper=(()=>{
           <div class="sn-stack"><button class="action" id="sn-arm"></button></div></details>`}`:''}
         </details>
         <div id="sn-list"></div>
+        ${on&&openUpgrades?'<button id="sn-review">Ver descartes no radar</button>':''}
         <details><summary>Histórico de oportunidades</summary>
         <small>Últimas 20 com autorização. Enviada indica o clique de confirmação. Veja o resultado no histórico de compras do RMT.</small>
         <div id="sn-history"></div></details>
@@ -323,6 +325,7 @@ globalThis.RotomSniper=(()=>{
         <small>A nova leitura do tabuleiro e a ficha do jogo precisam confirmar a troca. A aba precisa estar visível, conectada e sem outra janela do jogo. Esc durante a conferência cancela a autorização. Não há garantia de estoque.</small></details>`;
         const bind=(id,fn)=>{if($(id))$(id).onclick=e=>{if(e.isTrusted&&!loading&&B.account()===nick)fn();};};
         bind('read',read);
+        bind('review',openUpgrades);
         bind('cancel',()=>save({...cfg,order:null}));
         bind('stop',()=>save({...cfg,enabled:false,order:null}));
         const form=()=>({v:1,nick,enabled:true,team,limit:$('cap').valueAsNumber,gain:$('gain').valueAsNumber,
@@ -390,7 +393,13 @@ globalThis.RotomSniper=(()=>{
       host.replaceChildren(root);draw(true);
     }
     void sync();setInterval(tick,1000);
-    return {active,armed:()=>active()&&S.armed(cfg),observe,mount,label,highlight};
+    function profile(){
+      if(!watching())return null;
+      const {v,nick,enabled,team,slots,gain,limit}=cfg;
+      return {v,nick,enabled,team:team.map(t=>({...t})),slots:[...slots],gain,limit};
+    }
+    return {active,armed:()=>active()&&S.armed(cfg),observe,mount,label,highlight,profile,
+      warning:()=>watching()?health()?.detail:''};
   }
   return {create};
 })();

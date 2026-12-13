@@ -18,6 +18,7 @@ js[at:at] = pilot
 buyer = ['hubzy/buyer-core.js','hubzy/buyer-dom.js','hubzy/buyer.js','hubzy/buyer-panel.js']
 at = js.index('src/guide/radar.js')
 sniper = ['hubzy/combat.js', 'hubzy/sniper-core.js', 'hubzy/sniper-filters.js', 'hubzy/sniper-dom.js', 'hubzy/sniper-history.js', 'hubzy/sniper.js']
+sniper += ['hubzy/upgrade-intel.js','hubzy/upgrade-board.js']
 trade = ['hubzy/market-book.js', 'hubzy/market-read.js', 'hubzy/resale.js', 'hubzy/trade.js']
 main = manifest['content_scripts'][0]['js']
 main.insert(main.index('src/global-market-bridge.js'), 'hubzy/market-book.js')

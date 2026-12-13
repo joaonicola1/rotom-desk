@@ -15,10 +15,13 @@ globalThis.RotomUpgradePanel=(()=>{
       document.querySelector('#tr-nick')?.parentElement?.innerText.match(/\bNv\.?\s*([\d.]+)/i)?.[1];
     return value?integer(value):null;
   }
-  function create({db,data,find,fmt,esc,time,readListings,collector,onBadge}){
+  function create({db,data,find,fmt,esc,time,readListings,collector,onBadge,profile,monitor,openSniper}){
     let nick='',settings={...U.defaults},generation=0,pending=false,ready=false,error='';
     let host,team=[],level,balance,result={results:[]},fingerprint='',hydrated=false,lastScan=0;
-    let archive=null,savedSales=[],lastHistory=-1,salesRead=false,salesError=false;
+    let archive=null,lastHistory=-1,salesRead=false,salesError=false;
+    const bySpecies=new Map();
+    const board=globalThis.RotomUpgradeBoard?.create({fmt,esc,time,find,matrix:data.matrix,openSniper,report});
+    const tracking=()=>settings.enabled||!!profile?.();
     const recent=new Map();
     let sales=new Map(),seedError='',retryAt=0;
     function resetMarket(){
@@ -37,15 +40,15 @@ globalThis.RotomUpgradePanel=(()=>{
       level=trainerLevel();
       balance=integer(read('#tr-gold'));
     };
-    function ingest(rows,stamp){
+    function ingest(rows,stamp,manual=false){
       const now=Date.now();
       for(const row of rows){
-        if(row.kind!=='pokemon'||row.currency!=='Coins'||!row.listingId)continue;
+        if(row?.kind!=='pokemon'||row.currency!=='Coins'||!row.listingId)continue;
         const key=String(row.listingId),seen=stamp??row.lastSeenAt;
         if(!Number.isFinite(seen)||seen>now||now-seen>=U.TTL||recent.get(key)?.lastSeenAt>seen)continue;
         recent.set(key,{listingId:key,kind:'pokemon',currency:'Coins',pokemon:row.pokemon,
           observedState:row.observedState,retainedUntil:row.retainedUntil,lastSeenAt:seen,
-          price:row.lastPrice??row.price,own:row.own,auction:row.auction});
+          price:row.lastPrice??row.price,quantity:row.quantity,own:row.own,auction:row.auction,manual});
       }
     }
     function scan(){
@@ -55,17 +58,19 @@ globalThis.RotomUpgradePanel=(()=>{
       for(const [id,row] of recent)if(now-row.lastSeenAt>=U.TTL)recent.delete(id);
       for(const [key,at] of sales)if(now-at>=U.TTL)sales.delete(key);
       result=U.scan({rows:settings.enabled?recent.values():[],sales,settings,team,level,balance,find,matrix:data.matrix,now});
+      if(board&&visible())board.scan(recent.values(),sales,profile(),{now,nick,level,balance});
       lastScan=now;
       signal();
     }
     async function seed(){
-      if(!settings.enabled||hydrated||!ready)return;
+      if(!tracking()||hydrated||!ready)return;
       const index=sales;
       hydrated=true;retryAt=0;
       // Reconcile the cache before publishing old listings. Keep any newer
       // sales received through storage.onChanged while the reads were pending.
       const [offers,history]=await Promise.allSettled([readListings(),collector.exportHistoryRows()]);
-      if(index!==sales||!settings.enabled||account()!==nick)return;
+      if(index!==sales||account()!==nick)return;
+      if(!tracking()){hydrated=false;return;}
       if(history.status==='fulfilled')U.indexSales(history.value,Date.now(),U.TTL,sales);
       if(offers.status==='fulfilled')ingest(offers.value);
       seedError=history.status==='rejected'?'Histórico indisponível. Algumas ofertas podem já ter saído.':
@@ -74,7 +79,7 @@ globalThis.RotomUpgradePanel=(()=>{
       scan();
     }
     async function history(){
-      if(!visible()||!settings.enabled||!result.results.length||salesRead)return;
+      if(!visible()||!ready||!tracking()||(!result.results.length&&!board?.hasRows())||salesRead)return;
       const csv=archive,n=generation,s=status().history?.pages??0;
       if(lastHistory===s)return;
       salesRead=true;
@@ -85,7 +90,13 @@ globalThis.RotomUpgradePanel=(()=>{
         const list=await RotomSeller.supplement(merged);
         if(n!==generation)return;
         if(csv!==archive)return;
-        savedSales=list;lastHistory=s;salesError=false;
+        bySpecies.clear();
+        for(const row of list){
+          const name=G.normalize(G.label(row));
+          if(!bySpecies.has(name))bySpecies.set(name,[]);
+          bySpecies.get(name).push(row);
+        }
+        lastHistory=s;salesError=false;
       }catch{if(n===generation)salesError=true;}
       finally{if(n===generation){salesRead=false;fingerprint='';if(visible())draw();}}
     }
@@ -94,7 +105,7 @@ globalThis.RotomUpgradePanel=(()=>{
       if(name===nick&&ready)return;
       const n=++generation;
       nick=name;ready=false;settings={...U.defaults};pending=false;team=[];resetMarket();
-      result={results:[]};lastHistory=-1;salesRead=false;salesError=false;savedSales=[];archive=null;balance=level=null;error='';
+      result={results:[]};lastHistory=-1;salesRead=false;salesError=false;bySpecies.clear();board?.reset();archive=null;balance=level=null;error='';
       if(host?.isConnected)mount(host);
       onBadge();
       if(!name)return;
@@ -107,14 +118,15 @@ globalThis.RotomUpgradePanel=(()=>{
         ready=true;scan();void seed();
       }catch{if(n===generation)showError('Falha ao ler as preferências.');}
     }
-    function observe(rows){
-      if(!active()||!rows.some(r=>r.currency==='Coins'&&r.kind==='pokemon'))return;
-      ingest(rows,Date.now());scan();
+    function observe(rows,manual=false){
+      if(!ready||!nick||account()!==nick||!tracking()||!status().enabled||
+        !rows.some(r=>r?.currency==='Coins'&&r.kind==='pokemon'))return;
+      ingest(rows,Date.now(),manual);scan();
       if(visible())void history();
     }
     function changed(changes){
       if(!nick||!ready||account()!==nick)return;
-      if(settings.enabled){
+      if(tracking()){
         const batch=[];
         for(const [key,change] of Object.entries(changes)){
           const row=change.newValue;
@@ -126,7 +138,7 @@ globalThis.RotomUpgradePanel=(()=>{
       const change=changes[U.key(nick)];
       if(change){
         settings=U.valid(change.newValue||{})?change.newValue:{...U.defaults};
-        if(!settings.enabled)resetMarket();
+        if(!tracking())resetMarket();
         if(host?.isConnected)mount(host);
         scan();void seed();
       }
@@ -135,7 +147,9 @@ globalThis.RotomUpgradePanel=(()=>{
     function tick(){
       if(nick!==account()||!ready&&account()&&!error){void sync();return;}
       if(!ready)return;
-      if(retryAt&&Date.now()>=retryAt){hydrated=false;void seed();}
+      if(retryAt&&Date.now()>=retryAt)hydrated=false;
+      if(!hydrated&&tracking())void seed();
+      if(hydrated&&!tracking())resetMarket();
       if((visible()||settings.enabled)&&Date.now()-lastScan>=(visible()?4500:20000))scan();
       if(visible()){draw();void history();}
     }
@@ -169,7 +183,7 @@ globalThis.RotomUpgradePanel=(()=>{
         await db.set({[U.key(name)]:next});
         if(n!==generation||name!==account())return;
         settings=next;
-        if(!next.enabled)resetMarket();
+        if(!tracking())resetMarket();
         fingerprint='';
         if(host?.isConnected)mount(host);
         scan();void seed();
@@ -191,10 +205,15 @@ globalThis.RotomUpgradePanel=(()=>{
         draw();void history();
       }catch{if(n===generation)showError('Confira o CSV do jogo. Use a tabela de Pokémon em Coins dos últimos 14 dias.');}
     }
+    function report(p){
+      if(salesError)return {error:true};
+      if(lastHistory<0)return null;
+      return U.report(p,bySpecies.get(G.normalize(p.species||p.name))||[]);
+    }
     function valuation(p,sell){
-      if(salesError)return 'Histórico indisponível.';
-      if(lastHistory<0)return 'Consultando vendas locais…';
-      const v=U.report(p,savedSales);
+      const v=report(p);
+      if(!v)return 'Consultando vendas locais…';
+      if(v.error)return 'Histórico indisponível.';
       if(v.incomplete)return 'Ficha parcial. Sem estimativa.';
       const date=v.last?' · última em '+time(v.last):'';
       if(!v.reference)return v.count?`${v.count===1?'1 comparável':v.count+' comparáveis'}${date}. Exemplo de ${fmt(v.example)} Coins. Amostra pequena.`:'Nenhuma venda comparável.';
@@ -210,6 +229,7 @@ globalThis.RotomUpgradePanel=(()=>{
         <div class="up-swap">Sai ${esc(out.name)} · +${fmt(r.levels)} níveis</div>
         <div class="up-row"><span>Ataque <b>${result.current.attack.length} → ${after.attack.length}</b></span>
         <span>Defesa <b>${result.current.safe.length} → ${after.safe.length}</b></span></div>
+        ${board?.farm(r,team)??''}
         <small>Restam ${fmt(r.left)} Coins · ${age?'há '+age+' min':'agora'}</small>
         <details><summary>Tipos e valor de revenda</summary>
         ${types('Ganha ataque',r.plus)}${types('Ganha defesa',r.safe)}${types('Perde ataque',r.minus)}${types('Perde defesa',r.unsafe)}
@@ -246,6 +266,7 @@ globalThis.RotomUpgradePanel=(()=>{
         editSlots();el('slots').dataset.roster=roster;
       }
       const list=el('list');
+      board?.draw(result.results.length,monitor()||seedError);
       if(!running){put('stats','');list.replaceChildren();return;}
       const state=st.state?.startsWith('ativa')||st.state==='consultando'
         ?'Lendo mercado':st.state||'aguardando conexão';
@@ -284,9 +305,11 @@ globalThis.RotomUpgradePanel=(()=>{
         #up-slots label{display:flex;gap:6px;align-items:center;cursor:pointer}
         #up-stats{color:#edc9b8;margin-bottom:6px}
       </style>
-      <div class="up-top"><div class="up-row"><strong>Radar de upgrades</strong><b id="up-status"></b></div>
+      <div class="up-top"><div class="up-row"><strong>Radar de upgrades</strong><span>${board?'Farm · ':''}<b id="up-status"></b></span></div>
       <small id="up-name"></small><small id="up-wallet"></small>
-      <button id="up-start"></button><button id="up-stop" hidden>Desligar radar</button><small id="up-help"></small></div>
+      </div>${board?.html??''}
+      <div id="up-farm">
+      <button id="up-start"></button><button id="up-stop" hidden>Desligar radar</button><small id="up-help"></small>
       <small id="up-warn" role="status"></small>
       <details id="up-form"><summary>Filtros e vagas <small id="up-summary"></small></summary>
       <div class="fields">${[['limit','Até (Coins)',1,Number.MAX_SAFE_INTEGER],['minLevel','Nível mínimo',1,9999999],
@@ -305,7 +328,9 @@ globalThis.RotomUpgradePanel=(()=>{
       <small>Oferta em Coins dentro do saldo, nível do treinador e filtros. Só entram espécies novas, de nível igual ou maior, que ampliam a cobertura de tipos ou mantêm a soma e ganham pelo menos 100 níveis. A ordem prioriza cobertura, menos perdas e menor preço. Até oito espécies.</small>
       <small>Ataque e defesa contam tipos com vantagem e resistência entre os 18. O PvP comprime níveis. A diferença de nível não prevê dano ou vitórias.</small>
       <small>O radar oculta anúncios da última hora quando encontra uma venda posterior com o mesmo preço, ficha e seis IVs. Uma nova leitura do anúncio permite que ele volte. O histórico pode atrasar. Confira a disponibilidade no RMT.</small>
-      <small>Vendas de 14 dias, incluindo arquivo local. Sem amostra suficiente, não há estimativa. A revenda desconta 15% e um dia de pensão.</small></details>`;
+      <small>Vendas de 14 dias, incluindo arquivo local. Sem amostra suficiente, não há estimativa. A revenda desconta 15% e um dia de pensão.</small>
+      ${board?.guidance??''}</details></div>`;
+      board?.mount(host,draw);
       el('csv').onchange=async e=>{const input=e.target;await importCsv(input.files[0]);input.value='';};
       el('forget').onclick=async()=>{
         const n=generation;
@@ -313,18 +338,19 @@ globalThis.RotomUpgradePanel=(()=>{
         try{
           await db.remove(U.key(nick)+':csv');
           if(n!==generation)return;
-          archive=null;lastHistory=-1;savedSales=[];fingerprint='';draw();void history();
+          archive=null;lastHistory=-1;bySpecies.clear();fingerprint='';draw();void history();
         }catch{showError('Não foi possível remover a tabela.');}
       };
       el('stop').onclick=()=>save({...settings,enabled:false},false);
       el('start').onclick=()=>active()?save({...settings,enabled:false},false):
         save(el('form').open?readForm():{...settings,enabled:true,slots:choices()},true);
       el('apply').onclick=()=>save(readForm(),!active());
-      draw();void history();
+      if(ready&&board)scan();else draw();
+      void history();
     }
     void sync();
     setInterval(tick,5000);
-    return {observe,changed,mount,label,refresh:tick};
+    return {observe,changed,mount,label,refresh:tick,select:key=>board?.select(key)};
   }
   return {create};
 })();

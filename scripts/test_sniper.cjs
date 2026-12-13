@@ -278,6 +278,32 @@ $('[data-modal=community]').onclick=()=>{
   await checkSummary(true);
   assert.match(await run('ui("sn-history").textContent'),/Botão liberado até o clique/);
   assert.deepEqual(await calls(),[]);
+  // Farm is off in this profile. Comparing PvP must work without a hunt team.
+  await run(`__FeiraLabGlobalCollector.exportHistoryRows=async()=>Array.from({length:7},(_,i)=>({
+    saleId:'test'+i,kind:'pokemon',currency:'Coins',at:Date.now()-(i+1)*60000,
+    unitPrice:24000000,quantity:1,pokemon:${JSON.stringify(row.pokemon)}}))`);
+  await observe({listingId:'102',price:31900000,pokemon:{species:'Brave Venusaur',level:795,
+    power:2,note:3.867,quality:1.796,ivTotal:141,individualIVs:{hp:26,atk:30,def:22,spatk:25,spdef:22,speed:16},
+    shiny:false,zMove:false,aoeTm:false,refinement:0}});
+  await click('#sn-review');
+  await until(()=>run('!!ui("up-options")&&ui("up-options").textContent.includes("Brave Venusaur")'));
+  const review=await run('ui("up-options").textContent');
+  for(const word of ['Dispensável','Lutador','Terra','Ataque 17/18','Defesa 17/18','tipos de Venusaur'])
+    assert.ok(review.includes(word),review);
+  await shot('reject');
+  await page.setViewportSize({width:320,height:708});
+  assert.ok(await run('ui("pane-upgrades").scrollWidth<=ui("pane-upgrades").clientWidth+1'));
+  await shot('reject-compact');
+  await click('#up-tab-good');
+  await until(()=>run('ui("up-options").textContent.includes("24.000.000")'));
+  const pass=await run('ui("up-options").textContent');
+  for(const word of ['Dragonite','+40,5%','Interessante','25% abaixo','7 vendas','confiança média'])
+    assert.ok(pass.includes(word),pass);
+  await shot('pvp-compact');
+  assert.deepEqual(await calls(),[]);
+  assert.ok(!(await read()).order);
+  await page.setViewportSize({width:1240,height:890});
+  await click('#up-sniper');
   await click('#sn-setup summary');await click('#sn-confirm summary');await click('#sn-arm');
   await until(async()=>!!(await read()).order);
   await page.evaluate(()=>window.variant='drift');

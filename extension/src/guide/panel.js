@@ -153,10 +153,13 @@
   const find=name=>names.get(G.normalize(name));
   if(!standalone&&globalThis.__FeiraLabGlobalCollector&&globalThis.RotomUpgradePanel){
     upgrades=RotomUpgradePanel.create({db,data,find,fmt,esc,time,readListings,
+      profile:()=>sniper?.profile(),monitor:()=>sniper?.warning(),openSniper:()=>{tab='sniper';render();},
       collector:globalThis.__FeiraLabGlobalCollector,onBadge:badge});
   }
   if(buyer&&globalThis.RotomSniper){
     sniper=RotomSniper.create({db,find,matrix:data.matrix,fmt,esc,onBadge:badge,
+      onManual:rows=>upgrades?.observe(rows,true),
+      openUpgrades:()=>{tab='radar';render();radar.show('upgrades');upgrades.select('excluded');},
       collector:globalThis.__FeiraLabGlobalCollector});
   }
   const selection=key=>plan[key].map(find).filter(Boolean);
