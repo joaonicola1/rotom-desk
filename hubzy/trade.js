@@ -7,7 +7,7 @@ globalThis.RotomTrade=(()=>{
   const age=(now,t)=>now-t<60000?'agora':now-t<3600000?'há '+Math.floor((now-t)/60000)+' min':date(t);
   function mount(host,{db,esc,fmt,readMarket}){
     const name=D.account(),key=M.key(name);
-    let tab='own',book=null,groups=new Map(),now=0,busy=false;
+    let tab='own',book=null,groups=new Map(),now=0,busy=false,attemptedAt=0;
     const root=document.createElement('section');
     root.id='rd-trade';host.replaceChildren(root);
     const $=id=>root.querySelector('#trd-'+id);
@@ -29,17 +29,25 @@ globalThis.RotomTrade=(()=>{
       #rd-trade .tabs button{flex:1}
       #rd-trade .tabs button::before{display:none}
       #trd-msg:not(:empty){padding:7px 0;color:#ffe2a3}
-      #trd-summary{margin-top:7px}
+      #rd-trade .trd-filter{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:6px}
+      #rd-trade select{padding:6px 3px;font-size:12px}
+      #rd-trade article details{margin:7px 0 0;padding:6px 8px;font-size:12px}
     </style>
     <div class="trd-heading"><b>Meu mercado</b><small>${esc(name)}</small></div>
-    <div class="tabs"><button data-tab="own">Anúncios</button><button data-tab="sales">Vendas</button></div>
+    <div class="tabs"><button data-tab="own">Anúncios</button><button data-tab="sales">Vendas</button><button data-tab="resale">Revenda</button></div>
     <div id="trd-stamp"></div>
     <div class="trd-buttons"><button class="action" id="trd-sync">Ler meu RMT</button><button id="trd-refresh">Rever preços</button></div>
     <small id="trd-msg" role="status"></small>
+    <div id="trd-filters" class="trd-filter" hidden>
+      <label>Moeda<select id="trd-unit"><option>Coins</option><option>Gemas</option></select></label>
+      <label>Categoria<select id="trd-kind"><option value="all">Tudo</option><option value="item">Itens</option><option value="pokemon">Pokémon</option></select></label>
+      <label>Retorno mín.<select id="trd-min"><option value="0">Positivo</option><option value="5" selected>5%</option><option value="10">10%</option><option value="20">20%</option></select></label>
+    </div>
     <div id="trd-content"></div>
     <details><summary>Origem dos dados</summary>
       <small>Ler meu RMT abre Meus anúncios e a primeira página de Vendas. Salva a leitura só neste perfil. Não compra, edita ou remove anúncios. Interagir com o jogo interrompe a leitura.</small>
       <small>Rever preços consulta a Feira local. Concorrentes foram vistos nas últimas 2 h e podem ter saído. A referência usa vendas comparáveis de até 14 dias. Uma oferta ausente não conta como venda.</small>
+      <small>Na revenda, a saída usa o menor valor entre o primeiro quartil das vendas e uma unidade monetária abaixo do próximo concorrente. Lucro estimado para o lote inteiro, após taxa e um dia de pensão para Pokémon. O giro considera vendas semelhantes em 24 h. Não há garantia de venda.</small>
     </details>`;
     const buttons=[...root.querySelectorAll('[data-tab]')];
     const title=r=>esc((r.quantity>1?fmt(r.quantity)+'× ':'')+r.name);
@@ -54,7 +62,7 @@ globalThis.RotomTrade=(()=>{
         <small>#${r.listingId} · Acompanhado desde ${date(r.since)}</small>
         ${r.priorPrice?`<small>Preço anterior · ${unit(r.priorPrice)}</small>`:''}
         ${other?`<small>Menor concorrente · ${unit(floor)} · ${age(now,other.lastSeenAt)}</small>
-          <small class="trd-note">${delta?unit(Math.abs(delta))+(delta>0?' acima':' abaixo')+' do menor preço':'Empate no menor preço'} · ${fmt(report.competition)} ofertas comparáveis</small>`:
+          <small class="trd-note">${delta?unit(Math.abs(delta))+(delta>0?' acima':' abaixo')+' do menor preço':'Empate no menor preço'} · ${fmt(report.competition)} ${report.competition===1?'oferta comparável':'ofertas comparáveis'}</small>`:
           '<small>Sem concorrente comparável recente.</small>'}
         <small>${report.prices?'Mediana de venda · '+unit(report.prices[1])+' · '+fmt(report.count)+' vendas':'Sem referência de venda confiável.'}</small></article>`;
     }
@@ -69,18 +77,54 @@ globalThis.RotomTrade=(()=>{
           <small>${date(r.at)}${r.quantity>1?' · '+money(r.gross/r.quantity,r.currency)+' / un.':''}</small></article>`).join(''):
         '<p>Nenhuma venda de item ou Pokémon nesta página.</p>');
     }
+    function resale(){
+      const currency=$('unit').value,gems=currency==='Gemas',balance=D.balance(currency);
+      if(gems)$('kind').value='item';
+      $('kind').disabled=gems;
+      const min=Number($('min').value),unit=n=>money(n,currency);
+      const result=RotomResale.scan(groups,{now,balance,level:RotomSniperDOM.trainer(),currency,min,kind:$('kind').value});
+      const {hits,watch,priced,checked,blocked}=result;
+      const card=h=>{
+        const percent=(h.roi*100).toLocaleString('pt-BR',{maximumFractionDigits:1});
+        return `<article>
+          <div class="trd-row"><b>${esc(h.name)} · ${fmt(h.q)}×</b><strong>+${unit(h.profit)} · ${percent}%</strong></div>
+          <small class="${h.stale?'trd-note':''}">#${esc(h.id)} · ${h.stale?'Reconfirmar no RMT · ':''}Visto ${age(now,h.at)}${h.release>now?' · Retido até '+date(h.release):''}</small>
+          <small>Entrada ${fmt(h.unit)} → saída ${unit(h.exit)} por unidade</small>
+          <small>Giro ${h.liquidity} · ${fmt(h.daily)} ${h.daily===1?'venda':'vendas'} · ${fmt(h.volume)} un. em 24 h</small>
+          <details><summary>Como chegamos ao lucro</summary>
+          <small>Compra do lote · ${unit(h.cost)}</small>
+          <small>Taxa · ${unit(h.fee)}${h.pension?' · Pensão '+unit(h.pension):''}</small>
+          <small>Venda líquida · ${unit(h.liquid)}</small>
+          <small>Mediana · ${unit(h.mid)} · ${fmt(h.count)} vendas · Confiança ${h.confidence}</small>
+          <small>${h.floor?'Próximo preço · '+unit(h.floor):'Sem outro preço comparável.'}</small>
+          </details></article>`;
+      };
+      return (gems?'<small>Em Gemas, apenas itens. A pensão dos Pokémon é em Coins.</small>':'')+
+        (!book||now-book.at>7200000?'<small class="trd-note">Atualize seu RMT para excluir seus anúncios recentes.</small>':'')+
+        '<div class="trd-bars"><div><small>Com referência</small><b>'+fmt(priced)+' de '+fmt(checked)+'</b></div><div><small>Com margem</small><b>'+fmt(hits.length)+'</b></div></div>'+
+        (!balance?'<p>Saldo indisponível ou zerado em '+currency+'.</p>':
+          hits.length?'<small>Lucro estimado por lote · até 10 resultados</small>'+hits.slice(0,10).map(card).join(''):
+            '<p>Nenhuma oferta com margem suficiente e dentro do saldo.</p>')+
+        (blocked&&balance?'<small>Acima do saldo · '+fmt(blocked)+'</small>':'')+
+        (watch.length?'<h3>Preço para acompanhar</h3><small>Alvos por unidade para o lote observado.</small>'+
+          watch.slice(0,4).map(h=>`<article><div class="trd-row"><b>${esc(h.name)}</b><span>Até ${unit(h.ceiling)}</span></div>
+          <small>Visto por ${unit(h.unit)} · Giro ${h.liquidity} · ${age(now,h.at)}</small></article>`).join(''):'')+
+        '<small>Somente análise. Confirme a oferta no RMT antes de decidir.</small>';
+    }
     function draw(){
       if(!alive())return;
       for(const btn of buttons)btn.setAttribute('aria-pressed',String(btn.dataset.tab===tab));
       $('stamp').innerHTML=book?'<small>Seu RMT · '+date(book.at)+' · Preços consultados '+date(now)+'</small>':
         '<small>Leia seus anúncios e vendas sem alterar as ofertas.</small>';
+      $('filters').hidden=tab!=='resale';
+      if(tab==='resale'){$('content').innerHTML=resale();return;}
       if(!book){$('content').innerHTML='<p>Use <b>Ler meu RMT</b> com os menus do jogo fechados para começar.</p>';return;}
       $('content').innerHTML=tab==='sales'?sales():partial(book.own)+(book.own.rows.length?
         book.own.rows.map(listing).join(''):'<p>Nenhum anúncio ativo na última leitura.</p>');
     }
     async function load(sync){
       if(busy||!alive())return;
-      busy=true;$('sync').disabled=$('refresh').disabled=true;
+      attemptedAt=Date.now();busy=true;$('sync').disabled=$('refresh').disabled=true;
       $('msg').textContent=sync?'Conferindo anúncios e vendas…':'Consultando a Feira…';
       try{
         const old=(await db.get(key))[key];
@@ -99,10 +143,15 @@ globalThis.RotomTrade=(()=>{
       finally{busy=false;$('sync').disabled=$('refresh').disabled=false;}
     }
     for(const btn of buttons)btn.onclick=()=>{tab=btn.dataset.tab;draw();};
+    $('filters').onchange=draw;
     $('sync').onclick=e=>{if(e.isTrusted)void load(true);};
     $('refresh').onclick=()=>load(false);
     const watch=setInterval(()=>{
-      if(alive())return;
+      if(alive()){
+        if(!busy&&now&&Date.now()-attemptedAt>90000&&!document.hidden&&!root.closest('.hidden')&&
+          !root.querySelector('details[open]')&&tab!=='sales')void load(false);
+        return;
+      }
       clearInterval(watch);
       if(root.isConnected)root.textContent='Treinador mudou. Reabra Meu mercado.';
     },600);

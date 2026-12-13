@@ -235,7 +235,7 @@
     set('info-team',plan.pool.length?plan.pool.length+' no elenco · '+plan.rivals.length+' rivais':'Importar equipe ou buscar na Pokédex');
     set('info-price','Avaliar venda em Coins e Gemas');
     if(sniper)set('info-sniper',sniper.label()||'Comparar o poder no tabuleiro');
-    if($('info-trade'))set('info-trade','Anúncios, concorrentes e vendas');
+    if($('info-trade'))set('info-trade','Anúncios, vendas e oportunidades de revenda');
     if(upgrades)set('info-upgrades',upgrades.label()||'Comparar ofertas com a equipe atual');
     if(buyer)set('info-buy',buyer.active()?buyer.label()+' · Ver andamento ou parar':'Reposição contínua ou compra no RMT');
     set('info-radar',paused?'Avisos pausados':rules.length?rules.filter(r=>!r.paused).length+' alertas ativos':'Shiny, P5, nota e catálogo por moeda');

@@ -124,7 +124,13 @@ $('[data-modal=community]').onclick=()=>{
     await until(()=>run('!!ui("go-sniper")'));await run('ui("go-sniper").click()');
     await until(()=>run('!!ui("sn-read")&&!ui("sn-read").disabled'));
   };
-  const observe=overrides=>run('RotomRadar.observe(['+JSON.stringify({...row,...overrides})+'])');
+  const observe=overrides=>run('RotomRadar.observe(['+JSON.stringify({...row,...overrides})+'],{page:0,requestedAt:0,receivedAt:performance.now()})');
+  const shot=async label=>{
+    if(!process.env.ROTOM_SHOTS)return;
+    const rect=await run('ui("guide").getBoundingClientRect().toJSON()');
+    await page.screenshot({path:path.join(process.env.ROTOM_SHOTS,label+'.png'),
+      clip:{x:rect.x-5,y:rect.y-5,width:rect.width+10,height:rect.height+15}});
+  };
   const checkSummary=async enabled=>{
     const layout=await run('('+summaryLayout.toString()+')()');
     assert.ok(Number.isFinite(layout.contrast)&&layout.contrast>=4.5,'Sniper summary contrast: '+layout.contrast);
@@ -147,6 +153,9 @@ $('[data-modal=community]').onclick=()=>{
   await until(()=>run('!!RotomBuyer.snapshot().session?.locked&&RotomRadar.priority()'));
   await observe({retainedUntil:Date.now()+60000});
   assert.match(await run('ui("sn-list").textContent'),/Retido/);
+  assert.match(await run('ui("sn-speed").textContent'),/Mediana .* ms/);
+  await run('ui("sn-speed").parentElement.open=true');
+  await shot('speed');
   await checkSummary(true);
   await page.setViewportSize({width:320,height:708});
   await checkSummary(true);
@@ -203,7 +212,16 @@ $('[data-modal=community]').onclick=()=>{
       };
     };
   });
-  await run('ui("home").click();ui("go-trade").click()');
+  await run(`(()=>{
+    const item={kind:'item',currency:'Coins',observedState:'aberto',lastSeenAt:Date.now()-4000,quantityKnown:true};
+    __FeiraLabGlobalCollector.exportRows=async()=>[
+      {...item,listingId:'72',price:110000,itemName:'Leaf Stone',quantity:3},
+      {...item,listingId:'73',price:120000,itemName:'Leaf Stone',quantity:5},
+      {...item,listingId:'74',price:10000,itemName:'Cocoon Stone',quantity:7}];
+    __FeiraLabGlobalCollector.exportHistoryRows=async()=>Array.from({length:8},(_,i)=>({
+      kind:'item',itemName:'Cocoon Stone',currency:'Coins',unitPrice:13000,quantity:3,at:Date.now()-(i+1)*120000}));
+    ui("home").click();ui("go-trade").click();
+  })()`);
   await until(()=>run('!ui("trd-sync").disabled'));
   await run('ui("trd-sync").click()');
   assert.equal(await run('RotomSniperDOM.free()'),true);
@@ -211,9 +229,18 @@ $('[data-modal=community]').onclick=()=>{
   await until(()=>run('!ui("trd-sync").disabled'));
   assert.equal(await run('ui("trd-msg").textContent'),'');
   assert.match(await run('ui("trd-content").textContent'),/3× Leaf Stone/);
+  assert.match(await run('ui("trd-content").textContent'),/10\.000 Coins abaixo/);
+  await shot('own');
   assert.equal(await run('RotomSniperDOM.free()'),true);
   await click('[data-tab=sales]');
   assert.match(await run('ui("trd-content").textContent'),/Floatzel28\.000\.000 Coins/);
+  await shot('sales');
+  await click('[data-tab=resale]');
+  assert.match(await run('ui("trd-content").textContent'),/7\.350 Coins/);
+  await shot('resale');
+  await page.setViewportSize({width:320,height:708});
+  await shot('resale-compact');
+  assert.ok(await run('ui("rd-trade").scrollWidth<=ui("rd-trade").clientWidth'));
   await page.evaluate(()=>document.querySelector('#tr-nick').textContent='Outra');
   await until(()=>run('ui("rd-trade").textContent.includes("Treinador mudou")'));
   assert.deepEqual(await calls(),[]);

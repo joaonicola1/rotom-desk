@@ -11,6 +11,8 @@
 
 ## Instalar ou atualizar no Hubzy
 
+No Hubzy 1.9, veja [Meu mercado e revenda](meu-mercado.md) e [velocidade do sniper de PvP](sniper-hubzy.md#velocidade-de-detecção).
+
 1. Extraia o ZIP em uma pasta permanente. No Hubzy, abra **Extensões** e selecione a opção de carregar uma extensão local.
 2. Escolha a pasta que contém o arquivo `manifest.json`. O pacote com compras e piloto é gerado por `python3 scripts/build_hubzy.py`. Extraia o ZIP de sufixo `Hubzy`. A pasta [extension](../extension/) corresponde à edição comum.
 3. Ative a extensão na sessão usada para o PokéIdle e recarregue a página do jogo. A barra aparece acima de **Automações**.

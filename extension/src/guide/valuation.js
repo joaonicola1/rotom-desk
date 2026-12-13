@@ -135,6 +135,7 @@ globalThis.RotomValuation=(()=>{
       const result={currency,count,distinct,last,archive:rows.filter(x=>x.row.source==='CSV').length,first:rows.at(-1)?.row.at??null,
         examples:rows.slice(0,8).map(x=>x.row),offers:listings.slice(0,4),competition:listings.length,
         countDay:rows.filter(r=>now-r.row.at<=DAY).length,
+        volumeDay:rows.reduce((n,x)=>n+(now-x.row.at<=DAY?(x.row.quantity||1):0),0),
         volume:rows.reduce((n,x)=>n+(x.row.quantity||1),0),basic,unknown:rows.some(r=>r.unknown),
         confidence:'insuficiente',prices:null,trend:null,observedMedian:null,nearby:[]};
       if(count<5||distinct<3||now-last>3*DAY){
