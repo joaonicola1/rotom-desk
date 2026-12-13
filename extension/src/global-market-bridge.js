@@ -87,13 +87,18 @@
       if (book && /"aba"\s*:\s*"(?:meus|historico)"/.test(event.data)) {
         try { book(event.data); } catch { /* Ignore unrelated or malformed responses. */ }
       }
-      if (!outstanding) return;
+      if (!outstanding && !globalThis.RotomSniperFeed) return;
       if (!/"t"\s*:\s*"market(?:\.historicoGlobal)?"/.test(event.data)) return;
       let msg;
       try { msg = JSON.parse(event.data); } catch { return; }
       if (msg.t !== 'market' && msg.t !== 'market.historicoGlobal') return;
-      const safe = C.sanitizeResponse(outstanding.task, msg);
-      if (!safe) return;
+      const safe = outstanding && C.sanitizeResponse(outstanding.task, msg);
+      if (!safe) {
+        // A manual page is never an acknowledgement of an unrelated collector task.
+        const rows = globalThis.RotomSniperFeed?.(msg);
+        if (rows?.length) emit('sniper-page', { rows, receivedAt: Date.now() });
+        return;
+      }
       const task = outstanding.task;
       outstanding = null;
       emit('market-result', { task, data: safe, receivedAt: Date.now() });

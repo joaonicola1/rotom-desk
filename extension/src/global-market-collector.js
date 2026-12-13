@@ -459,14 +459,25 @@
       restoreHistoryCursor(task); await set({ [HISTORY_INDEX_KEY]: history });
       task = task.resumeTask || firstTask(); index.cursor = task; await saveIndex(); schedule(MIN_MS); return;
     }
+    if (visibleMarketOpen()) modalWasOpen = true;
     if (task?.kind === 'history-page' && visibleHistoryUI()) {
       restoreHistoryCursor(task); await set({ [HISTORY_INDEX_KEY]: history });
       task = task.resumeTask || firstTask(); index.cursor = task; await saveIndex();
       setState('histórico pausado: tabela aberta', 'A leitura automática de vendas espera a Tabela de preços/Comunidade fechar.');
       schedule(MIN_MS); return;
     }
-    if (visibleMarketOpen()) { modalWasOpen = true; setState('pausada: vitrine aberta', 'A coleta global espera o fechamento do Mercado para evitar atualizar a interface.'); schedule(5000); return; }
-    if (modalWasOpen) { modalWasOpen = false; setState('retomando ciclo'); }
+    if (visibleMarketOpen()) {
+      setState('pausada: vitrine aberta', globalThis.RotomRadar?.priority?.()
+        ? 'O sniper analisa as páginas consultadas. A varredura volta ao fechar o RMT.'
+        : 'A coleta global espera o fechamento do Mercado para evitar atualizar a interface.');
+      schedule(5000); return;
+    }
+    if (modalWasOpen) {
+      modalWasOpen = false;
+      if (globalThis.RotomRadar?.priority?.() && task && taskKey(task) !== 'gold:0')
+        task = { ...firstTask(), resumeTask: task };
+      setState('retomando ciclo');
+    }
     if (!apiReady) { setState('aguardando conexão do jogo'); schedule(10000); return; }
     if (!task) task = firstTask();
     busy = true; stats.current = taskLabel(task); setState('consultando');

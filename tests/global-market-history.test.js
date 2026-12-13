@@ -19,7 +19,7 @@ function setup(values,RotomRadar) {
   }, onChanged: { addListener() {} } } };
   const window = new EventTarget(), emitted = [];
   window.addEventListener('feira-lab:global-task', event => emitted.push(JSON.parse(event.detail)));
-  const context = vm.createContext({ window, chrome, performance, RotomRadar, document: { querySelector: () => null },
+  const context = vm.createContext({ window, chrome, performance, RotomRadar, document: { querySelector: () => window.marketOpen || null },
     CustomEvent: DetailEvent, Event, Blob, TextEncoder, crypto: globalThis.crypto,
     setTimeout: (cb) => { const id = ++timerId; timers.set(id, cb); return id; },
     clearTimeout: id => timers.delete(id), Date, structuredClone, console });
@@ -143,4 +143,23 @@ test('front-page priority keeps the catalog cursor and clocks each request',asyn
     assert.equal(timing.page,page);
     assert.ok(timing.requestedAt<=timing.receivedAt);
   }
+});
+
+test('closing the manual RMT resumes Coins first without discarding the catalog cursor',async()=>{
+  const {collector,window,timers,emitted}=setup({[globalKey]:true,[preference]:false,
+    'feira-lab:global:v1:index':{ids:[],species:{},pages:{},itemIds:[],warmupDone:true,
+      cursor:{kind:'pokemon-page',currency:'gold',page:9}}},{priority:()=>true,observe(){}});
+  await collector.exportRows();
+  window.dispatchEvent(new DetailEvent('feira-lab:bridge-status',{detail:'{"state":"ready"}'}));
+  const advance=()=>[...timers.values()].at(-1)();
+  window.marketOpen=true;await advance();assert.equal(emitted.length,0);
+  window.marketOpen=false;await advance();
+  const task=emitted.at(-1);
+  assert.equal(task.page,0);
+  assert.equal(task.currency,'gold');
+  const data=Protocol.sanitizeResponse(task,{aba:'vitrine',pagina:0,total:2400,linhas:[]});
+  window.dispatchEvent(new DetailEvent('feira-lab:market-result',{detail:JSON.stringify({task,data})}));
+  await new Promise(resolve=>setImmediate(resolve));
+  await advance();
+  assert.equal(emitted.at(-1).page,9);
 });

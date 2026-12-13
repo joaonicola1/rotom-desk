@@ -16,12 +16,12 @@ FakeSocket.instances = [];
 function setupBridge(book=false) {
   const timers = new Map(); let timerId = 0;
   const window = new EventTarget(); window.WebSocket = FakeSocket;
-  const context = vm.createContext({ window, WebSocket: FakeSocket, URL, location: { protocol: 'https:', host: 'pokeidle.io' },
+  const context = vm.createContext({ window, document:{querySelector:()=>window.marketOpen}, WebSocket: FakeSocket, URL, location: { protocol: 'https:', host: 'pokeidle.io' },
     CustomEvent: DetailEvent, Event, MessageEvent,
     setTimeout: callback => { const id = ++timerId; timers.set(id, callback); return id; },
     clearTimeout: id => timers.delete(id) });
   const root = path.join(__dirname, '../extension/src');
-  for (const file of ['global-market-protocol.js', 'capture/observer.js', ...(book?['../../hubzy/market-book.js']:[]), 'global-market-bridge.js']) {
+  for (const file of ['global-market-protocol.js', 'capture/observer.js', ...(book?['../../hubzy/market-book.js','../../hubzy/sniper-feed.js']:[]), 'global-market-bridge.js']) {
     vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), context, { filename: file });
   }
   return window;
@@ -140,4 +140,35 @@ test('Hubzy reads only one requested personal page without sending any socket co
   assert.match(results[0],/Fire Stone/);
   assert.doesNotMatch(results[0],/PRIVATE/);
   assert.deepEqual(ws.sent,[]);
+});
+
+test('Hubzy projects individual public Coins cards while browsing without advancing the query or leaking sellers',()=>{
+  for(const hubzy of [true,false]){
+    const window=setupBridge(hubzy),socket=new window.WebSocket('wss://pokeidle.io');
+    const pages=[],tasks=[];
+    window.addEventListener('feira-lab:sniper-page',e=>pages.push(JSON.parse(e.detail)));
+    window.addEventListener('feira-lab:market-result',e=>tasks.push(JSON.parse(e.detail)));
+    const card={id:123,preco:18000000,moeda:'gold',tipo:'pokemon',vendedor:'PRIVATE',
+      ficha:{nome:'Dragonite',level:1091,potencia:3,ivTotal:133,quality:1.577,nota:3.61}};
+    const send=(extra={})=>socket.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({
+      t:'market',aba:'vitrine',pagina:2,linhas:[card,{...card,moeda:'orb'},{...card,moeda:null},
+        {...card,tipo:'item'},{...card,leilao:true},{...card,meu:true},{...card,ficha:null}],...extra})}));
+    send();
+    window.marketOpen=true;
+    send({aba:'meus'});send({erro:true});
+    assert.equal(pages.length,0);
+    const task={kind:'pokemon-page',currency:'gold',page:0};
+    window.dispatchEvent(new DetailEvent('feira-lab:global-task',{detail:JSON.stringify(task)}));
+    send();
+    assert.equal(tasks.length,0);
+    send({pagina:0,linhas:[card]});
+    assert.equal(tasks.length,1);
+    assert.equal(pages.length,hubzy?1:0);
+    if(hubzy){
+      assert.equal(pages[0].rows.length,1);
+      assert.equal(pages[0].rows[0].pokemon.species,'Dragonite');
+      assert.doesNotMatch(JSON.stringify(pages),/PRIVATE/);
+    }
+    assert.equal(socket.sent.length,1);
+  }
 });
