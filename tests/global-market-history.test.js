@@ -31,7 +31,7 @@ function setup(values) {
   return {collector,window,timers,emitted};
 }
 
-for(const currency of ['gold','orb'])for (const migrated of [true,false]) test(currency+(migrated?'migrated':'explicit')+' history persists sanitized sales and resumes the offer cursor', async () => {
+for(const currency of ['gold','orb'])for (const migrated of [true,false]) test(currency+' '+(migrated?'migrated':'explicit')+' history persists sanitized sales and resumes the offer cursor', async () => {
   const values = {
     'feiraLab:global-enabled': true,
     'feiraLab:history-enabled': true,
@@ -58,8 +58,17 @@ for(const currency of ['gold','orb'])for (const migrated of [true,false]) test(c
     linhas: [{ tipo: 'pokemon', em: Math.floor(Date.now()/1000), moeda: currency, bruto: 500, qtd: 1,
       comprador: 'PRIVATE BUYER', vendedor: 'PRIVATE SELLER', ficha: { nome: 'Garchomp', speciesId: 445,
         level: 100, potencia: 3, iv: 120, nota: 3.5, quality: 1.7 } }] });
+  // The sale is hashed asynchronously. The collector leaves its querying state
+  // only after saving the resume cursor or reporting a failure.
+  const querying = collector.status().state;
+  const completed = new Promise(resolve => {
+    window.addEventListener('feira-lab:collector-status', ({ detail }) => {
+      if (detail.state !== querying) resolve(detail);
+    });
+  });
   window.dispatchEvent(new DetailEvent('feira-lab:market-result', { detail: JSON.stringify({ task, data: sale, receivedAt: Date.now() }) }));
-  await new Promise(resolve => setImmediate(resolve));
+  const status = await completed;
+  assert.equal(status.errors, 0, status.detail);
   const rows = await collector.exportHistoryRows();
   assert.equal(rows.length, 1);
   assert.equal(rows[0].kind, 'pokemon');
