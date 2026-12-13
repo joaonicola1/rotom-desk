@@ -18,6 +18,8 @@ O Radar de upgrades guarda filtros e espécies escolhidas por treinador. Lê o s
 
 - No Hubzy, as compras do Guia começam desligadas. A reposição contínua usa Coins sem prazo ou limite de gasto. O perfil local guarda por treinador a opção de manter a reposição ligada, os itens, os mínimos e as quantidades desejadas. Também registra o andamento dos lotes e o estoque anterior de pedidos pendentes para evitar repetições. Ao reabrir o jogo, a reposição volta para o mesmo treinador até você desligá-la no Guia. A compra avulsa no RMT autoriza uma tentativa por até 15 minutos com Coins ou Gemas. A extensão lê o treinador, o saldo, os estoques e a oferta visível, incluindo o vendedor para conferir o anúncio. Pode abrir o Market, atualizar o RMT e acionar os botões do jogo. A autorização do RMT e o último resultado ficam na memória da página. Fechar ou recarregar a página encerra a busca no RMT. Parar não desfaz um pedido já enviado.
 
+- No Hubzy, o sniper lê as fichas públicas em Coins das consultas automáticas e manuais. Por treinador, o perfil guarda a formação de PvP e os filtros, a autorização de uma tentativa, o último uso e até 20 oportunidades com hora, anúncio, espécie, vaga, preço, origem, motivo e tempos locais. Esse histórico não guarda vendedor ou saldo.
+
 - Preferências, observações de mercado, carteiras fictícias, resultados dos testes de estratégia, alertas e planos são compartilhados entre treinadores do mesmo perfil da extensão. Use perfis separados em computadores compartilhados.
 
 ## Armazenamento e exclusão
