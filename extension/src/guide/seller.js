@@ -291,5 +291,5 @@ globalThis.RotomSeller=(()=>{
     refresh();
     return {addItems};
   }
-  return {mount};
+  return {mount,owned,supplement};
 })();

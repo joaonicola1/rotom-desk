@@ -60,6 +60,8 @@
         "src/guide/valuation.js",
         "src/guide/seller.js",
         "src/content.js",
+        "src/guide/upgrades.js",
+        "src/guide/upgrade-panel.js",
         "src/guide/radar.js",
         "src/guide/panel.js"
       ],

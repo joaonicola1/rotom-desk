@@ -42,8 +42,8 @@ globalThis.RotomMarketRadar=(()=>{
   const target=r=>[r.name||'Qualquer Pokémon',r.shiny&&'Shiny',r.power&&'P'+r.power,r.note&&'nota ≥ '+r.note,
       r.minIV&&'IV ≥ '+r.minIV,r.minLevel&&'nível ≥ '+r.minLevel,r.aoe&&'AoE',r.zMove&&'Z-Move',
       r.excludeOutland&&'fora de Outland'].filter(Boolean).join(' · ');
-  function mount({$,db,fmt,esc,time,marketPicker,readListings,notice,state,RULES,LOG,PAUSED,openBuyer,coinBalance}){
-    const panes={alerts:'Alertas',catalog:'Catálogo',events:'Atividade',stock:'Simular'};
+  function mount({$,db,fmt,esc,time,marketPicker,readListings,notice,state,RULES,LOG,PAUSED,openBuyer,coinBalance,upgrades}){
+    const panes={alerts:'Alertas',...(upgrades?{upgrades:'Upgrades'}:{}),catalog:'Catálogo',events:'Atividade',stock:'Simular'};
     const numeric=(id,label,max=Number.MAX_SAFE_INTEGER,step=1,min=0)=>
       `<label>${label}<input type="number" id="${id}" min="${min}" max="${max}" step="${step}" placeholder="—"></label>`;
     const check=(id,text)=>`<label><input type="checkbox" id="${id}">${text}</label>`;
@@ -104,6 +104,7 @@ globalThis.RotomMarketRadar=(()=>{
     <section id="pane-events" hidden><h3>Últimos avisos</h3><div id="hits"></div>
       <details><summary>Histórico de tetos</summary><div id="audit"></div></details>
     </section>
+    <section id="pane-upgrades" hidden></section>
     <section id="pane-stock" hidden></section></div>`;
     const host=$('market-radar'),attached=()=>host.isConnected;
     const picker=marketPicker();
@@ -118,7 +119,8 @@ globalThis.RotomMarketRadar=(()=>{
         $('show-'+name).setAttribute('aria-pressed',String(name===k));
         $('pane-'+name).hidden=name!==k;
       }
-      $('collection').hidden=k==='stock'||k==='events';
+      $('collection').hidden=k==='stock'||k==='events'||k==='upgrades';
+      if(k==='upgrades'){upgrades.mount($('pane-upgrades'));upgrades.refresh();}
       if(k==='catalog')loadCatalog();
       if(k==='stock'&&!$('supply-run'))supplyView();
       host.closest('.inside').scrollTop=0;

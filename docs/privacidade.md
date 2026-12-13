@@ -4,6 +4,8 @@ Versão 1.6.0 · 12 de dezembro de 2026
 
 Rotom Desk é um painel independente para analisar sua progressão no PokéIdle. A extensão atua em `https://pokeidle.io/app*`. O código e a avaliação de preços rodam no dispositivo, sem servidor do desenvolvedor, anúncios ou telemetria.
 
+O Radar de upgrades guarda filtros e espécies escolhidas por treinador. Lê o saldo, o nível e a equipe visível para orientar trocas. Ativá-lo liga a coleta pública da Feira. Cada treinador pode importar uma tabela de até 5.000 vendas de Pokémon em Coins. Só preços, datas e atributos ficam na extensão, sem os nomes de compradores e vendedores. Para remover a tabela use **Guia → Radar → Upgrades → Vendas do CSV oficial**.
+
 ## Dados usados pelo painel
 
 - O painel lê dados do jogo visíveis na página, como apelido, ranking, partidas, saldos de bolas e anúncios. O apelido separa as medições de PvP e estoque por treinador no perfil local. A medição de bolas guarda os totais da sessão e até 60 registros de consumo, um por minuto, além da janela e duração escolhidas. A busca do Guia identifica localmente as espécies na equipe e na página visível do depósito. O Guia salva os elencos, medições e alertas que você cria. O Radar guarda até 30 avisos, as últimas 100 alterações de regras, até 200 identificadores de anúncios marcados e as preferências de reposição. Saldo e estoque informados na simulação de reposição não são salvos pelo Radar.

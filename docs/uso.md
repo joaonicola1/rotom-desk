@@ -50,6 +50,16 @@ Abra **Guia → Radar**. Os avisos usam as ofertas recebidas enquanto o jogo est
 
 Veja a [comparação funcional com o Rotom Sniper](referencia-sniper.md) e o roteiro da demonstração offline.
 
+### Radar de upgrades
+
+No PokéIdle, abra **Guia → Radar de upgrades** ou **Radar → Upgrades**. Deixe a equipe visível e use **Ativar radar e coleta**. Este controle ativa as leituras públicas da Feira, incluindo as vendas. O Guia mostra quantas opções estão disponíveis e pode ficar fechado. A coleta espera o fechamento do mercado do jogo. **Desligar radar** interrompe as sugestões deste treinador. Para parar a leitura compartilhada do perfil, use **Feira → Coleta**.
+
+Em **Filtros e vagas**, escolha quem pode sair. A seleção inicial são os dois Pokémon de contato de menor nível ou os dois de menor nível se faltarem atacantes de contato. As escolhas são por espécie e ficam salvas por treinador. Confira se o tabuleiro usa os mesmos cinco da equipe visível. A configuração inicial busca Pokémon em Coins até 100 milhões, de nível 800 ou superior, IV total a partir de 100 e nota a partir de 3,5. O preço precisa caber no saldo atual e o nível não pode passar do treinador. O limite vale apenas para pesquisar. Nenhuma sugestão compra ou vende.
+
+Os resultados consideram as leituras da última hora e descartam espécies já presentes. A troca deve aumentar a soma das coberturas de ataque e defesa sem reduzir o nível ou manter a soma e ganhar pelo menos 100 níveis. Primeiro vêm os maiores ganhos de cobertura e as menores perdas de tipos, depois o menor preço. Até oito espécies aparecem. Confira os tipos que entram e saem na ficha. Os níveis de PvP são comprimidos e os adversários variam. O saldo previsto não inclui a venda do antigo titular.
+
+Em **Vendas do CSV oficial**, escolha a planilha da Tabela de preços do jogo filtrada por Pokémon em Coins, no formato brasileiro. Ela substitui a importação anterior e complementa o histórico local antes das primeiras vendas coletadas. O arquivo pode conter até 5.000 vendas. Só as últimas duas semanas contam para os preços. A estimativa de revenda usa o [avaliador](#avaliar-venda) e desconta 15% e um dia de pensão. Confira sempre no RMT se a oferta continua disponível.
+
 ### Compras automáticas no Hubzy
 
 Abra **Guia → Compras** na versão do Hubzy. Os dois modos começam desligados e usam saldo do jogo. Para apenas calcular custos, use **Radar → Simular**.
