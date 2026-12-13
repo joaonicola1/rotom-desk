@@ -16,7 +16,7 @@
   const saved = await db.get([PLAN,RULES,LOG,PAUSED]);
   let plan = saved[PLAN] || {pool:[],rivals:[]};
   let rules = saved[RULES] || [], log = saved[LOG] || {seen:[],hits:[]};
-  let radar, upgrades, paused=!!saved[PAUSED];
+  let radar, upgrades, sniper, paused=!!saved[PAUSED];
   let data, names, tab = standalone?'team':'home', timer;
   const save = () => db.set({[PLAN]:plan}).catch(()=>notice('Não foi possível salvar este plano.'));
   const buyer=!standalone&&globalThis.RotomBuyerPanel;
@@ -92,10 +92,10 @@
   function badge() {
     const n=rules.filter(r=>!r.paused).length;
     if(!standalone){
-      const activity=buyer?.label(),upgrade=upgrades?.label();
-      $('pi-mini').textContent=upgrade&&/^\d+ op/.test(upgrade)?upgrade:activity||upgrade||(paused?'Radar pausado':n?n+(n===1?' alerta':' alertas'):'Início');
+      const activity=buyer?.label(),upgrade=upgrades?.label(),watch=sniper?.label();
+      $('pi-mini').textContent=sniper?.highlight()|| (upgrade&&/^\d+ op/.test(upgrade)?upgrade:activity||upgrade||(paused?'Radar pausado':n?n+(n===1?' alerta':' alertas'):'Início'));
       $('toggle').title=(activity?'Guia · '+activity+' · Abra Compras para parar':'Rotom Desk · Guia do treinador')+
-        (upgrade?' · Upgrades · '+upgrade:'');
+        (upgrade?' · Upgrades · '+upgrade:'')+(watch?' · Sniper PvP · '+watch:'');
     }
   }
   if(!standalone) PiTools.mount(host,root,'guia','Guia','Rotom Desk · Guia do treinador');
@@ -105,7 +105,9 @@
 
   // Only the isolated collector passes validated, public listing rows here.
   if (!standalone) globalThis.RotomRadar = {
+    priority:()=>sniper?.active()===true,
     observe(rows) {
+      try{sniper?.observe(rows);}catch{notice('Não foi possível analisar o PvP.');}
       try{upgrades?.observe(rows);}catch{notice('Não foi possível comparar a equipe.');}
       if(paused||!rules.length) return;
       const {alerts,seen}=G.watch(rows,rules,log.seen);
@@ -152,6 +154,10 @@
     upgrades=RotomUpgradePanel.create({db,data,find,fmt,esc,time,readListings,
       collector:globalThis.__FeiraLabGlobalCollector,onBadge:badge});
   }
+  if(buyer&&globalThis.RotomSniper){
+    sniper=RotomSniper.create({db,find,matrix:data.matrix,fmt,esc,onBadge:badge,
+      collector:globalThis.__FeiraLabGlobalCollector});
+  }
   const selection=key=>plan[key].map(find).filter(Boolean);
   function openBuyer(seed){
     tab='buy';render(seed);
@@ -178,6 +184,7 @@
       openRadar:k=>{tab='radar';render();radar.show(k);}
     });
     if(tab==='price') priceView();
+    if(tab==='sniper')sniper.mount($('view'));
   }
   function homeView(){
     const links=[
@@ -186,6 +193,7 @@
     ];
     if(buyer)links.splice(2,0,['buy','coin','Compras e reposição']);
     if(upgrades)links.splice(1,0,['upgrades','pvp','Radar de upgrades']);
+    if(sniper)links.unshift(['sniper','pvp','Sniper de upgrades PvP']);
     $('view').innerHTML=`<div class="screen" id="trainer">
       <small id="trainer-level"></small><div class="number" id="trainer-name"></div>
       <small id="trainer-tip"></small></div>
@@ -197,12 +205,13 @@
       b.className='shortcut';b.type='button';b.id='go-'+key;
       b.innerHTML=PiTools.icon(sprite,28)+'<span>'+label+'<small id="info-'+key+'"></small></span><b aria-hidden="true">›</b>';
       b.onclick=()=>{
+        if(key==='sniper'){tab=key;render();return;}
         if(key==='upgrades'){tab='radar';render();radar.show('upgrades');return;}
         if(buttons[key])return $(key).click();
         if(!PiTools.openTool(key,key==='bolas'?'weekly-tab':null))
           notice('Ative esse painel nos ajustes da Rotom para abrir o atalho.');
       };
-      groups[buttons[key]||key==='upgrades'?0:1].append(b);
+      groups[buttons[key]||key==='upgrades'||key==='sniper'?0:1].append(b);
     }
     refreshHome();
   }
@@ -222,6 +231,7 @@
       'Confira o time salvo e os resultados dos seus painéis.');
     set('info-team',plan.pool.length?plan.pool.length+' no elenco · '+plan.rivals.length+' rivais':'Importar equipe ou buscar na Pokédex');
     set('info-price','Avaliar venda em Coins e Gemas');
+    if(sniper)set('info-sniper',sniper.label()||'Comparar o poder no tabuleiro');
     if(upgrades)set('info-upgrades',upgrades.label()||'Comparar ofertas com a equipe atual');
     if(buyer)set('info-buy',buyer.active()?buyer.label()+' · Ver andamento ou parar':'Reposição contínua ou compra no RMT');
     set('info-radar',paused?'Avisos pausados':rules.length?rules.filter(r=>!r.paused).length+' alertas ativos':'Shiny, P5, nota e catálogo por moeda');

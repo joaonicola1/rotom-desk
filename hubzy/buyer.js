@@ -9,7 +9,7 @@ globalThis.RotomBuyer=(()=>{
   const preference=account=>'rotom:restock:'+account;
   const checkpoint=account=>'rotom:restockProgress:'+account;
   const db=chrome.storage.local;
-  let checked='',closing=false;
+  let checked='',closing=false,reserved=false;
   let session=null,render=null,progress=null,last=null,badge=null,disconnected=false;
   const view=()=>({account:D.account(),online:navigator.onLine&&!disconnected,visible:!document.hidden,now:Date.now()});
   const permitted=s=>session===s&&!s.stopping&&!closing&&C.allowed(s.p,view())&&!document.querySelector('[data-rotom-status="pilot"]');
@@ -154,7 +154,7 @@ globalThis.RotomBuyer=(()=>{
     return next.pending?'Aguardando '+fmt(plan.units)+' × '+item.name+'.':'Monitorando o estoque…';
   }
   async function tick(s){
-    if(session!==s||s.busy||s.stopping||s.paused)return;
+    if(session!==s||s.busy||s.stopping||s.paused||reserved)return;
     s.busy=true;
     try{
       const p=s.p;
@@ -193,7 +193,7 @@ globalThis.RotomBuyer=(()=>{
     }finally{s.busy=false;}
   }
   function arm(p,event){
-    if(!event?.isTrusted||session||!navigator.locks||C.validate(p)||document.hidden)return;
+    if(!event?.isTrusted||session||reserved||!navigator.locks||C.validate(p)||document.hidden)return;
     if(!C.allowed(p,view()))return render?.('Sem conexão com o jogo ou conta alterada. Tente novamente.');
     if(p.mode==='shop'){
       const config={v:1,id:crypto.randomUUID(),enabled:true,account:p.account,items:p.items};
@@ -232,6 +232,7 @@ globalThis.RotomBuyer=(()=>{
       }
       if(session!==s||s.stopping)return;
       const hold=new Promise(done=>{s.release=done;});
+      s.locked=true;
       s.timer=setInterval(()=>tick(s),shop?1200:700);
       tick(s);
       return hold;
@@ -244,7 +245,7 @@ globalThis.RotomBuyer=(()=>{
   // The trainer often appears after the extension loads. Read storage once
   // per account change, even if the Guide was never opened.
   async function restore(){
-    if(closing||!navigator.locks||!globalThis.RotomMarketRadar)return;
+    if(closing||reserved||!navigator.locks||!globalThis.RotomMarketRadar)return;
     const account=D.account();
     if(session&&account&&session.p.account!==account)finish('Conta alterada.');
     if(session||!account||checked===account)return;
@@ -285,6 +286,22 @@ globalThis.RotomBuyer=(()=>{
     if(session?.p.mode==='shop'&&!sameConfig(session,change.newValue))finish('Reposição desligada.');
     if(!session){checked='';restore();}
   });
-  return {arm,stop,preference,snapshot:()=>({session,last}),bind(draw,update){render=draw;progress=update;},
+  // A running restock already holds this profile's purchase lock. Lend it
+  // only between ticks, with no shelf or unconfirmed delivery in flight.
+  async function exclusive(account,work){
+    const s=session;
+    if(reserved||!navigator.locks||s&&(s.p.mode!=='shop'||!s.locked||s.busy||s.shop||
+      s.stopping||s.paused||s.jobs.some(j=>j.pending)))return;
+    const safe=()=>!closing&&!disconnected&&navigator.onLine&&session===s&&!s?.stopping&&
+      D.account()===account&&!document.querySelector('[data-rotom-status="pilot"]');
+    if(!safe())return;
+    reserved=true;
+    try{
+      if(s)return await work(safe);
+      return await navigator.locks.request('rotom-desk-compra',{ifAvailable:true},
+        lock=>lock&&safe()?work(safe):undefined);
+    }finally{reserved=false;}
+  }
+  return {arm,stop,exclusive,preference,snapshot:()=>({session,last}),bind(draw,update){render=draw;progress=update;},
     onStatus(fn){badge=fn;}};
 })();

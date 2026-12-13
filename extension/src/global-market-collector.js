@@ -36,7 +36,7 @@
   let task = null, timer = 0, failures = 0, busy = false, apiReady = false, itemQueue = [], idsSet = new Set();
   let enabled = false, modalWasOpen = false;
 
-  let initialLoad = null;
+  let initialLoad = null, sinceGold = 0;
   let responsesSincePrune = 0, lastPruneAt = 0;
 
   function publish() { stats.history = historySummary(); emit('status', { ...stats }); }
@@ -517,6 +517,13 @@
       if ((data.kind === 'pokemon-page' || data.kind === 'item-page') && data.currency === 'Coins')
         emit('observations', { rows: data.lines || [], observedAt: Date.now(), task: taskKey(task) });
       const previous = task; task = nextTask(previous, data);
+      // Prioritize fresh listings without changing the shared request cadence.
+      // nextTask already unwinds resumeTask after the interleaved first page.
+      sinceGold = previous.kind === 'pokemon-page' && previous.currency === 'gold' && previous.page === 0 ? 0 : sinceGold + 1;
+      if (sinceGold >= 2 && globalThis.RotomRadar?.priority?.() &&
+          !(task.kind === 'pokemon-page' && task.currency === 'gold' && task.page === 0)) {
+        task = { ...firstTask(), resumeTask: task };
+      }
       if (previous.kind === 'history-page') await set({ [HISTORY_INDEX_KEY]: history });
       if (previous.kind !== 'history-page' && history.enabled && ++history.turns >= 7) {
         history.turns = 0;

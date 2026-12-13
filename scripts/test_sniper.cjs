@@ -1,0 +1,154 @@
+'use strict';
+// Isolated Chrome, synthetic arena and market. All external requests blocked.
+const {chromium}=require('playwright-core');
+const assert=require('node:assert/strict'),path=require('node:path');
+const dir=path.resolve(process.env.ROTOM_EXTENSION);
+const row={currency:'Coins',kind:'pokemon',observedState:'aberto',listingId:'101',price:18000000,quantity:1,
+  pokemon:{species:'Dragonite',level:1091,power:3,quality:1.577,note:3.61,ivTotal:133,
+    individualIVs:{hp:31,atk:27,def:14,spatk:3,spdef:29,speed:29},shiny:false,refinement:0,zMove:false,aoeTm:false}};
+const fixture=`<!doctype html><meta charset="utf-8">
+<style>.hidden,[hidden]{display:none!important}.dir{width:340px;margin-left:auto}#modal{width:400px}</style>
+<main id="app"><span id="tr-nick">Teste</span><b id="tr-level">1.430</b><b id="tr-gold">68.000.000</b>
+<button data-modal="pvp">PvP</button><button data-modal="community">RMT</button>
+<div id="auto-ball-opts"><button class="auto-chip" title="Ultra Ball — eficiência"><span class="q">220</span></button></div>
+<aside class="col dir"></aside></main>
+<div id="modal" class="modal hidden"><button id="modal-fechar">Fechar</button><div id="modal-corpo"></div></div>
+<div id="ficha" class="modal hidden"><button id="ficha-fechar">Fechar</button>
+<div class="fi-nome">Dragonite</div><span class="fi-nivel-chip">Nv 1.091</span>
+<div class="fi-placas-heroi"><div class="fi-placa"><small><span>Poder no PvP</span></small><b>⚔ 30.039</b></div></div></div>
+<div id="confirmar" class="modal hidden"><div id="confirmar-texto"><b class="dlg-ator-nome">Dragonite</b><span class="dlg-ator-sub">Nv 1.091 P3</span>
+<div class="dlg-custo"><img class="dlg-custo-moeda ouro"><span class="dlg-custo-num">18.000.000</span>
+<div class="saldo"><span>68.000.000</span></div><div class="fim"><b>50.000.000</b></div></div>
+<p class="dlg-sub">De <b>Outro</b></p></div><button id="confirmar-sim">Comprar</button></div>
+<script>
+const $=s=>document.querySelector(s),hide=id=>$(id).classList.add('hidden'),show=id=>$(id).classList.remove('hidden');
+window.calls=[];window.variant='';
+$('#modal-fechar').onclick=()=>{hide('#modal');$('#modal-corpo').replaceChildren();};
+$('#ficha-fechar').onclick=()=>hide('#ficha');
+$('#confirmar-sim').onclick=()=>{calls.push('confirmed');hide('#confirmar')};
+$('[data-modal=pvp]').onclick=()=>{
+  show('#modal');
+  $('#modal-corpo').innerHTML='<div class="pvp-equipe-tab"><div class="pvp-slots">'+
+   ['Venusaur','Tyranitar','Garchomp','Charizard','Lucario'].map((name,i)=>
+    '<div class="pvp-slot cheio" data-pk="'+(variant==='other'&&i===3?42:i+1)+'"><span class="pvp-slot-nome">'+name+
+    '</span><span class="pvp-slot-nv">Nv'+[1435,621,357,403,1005][i]+' · ⚔ '+['32.869','11.279','4.459','3.245','14.283'][i]+'</span></div>'
+   ).join('')+'</div></div>';
+};
+$('[data-modal=community]').onclick=()=>{
+  calls.push('market');show('#modal');
+  $('#modal-corpo').innerHTML='<button data-tipo="pokemon" class="cm-filtro on">Pokemon</button>'+
+    '<button data-moeda-filtro="gold" class="cm-moeda on">Coins</button><input id="cm-busca"><section id="cm-lista"></section>';
+  $('#cm-busca').oninput=()=>{
+    if($('#cm-busca').value!=='Dragonite')return;
+    $('#cm-lista').innerHTML='<div class="cm-card poke"><button class="cm-fav" data-fav="101">Fav</button>'+
+      '<div class="cm-info"><span class="cm-nome-txt">Dragonite</span><span class="cm-sub">Nv 1.091</span>'+
+      '<div class="pk-selos"><span class="cm-pot">P3</span><span class="pk-selo-iv">IV 133</span>'+
+      '<span class="pk-selo-q">Q 1,577</span><span class="pk-selo-n">N 3,610</span></div></div>'+
+      '<button class="cm-ficha">Ver ficha</button><div class="cm-rodape"><span class="cm-preco" title="18.000.000"><span class="mk-moeda">18M</span></span>'+
+      '<div class="cm-vend">de <b>Outro</b></div></div><div class="cm-botoes"><button class="cm-btn comprar" disabled data-retido-ate="1">Comprar</button></div></div>';
+    $('.cm-ficha').onclick=()=>{calls.push('ficha');show('#ficha');};
+    const bt=$('.cm-btn');
+    bt.onclick=()=>{calls.push('review');show('#confirmar');if(variant==='drift')$('.dlg-custo-num').textContent='18.000.001';};
+    setTimeout(()=>{bt.disabled=false;delete bt.dataset.retidoAte;},620);
+  };
+};
+</script>`;
+(async()=>{
+ const ctx=await chromium.launchPersistentContext('',{channel:'chrome',headless:true,viewport:{width:1240,height:890},
+    args:['--enable-unsafe-extension-debugging','--disable-background-networking','--no-first-run'],
+    ignoreDefaultArgs:['--disable-extensions']});
+ const errors=[];
+ try{
+  const cdp=await ctx.browser().newBrowserCDPSession();
+  const {id}=await cdp.send('Extensions.loadUnpacked',{path:dir});
+  await ctx.route(/^https?:/,r=>{
+    if(r.request().url()==='https://pokeidle.io/app')return r.fulfill({contentType:'text/html',body:fixture});
+    if(r.request().url().endsWith('/favicon.ico'))return r.fulfill({status:204});
+    errors.push('external request');return r.abort();
+  });
+  await ctx.routeWebSocket(/.*/,s=>{errors.push('unexpected socket');s.close();});
+  const popup=await ctx.newPage();
+  await popup.goto('chrome-extension://'+id+'/popup.html');
+  const key='rotom:sniper:v1:Teste';
+  const read=()=>popup.evaluate(async k=>(await chrome.storage.local.get(k))[k],key);
+  await popup.evaluate(()=>chrome.storage.local.set({'rotom:restock:Teste':{
+    enabled:true,id:'shop',v:1,account:'Teste',items:[{category:0,name:'Ultra Ball',min:100,goal:300}]},
+    'rotom:restockProgress:Teste':{id:'shop',jobs:[null]}}));
+  const page=await ctx.newPage(),session=await ctx.newCDPSession(page);
+  let world;
+  session.on('Runtime.executionContextCreated',({context})=>{if(context.origin.startsWith('chrome-extension://'+id))world=context.id;});
+  session.on('Runtime.exceptionThrown',e=>errors.push(e.exceptionDetails.exception?.description||e.exceptionDetails.text));
+  await session.send('Runtime.enable');
+  const run=async expression=>{
+    const r=await session.send('Runtime.evaluate',{expression,contextId:world,returnByValue:true,awaitPromise:true});
+    if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description);
+    return r.result.value;
+  };
+  const until=async(fn,ms=6400)=>{
+    const end=Date.now()+ms;
+    while(Date.now()<end){if(await fn())return;await page.waitForTimeout(70);}
+    throw Error('Timeout '+fn+' '+JSON.stringify(errors)+' '+await run('ui("view").textContent.slice(-900)')+' '+JSON.stringify(await calls()));
+  };
+  const calls=()=>page.evaluate(()=>window.calls);
+  const click=async(selector)=>{
+    const [x,y]=await run('(()=>{const el=ui("sniper-pvp").querySelector('+JSON.stringify(selector)+');el.scrollIntoView({block:"center"});const r=el.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()');
+    await page.mouse.click(x,y);
+  };
+  const open=async()=>{
+    await page.waitForSelector('[data-rotom-tool=guia]',{state:'attached'});
+    await run('globalThis.ui=id=>chrome.dom.openOrClosedShadowRoot(document.querySelector("[data-rotom-tool=guia]")).getElementById(id);ui("toggle").click()');
+    await until(()=>run('!!ui("go-sniper")'));await run('ui("go-sniper").click()');
+    await until(()=>run('!!ui("sn-read")&&!ui("sn-read").disabled'));
+  };
+  const observe=overrides=>run('RotomRadar.observe(['+JSON.stringify({...row,...overrides})+'])');
+  await page.goto('https://pokeidle.io/app');await open();
+  assert.equal(await read(),undefined);
+  await until(()=>run('!!RotomBuyer.snapshot().session?.locked'));
+  await click('#sn-read');
+  await until(()=>run('!!ui("sn-arm")'));
+  await click('#sn-confirm summary');
+  await run('ui("sn-arm").click()');
+  assert.equal(await read(),undefined);
+  await click('#sn-arm');
+  await until(async()=>!!(await read())?.order);
+  assert.deepEqual((await read()).slots,['3','4']);
+  await page.reload();await open();
+  await until(()=>run('!!RotomBuyer.snapshot().session?.locked&&RotomRadar.priority()'));
+  await observe({retainedUntil:Date.now()+60000});
+  assert.match(await run('ui("sn-list").textContent'),/Retido/);
+  await page.waitForTimeout(300);
+  assert.deepEqual(await calls(),[]);
+  await page.evaluate(()=>document.querySelector('.fi-placa b').textContent='⚔ 2.000');
+  await observe({});
+  await until(()=>run('ui("sn-msg").textContent.includes("sem confirmação")'));
+  assert.deepEqual(await calls(),['market','ficha']);
+  assert.ok((await read()).order);
+  await page.reload();await open();
+  await until(()=>run('!!RotomBuyer.snapshot().session?.locked&&RotomRadar.priority()'));
+  await observe({});await observe({});
+  await until(async()=>(await calls()).includes('confirmed'));
+  assert.equal((await read()).order,null);
+  assert.equal((await read()).receipt.price,18000000);
+  await observe({});await page.waitForTimeout(500);
+  assert.deepEqual(await calls(),['market','ficha','review','confirmed']);
+  await page.reload();await open();
+  await until(()=>run('RotomRadar.priority()'));
+  await observe({});assert.equal(await run('ui("sn-mode").textContent'),'Só avisos');
+  assert.deepEqual(await calls(),[]);
+  await click('#sn-setup summary');await click('#sn-confirm summary');await click('#sn-arm');
+  await until(async()=>!!(await read()).order);
+  await page.evaluate(()=>window.variant='drift');
+  await observe({});
+  await until(async()=>(await calls()).includes('review'));
+  assert.equal((await read()).order,null);
+  assert.ok(!(await calls()).includes('confirmed'));
+  await page.reload();await open();await click('#sn-setup summary');await click('#sn-confirm summary');await click('#sn-arm');
+  await until(async()=>!!(await read()).order);
+  await page.evaluate(()=>window.variant='other');
+  await observe({});
+  await until(async()=>!(await read()).enabled);
+  assert.deepEqual(await calls(),[]);
+  assert.deepEqual(errors,[]);
+  console.log('OK: opt-in, PvP snapshot, retention, power, one checkout across reloads, restock, drift and lineup guard');
+ }finally{await ctx.close();}
+})().catch(err=>{console.error(err);process.exitCode=1;});

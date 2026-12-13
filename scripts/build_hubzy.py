@@ -9,7 +9,7 @@ root = Path(__file__).resolve().parents[1]
 subprocess.run([sys.executable, str(root / 'scripts/build_store.py')],check=True)
 manifest = json.loads((root/'extension/manifest.json').read_text(encoding='utf8'))
 base = manifest['version']
-version = base
+version = '1.8.0'
 manifest.update(version=version,description='Rotom Desk para Hubzy. Piloto de Top Catch e compras com saldo do jogo exigem ativação manual separada.')
 js = manifest['content_scripts'][-1]['js']
 at = js.index('src/capture/weekly-panel.js')
@@ -17,8 +17,9 @@ pilot = ['hubzy/pilot-core.js','hubzy/pilot.js']
 js[at:at] = pilot
 buyer = ['hubzy/buyer-core.js','hubzy/buyer-dom.js','hubzy/buyer.js','hubzy/buyer-panel.js']
 at = js.index('src/guide/radar.js')
-js[at:at] = buyer
-extra = pilot + buyer
+sniper = ['hubzy/combat.js', 'hubzy/sniper-core.js', 'hubzy/sniper-dom.js', 'hubzy/sniper.js']
+js[at:at] = buyer + ['hubzy/moves.js'] + sniper
+extra = pilot + buyer + sniper
 out = root.parent/f'Rotom-Desk-{version}-Hubzy.zip'
 with ZipFile(root.parent/f'Rotom-Desk-{base}-Chrome.zip') as source, ZipFile(out,'w',compression=ZIP_DEFLATED) as target:
     assert not any(n.startswith('hubzy/') for n in source.namelist())
@@ -34,6 +35,9 @@ with ZipFile(root.parent/f'Rotom-Desk-{base}-Chrome.zip') as source, ZipFile(out
                 html=html[:start]+(root/'hubzy/privacy.html').read_text(encoding='utf8').strip()+html[end+5:]
             data=html.encode()
         target.writestr(name,data)
+    moves = json.loads((root/'mcp/moves.json').read_text(encoding='utf8'))
+    assert set(moves) == {p['name'] for p in json.loads((root/'extension/data/dex.json').read_text(encoding='utf8'))['dex']}
+    target.writestr('hubzy/moves.js', 'globalThis.RotomMoves=' + json.dumps(moves, separators=(',', ':')) + ';\n')
     for name in extra:
         target.writestr(name,(root/name).read_bytes())
 print(out.name)

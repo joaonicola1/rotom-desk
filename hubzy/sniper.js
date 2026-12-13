@@ -1,0 +1,274 @@
+'use strict';
+
+// The user grants a single order scoped to a trainer, the five exact Pokémon,
+// permitted outgoing slots and the displayed filters. No catalog replay.
+globalThis.RotomSniper=(()=>{
+  const S=RotomSniperCore,D=RotomSniperDOM,B=RotomBuyDOM;
+  function create({db,find,matrix,fmt,esc,onBadge,collector}){
+    const money=n=>fmt(n)+' Coins';
+    const estimate=p=>RotomCombat.calculate(p,find,RotomMoves);
+    const stamp=t=>new Date(t).toLocaleTimeString('pt-BR');
+    let nick='',cfg=null,root,draft=null,loading=false,epoch=0,working=false,offline=false;
+    let message='',lastPage=0,seen=0,leads=[],lastDraw='',paused=false;
+    const recent=new Map(),tried=new Set();
+    const $=k=>root?.querySelector('#sn-'+k);
+    const active=()=>!!(cfg?.enabled&&nick&&nick===B.account()&&collector?.status().enabled&&!paused);
+    const env=()=>({nick:B.account(),level:D.trainer(),balance:B.balance('Coins'),now:Date.now(),find,matrix,estimate});
+    const highlight=()=>active()&&(leads.length?'⚡ '+leads[0].name:S.armed(cfg)?'Sniper · 1x':'');
+    const label=()=>!cfg?.enabled||cfg.nick!==B.account()?'':!active()?'Coleta pausada':
+      (S.armed(cfg)?'1 compra · até '+money(cfg.limit):'Só avisos')+(leads.length?' · '+leads[0].name:'');
+    const lock=(name,fn)=>navigator.locks.request('rotom-sniper-config:'+name,fn);
+    function contextOK(e,name){return epoch===e&&nick===name&&name===B.account()&&!!name;}
+    function reset(){
+      recent.clear();tried.clear();leads=[];lastPage=0;seen=0;message='';draft=null;lastDraw='';
+    }
+    async function sync(){
+      const name=B.account(),e=++epoch;
+      nick=name;cfg=null;loading=true;reset();draw(true);
+      try{
+        if(!name)return;
+        const key=S.key(name),data=(await db.get(key))[key];
+        if(!contextOK(e,name))return;
+        if(S.valid(data,name,find))cfg=data;
+        else if(data)message='Configuração inválida. Releia a formação.';
+      }catch{if(epoch===e)message='Falha ao ler a autorização. Compras bloqueadas.';}
+      finally{if(epoch===e){loading=false;draw(true);onBadge();}}
+    }
+    async function save(next,enable=false){
+      if(!next||loading||!S.valid(next,nick,find)||next.order&&!S.armed(next))return;
+      const name=nick,e=++epoch,key=S.key(nick);
+      loading=true;message='';draw();
+      try{
+        if(enable&&!collector.status().enabled)await collector.toggle(true);
+        if(enable&&!collector.status().enabled)throw Error();
+        await lock(name,async()=>{
+          if(!contextOK(e,name))return;
+          // A settings write may disarm an order but never copy one back
+          // from a stale panel. Only the trusted arm button creates a token.
+          await db.set({[key]:next});
+        });
+        if(contextOK(e,name)){cfg=next;reset();}
+      }catch{if(epoch===e)message='Não foi possível salvar. Verifique o armazenamento do Hubzy.';}
+      finally{if(epoch===e){loading=false;draw(true);onBadge();}}
+    }
+    function analyze(){
+      const state=env();
+      for(const [id,row] of recent)if(state.now-row.at>=S.lifetime){recent.delete(id);tried.delete(id);}
+      leads=active()?[...recent.values()].map(row=>S.score(cfg,row,state)).filter(Boolean).sort(S.rank):[];
+    }
+    function observe(rows){
+      if(!active()||loading||!Array.isArray(rows))return;
+      const coins=rows.filter(r=>r?.kind==='pokemon'&&r.currency==='Coins');
+      if(!coins.length)return;
+      lastPage=Date.now();seen+=coins.length;
+      for(const r of coins)recent.set(r.listingId,{...r,at:lastPage});
+      analyze();draw();onBadge();void attempt();
+    }
+    async function read(){
+      if(working||loading||!nick||!D.free()||!navigator.locks){
+        message='Feche outras janelas do jogo e tente novamente.';draw();return;
+      }
+      const name=nick,e=epoch;
+      working=true;message='Lendo o tabuleiro…';draw();
+      try{
+        const result=await RotomBuyer.exclusive(name,async safe=>{
+          const op=D.operation(()=>safe()&&contextOK(e,name));
+          try{return await op.capture();}finally{op.release();}
+        });
+        if(!contextOK(e,name))return;
+        if(!S.validTeam(result,find))throw Error();
+        draft=result;message='';
+      }catch{if(e===epoch)message='Não consegui ler os cinco titulares. Feche os menus e tente novamente.';}
+      finally{working=false;draw(true);}
+    }
+    async function attempt(){
+      if(!active()||!S.armed(cfg)||working||loading||offline||document.hidden||!D.free()||!navigator.locks)return;
+      const c=cfg,order=c.order,e=epoch,name=nick,key=S.key(name);
+      const row=leads.find(h=>!tried.has(h.listingId)&&(!order.listing||order.listing===h.listingId)&&
+        h.observedState==='aberto'&&(!h.retainedUntil||h.retainedUntil-Date.now()<=11500));
+      if(!row)return;
+      working=true;
+      try{
+        await RotomBuyer.exclusive(name,async safe=>{
+          const valid=()=>safe()&&contextOK(e,name)&&!offline&&!loading&&active();
+          const op=D.operation(valid);
+          try{
+            if(!op.valid()||!D.free())return;
+            message='Conferindo '+row.name+' no jogo…';draw();
+            const team=await op.capture();
+            if(!op.valid()||!S.validTeam(team,find))throw Error('Não foi possível confirmar o tabuleiro.');
+            if(S.signature(team)!==S.signature(c.team)){
+              await save({...c,enabled:false,order:null});
+              message='Formação alterada. Confira as novas vagas antes de ligar.';return;
+            }
+            const check=()=>{
+              const fresh=recent.get(row.listingId);
+              if(!fresh||fresh.price!==row.price||JSON.stringify(fresh.pokemon)!==JSON.stringify(row.pokemon))return null;
+              return S.score({...c,team},fresh,env());
+            };
+            const hit=check();
+            if(!hit||hit.out.id!==row.out.id)throw Error('Poder ou saldo mudou.');
+            const candidate=await op.prepare(hit);
+            if(!candidate||!op.valid())throw Error('Ficha, retenção ou preço sem confirmação.');
+            await lock(name,async()=>{
+              const stored=(await db.get(key))[key];
+              if(!op.valid()||!S.valid(stored,name,find)||S.fingerprint(stored)!==S.fingerprint(c)||
+                 stored.order?.listing!==order.listing||!check())return;
+              const done=S.consume(stored,order.token,hit,Date.now());
+              if(!done)return;
+              done.team=team;
+              // Durable consume BEFORE opening confirmation. A crash here
+              // must lose the opportunity, never duplicate the order.
+              await db.set({[key]:done});
+              if(!contextOK(e,name))return;
+              cfg=done;
+              const sent=op.valid()&&check()&&op.submit(hit,candidate);
+              message=sent?'Tentativa enviada. Confira o histórico de compras.':'Pedido divergente. Autorização encerrada sem confirmar.';
+              draw(true);onBadge();
+            });
+          }finally{op.release();}
+        });
+      }catch(err){
+        if(e===epoch){
+          tried.add(row.listingId);
+          message=(['Não foi possível confirmar o tabuleiro.','Poder ou saldo mudou.','Ficha, retenção ou preço sem confirmação.'].includes(err.message)?
+            err.message:'Falha ao validar a compra.')+' Nenhuma confirmação enviada.';
+        }
+      }finally{working=false;draw();onBadge();}
+    }
+    function tick(){
+      if(B.account()!==nick){void sync();return;}
+      if(active()){
+        const before=highlight();analyze();
+        if(before!==highlight())onBadge();
+        void attempt();
+      }
+      draw();
+    }
+    chrome.storage.onChanged.addListener((changes,area)=>{
+      if(area!=='local'||!nick)return;
+      const changed=changes[S.key(nick)];
+      if(changed&&!loading){
+        // The local commit can be delivered before the storage promise.
+        if(working&&changed.newValue?.order===null&&changed.newValue?.receipt&&
+           changed.oldValue?.order?.token===cfg?.order?.token)return;
+        if(JSON.stringify(changed.newValue)!==JSON.stringify(cfg))void sync();
+      }
+      if(changes['feiraLab:global-enabled'])onBadge();
+    });
+    window.addEventListener('feira-lab:bridge-status',e=>{
+      try{const s=JSON.parse(e.detail).state;
+        if(['connecting','error','disconnected'].includes(s)){offline=true;recent.clear();leads=[];}
+        if(s==='ready')offline=false;
+      }catch{offline=true;}
+    });
+    window.addEventListener('pagehide',()=>{paused=true;epoch++;reset();});
+    window.addEventListener('pageshow',()=>{if(paused){paused=false;void sync();}});
+    window.addEventListener('keydown',event=>{
+      if(event.isTrusted&&event.key==='Escape'&&working&&S.armed(cfg))void save({...cfg,order:null});
+    },true);
+    const pct=h=>(100*h.delta/h.base).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
+    function draw(rebuild=false){
+      if(!root?.isConnected)return;
+      if(rebuild){
+        const team=draft||cfg?.team||[];
+        const auto=S.armed(cfg),on=cfg?.enabled;
+        const selected=cfg&&S.signature(cfg.team)===S.signature(team)?cfg.slots:
+          team.slice().sort((a,b)=>a.pvp-b.pvp).slice(0,2).map(t=>t.id);
+        const receipt=cfg?.receipt;
+        root.innerHTML=`<style>
+          #sniper-pvp .sn-line{display:flex;align-items:center;justify-content:space-between;gap:6px}
+          #sniper-pvp .sn-line strong{color:var(--accent)}
+          #sniper-pvp small{display:block;font-size:12px;line-height:1.4;color:#efcfc0}
+          #sniper-pvp h3{margin:10px 0 5px}
+          #sniper-pvp button{min-height:31px}
+          #sniper-pvp .sn-stack{display:grid;gap:6px;margin:8px 0}
+          #sniper-pvp .sn-tile{padding:9px;border:1px solid #78484b;border-radius:7px;background:#331f2a;margin:6px 0}
+          #sniper-pvp .sn-tile:first-child{border-color:#d4a35f}
+          #sniper-pvp .sn-tag{color:#91e9bc}
+          #sniper-pvp .sn-check{display:flex;align-items:center;gap:6px;padding:5px 1px;cursor:pointer;border-bottom:1px solid #684048}
+          #sniper-pvp .sn-check b{margin-left:auto;font-variant-numeric:tabular-nums}
+          #sniper-pvp input[type=checkbox]{accent-color:#f5bc64}
+          #sniper-pvp #sn-msg:not(:empty){margin:6px 0;color:#ffd184}
+          #sniper-pvp .fields{display:grid;grid-template-columns:1.25fr 1fr;gap:7px}
+          #sniper-pvp .fields label{min-width:0}
+          #sniper-pvp summary{cursor:pointer;font-weight:bold;padding:6px 0}
+          #sniper-pvp .sn-stop{background:#742e39;color:#fff1de}
+        </style><div class="sn-line"><b>Sniper de upgrades</b><small>${esc(nick)}</small></div>
+        <div class="screen"><div class="sn-line"><strong id="sn-mode"></strong><span>${team.length?'⚔ '+fmt(S.total(team)):''}</span></div>
+        <small id="sn-status"></small>
+        ${on?`<small>${cfg.team.filter(t=>cfg.slots.includes(t.id)).map(t=>esc(t.name)).join(' ou ')} · +${cfg.gain}% no time · até ${money(cfg.limit)}</small>`:''}
+        <small>Ataque e defesa precisam cobrir todos os 18 tipos.</small></div>
+        <small id="sn-msg" role="status"></small>
+        ${receipt?`<small>Última autorização usada às ${stamp(receipt.at)} · ${esc(receipt.name)} · ${money(receipt.price)}. Confira em RMT → Histórico de compras.</small>`:''}
+        ${on?`<div class="sn-stack">${auto?'<button id="sn-cancel" class="sn-stop">Cancelar compra e só avisar</button>':''}
+          <button id="sn-stop">Desligar sniper</button></div>`:''}
+        <details id="sn-setup" ${!on||draft?'open':''}><summary>${on?'Formação e filtros':'Configurar com a equipe de PvP'}</summary>
+        <small>Lê apenas o tabuleiro. Não troca nem vende titulares.</small>
+        <div class="sn-stack"><button id="sn-read">${team.length?'Atualizar equipe do PvP':'Ler equipe do PvP'}</button></div>
+        ${team.length?`<b>Quais vagas comparar?</b>
+        <div id="sn-slots">${team.map(t=>`<label class="sn-check"><input type="checkbox" value="${t.id}" ${selected.includes(t.id)?'checked':''}>
+          ${esc(t.name)} · ${fmt(t.level)} <b>⚔ ${fmt(t.pvp)}</b></label>`).join('')}</div>
+        <div class="fields"><label>Até (Coins)<input id="sn-cap" type="number" min="1" step="1" value="${cfg?.limit??35000000}"></label>
+        <label>Ganho (%)<input id="sn-gain" type="number" min="1" max="1000" step="1" value="${cfg?.gain??15}"></label></div>
+        <div class="sn-stack"><button id="sn-watch">Ativar só avisos</button></div>
+        ${auto?'<small>Cancele a autorização antes de permitir outra compra.</small>':`<details id="sn-confirm"><summary>Permitir uma compra automática</summary>
+          <small>Gasta Coins reais do jogo. Abre o PvP e ajusta os filtros do RMT para conferir o anúncio. Vale após recarregar, até cancelar ou tentar uma vez. Depois, só avisos.</small>
+          <div class="sn-stack"><button class="action" id="sn-arm"></button></div></details>`}`:''}
+        </details>
+        <div id="sn-list"></div>
+        <details><summary>Como funciona</summary><small>Observações novas em Coins, inclusive em retenção. Menor custo por ponto de poder ganho primeiro. Sem estimativa confiável, a oferta fica de fora. O poder não inclui as passivas. Um alcance menor pode prejudicar a posição atual.</small>
+        <small>A nova leitura do tabuleiro e a ficha do jogo precisam confirmar a troca. A aba precisa estar visível, conectada e sem outra janela do jogo. Esc durante a conferência cancela a autorização. Não há garantia de estoque.</small></details>`;
+        const bind=(id,fn)=>{if($(id))$(id).onclick=e=>{if(e.isTrusted&&!loading&&B.account()===nick)fn();};};
+        bind('read',read);
+        bind('cancel',()=>save({...cfg,order:null}));
+        bind('stop',()=>save({...cfg,enabled:false,order:null}));
+        const form=()=>({v:1,nick,enabled:true,team,limit:$('cap').valueAsNumber,gain:$('gain').valueAsNumber,
+          slots:[...$('slots').querySelectorAll('input:checked')].map(x=>x.value),receipt:cfg?.receipt||null,order:null});
+        const update=()=>{
+          const c=form(),ok=S.valid(c,nick,find);
+          $('watch').disabled=!ok;
+          if(!$('arm'))return;
+          $('arm').disabled=!ok;
+          $('arm').textContent=ok?'Autorizar 1 compra até '+money(c.limit)+' · +'+c.gain+'%':'Confira o limite, o ganho e as vagas';
+        };
+        if(team.length){
+          for(const k of ['slots','cap','gain'])$(k).oninput=update;
+          update();
+          bind('watch',()=>save(form(),true));
+          bind('arm',()=>{
+            if(working||!$('confirm').open||S.armed(cfg))return;
+            const c=form();
+            c.order={scope:S.fingerprint(c),token:crypto.randomUUID(),listing:null};
+            void save(c,true);
+          });
+        }
+        lastDraw='';
+      }
+      if(!$('mode'))return;
+      $('msg').textContent=message;
+      $('read').disabled=loading||working||!nick;
+      $('mode').textContent=loading?'Salvando…':!cfg?.enabled?'Desligado':!active()?'Coleta pausada':
+        S.armed(cfg)?'1 compra autorizada':'Só avisos';
+      $('status').textContent=!cfg?.enabled?'Comece pela formação em uso.':offline?'Aguardando conexão.':
+        !active()?'Retome a coleta da Feira.':!lastPage?'Aguardando novas ofertas em Coins…':
+        stamp(lastPage)+' · '+fmt(seen)+' leituras · '+leads.length+' compatíveis';
+      const cards=active()?leads.slice(0,5).map(h=>{
+        const seconds=Math.max(0,Math.ceil(((h.retainedUntil||0)-Date.now())/1000));
+        return `<article class="sn-tile"><div class="sn-line"><strong>${esc(h.name)} · P${h.pokemon.power}</strong><b class="sn-tag">+${pct(h)}</b></div>
+        <small>Nv. ${fmt(h.pokemon.level)} · IV ${h.pokemon.ivTotal} · ${money(h.price)}</small>
+        <small>Vaga de ${esc(h.out.name)} · alcance ${h.oldReach} → ${h.reach}</small>
+        <small>Time ⚔ ${fmt(h.base)} → ${fmt(h.base+h.delta)} · ${fmt(h.price/h.delta)} Coins por ponto</small>
+        <small>${tried.has(h.listingId)?'Não confirmado':seconds?'Retido · '+seconds+' s':'Visto às '+stamp(h.at)} · #${h.listingId}</small></article>`;
+      }).join(''):'';
+      if(lastDraw!==cards){$('list').innerHTML=cards;lastDraw=cards;}
+    }
+    function mount(host){
+      root=document.createElement('div');root.id='sniper-pvp';
+      host.replaceChildren(root);draw(true);
+    }
+    void sync();setInterval(tick,1000);
+    return {active,observe,mount,label,highlight};
+  }
+  return {create};
+})();

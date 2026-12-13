@@ -50,6 +50,10 @@ Abra **Guia → Radar**. Os avisos usam as ofertas recebidas enquanto o jogo est
 
 Veja a [comparação funcional com o Rotom Sniper](referencia-sniper.md) e o roteiro da demonstração offline.
 
+### Sniper de upgrades PvP no Hubzy
+
+A partir do Hubzy 1.8, abra **Guia → Sniper de upgrades PvP** para comparar o tabuleiro, receber avisos ou autorizar uma única tentativa em Coins. Veja [como configurar o sniper e cancelar a autorização](sniper-hubzy.md).
+
 ### Radar de upgrades
 
 No PokéIdle, abra **Guia → Radar de upgrades** ou **Radar → Upgrades**. Deixe a equipe visível e use **Ativar radar e coleta**. Este controle ativa as leituras públicas da Feira, incluindo as vendas. O Guia mostra quantas opções estão disponíveis e pode ficar fechado. A coleta espera o fechamento do mercado do jogo. **Desligar radar** interrompe as sugestões deste treinador. Para parar a leitura compartilhada do perfil, use **Feira → Coleta**.

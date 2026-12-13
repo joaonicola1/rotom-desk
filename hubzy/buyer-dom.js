@@ -41,7 +41,7 @@ globalThis.RotomBuyDOM=(()=>{
     const seller=text('.cm-vend b',card);
     return {button,row:{listingId:p.listingId,kind:'pokemon',observedState:'aberto',currency:p.currency,
       price:p.price,seller,pokemon:{species:p.species,power:p.power,shiny:p.shiny,level,
-        note:p.note,ivTotal:p.iv,aoeTm:p.aoeTm,zMove:p.zMove}}};
+        note:p.note,ivTotal:p.iv,aoeTm:p.aoeTm,zMove:p.zMove,quality:p.quality,refinement:p.refinement}}};
   }
   function item(line){
     const button=controls('button.cmv-comprar[data-anuncio]',line),panel=line.closest('.cmi-painel.aberto');
@@ -202,5 +202,6 @@ globalThis.RotomBuyDOM=(()=>{
     if(!visible(list)||list.classList.contains('cm-lista-leilao'))return 'Abra o RMT na lista de Pokémon ou nas ofertas do item.';
     return 'Aguardando uma oferta compatível na lista aberta.';
   }
-  return {account,balance,next,checkout,restock,owned,closeShop,refresh,chips,watchStock,waitMessage};
+  return {account,balance,next,checkout,restock,owned,closeShop,refresh,chips,watchStock,waitMessage,
+    one,text,visible,controls,busy,surface,pokemon};
 })();
