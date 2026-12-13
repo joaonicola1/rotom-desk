@@ -28,7 +28,7 @@ figure{margin:15px 0 0}figcaption{font-size:12px;color:#fff9e6;text-shadow:1px 1
 <div class="title"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAEm0lEQVR4AeydvWqUURCGxx/sDSikCMkdGK1Mo6WFFim9BHMDWtgL2ksuwxRJkVILY+VPbROxEBRiLSjKKdIEM7O7c+Y7Z/Y8wiDJ7Mx5z/s+LGw2bC4K/4Z2AACGjl8EAABgcAcGvz7PAAAwuAODX59nAAAY3IFBr3967fBngNvXbvylFvfgNKio/8MBiBLO3joOAEAdH9NuAYC00dURDgB1fEy7BQDSRldHOADU8THtFgBIG91iws9OuQGwXuMfbK6KVkfHe+IpbXeN3tHhmmhlnaHNlt7ZQKb+2g3A1II5r64DAFDXz3TbACBdZHUFA0BdP9NtA4B0kdUVDAB1/Uy3DQDSRbaY4POmwgFY2dsVrfYvrYtWN99siFba7tI77+Kzfv/kyW/RytqjzZae9XME6+cs1vlWPxwASwD9tg4AQFv/m58OAM0jaCsAANr63/x0AGgeQVsBANDW/+anA0DzCGIFWNubA/Ds5WfRyroAfZ8DzQHwyWfa6wAAeB1MPg8AyQP0ygcAr4PJ5wEgeYBe+QDgdTD5PAAkD/A8+bN+PxyAk+0d0ertoyui1Yc7x6KVtrv0ZjVi1MeFAzCqsVnuDQBZkgrSCQBBxmZZCwBZkgrSCQBBxmZZCwBZkgrSCQBBxrZaO++54QC8/vJHtCqv1bXa2tgWre5//CaZS/Om9OYNdN7HhwMwryAeP60DADCt392dBgDdRTKtIACY1u/uTgOA7iKZVhAATOt3d6cBQHeRLCZo0anmAFiv4a3PEHzwflcy14uf30WrRYOdda45ALMK5XExDgBAjK9ptgJAmqhihAJAjK9ptgJAmqhihAJAjK9ptgJAmqj+L9T73aUHYP/WjmhlGajNlp41/3RlVbSy5qP7Sw9AtIHZ9wNA9gSd+gHAaWD2cQDInqBTPwA4Dcw+DgDZE3TqBwCnga3Ga5279ABYvytgGemdt/a37i89AK0N7v18AOg9oWB9ABBscO/rAaD3hIL1AUCwwb2vB4DeEwrWBwDBBtdeX3tf9wBonw1QeuU9+Z6raNTq8dXrolXtwM/u6x6As4L5uq4DAFDXz3TbACBdZHUFA0BdP9NtA4B0kdUVDAB1/Uy3DQCSRBYlMxyAu+uXRKuDzVXxlGWMZ/cUs5b+6H44ANEXYL/PAQDw+Zd+GgDSR+i7AAD4/Es/DQDpI/RdAAB8/qWfBoDOI4yW1xwA63MCrf7R4ZpoZc1bfSuAleeXRStrvnW/OQCtDRj9fAAYnAAAAIDBHRj8+jwDAMDgDgx+fZ4BOgVgKlnhAJS/faeV9z33rXtfRSvvfiuIVw9/iVba3UvP2h/dDwcg+gLs9zkAAD7/0k8DQPoIfRcAAJ9/6acBIH2EvgsAgM+/9NMA0FmEU8txA/Dux6cLWml/E6/0rPfjrb5lmDXv7Zc7RJbmbelZ97f6bgCsA+j37QAA9J1PuDoACLe47wMAoO98wtUBQLjFfR8AAH3nE64OAMItnu2AVo8KB6C8VqX0n5Vo/kSDEQ5A9AXY73MAAHz+pZ8GgPQR+i4AAD7/0k8DQPoIfRcAAJ9/6acBoHGErY//BwAA//9FU3FOAAAABklEQVQDABqQqUx0em5+AAAAAElFTkSuQmCC" alt=""><div><h1>Rotom Desk</h1><span>PokéIdle · Demonstração offline</span></div></div>
 <div id="preview">
 <b>Experimente os quatro atalhos</b>
-<p>No Guia, monte um time e compare os confrontos. Na Feira, compare os preços de venda por unidade. Em Bolas, simule uma queda no estoque e veja a autonomia mudar. Em PvP, confira a distância até a vaga 2.000.</p>
+<p>No Guia, monte um time ou abra Radar → Catálogo para comparar ofertas de Leaf Stone em Coins e Gemas. Na Feira, compare os preços de venda por unidade. Em Bolas, simule uma queda no estoque e veja a autonomia mudar. Em PvP, confira a distância até a vaga 2.000.</p>
 <button class="demo" id="use">Usar 50 Ultra Balls</button><button class="demo" id="reset">Reiniciar</button>
 <p class="hint" id="hint">Dados de exemplo em memória. A captura abaixo é ilustrativa.</p>
 </div>
@@ -86,6 +86,11 @@ for(let i=0;i<deals.length;i++){
  index.ids.push(id);
  db['feira-lab:global:v1:listing:'+id]={listingId:id,currency:'Coins',kind:item?'item':'pokemon',firstSeenAt:now,lastSeenAt:now,firstPrice:p,lastPrice:p,seenCount:1,quantity:q,itemName:item?name:null,pokemon:item?null:{species:name}};
 }
+for(const [listingId,currency,price,quantity] of [['100006','Gemas',12,4],['100007','Coins',58000,6]]){
+ index.ids.push(listingId);
+ db['feira-lab:global:v1:listing:'+listingId]={listingId,currency,kind:'item',itemName:'Leaf Stone',price,lastPrice:price,quantity,quantityKnown:true,firstSeenAt:now,lastSeenAt:now};
+}
+Object.assign(db['feira-lab:global:v1:listing:100001'].pokemon,{power:5,level:190,ivTotal:164,shiny:true,note:4.1});
 db['feira-lab:global:v1:index']=index;
 db['shiny-swap-meter:v2:demo']={startedAt:now-2*hour,lastAt:now,lastStock:{Ultra:960,Beast:108},initial:{Ultra:1200,Beast:120},consumed:{Ultra:240,Beast:12},replenished:{Ultra:0,Beast:0},unattributedNet:{Ultra:0,Beast:0},activeMs:2*hour,paused:false,visible:true,gaps:0};
 window.chrome=window.chrome||{};
@@ -2502,6 +2507,7 @@ globalThis.__FeiraLabMarketProtocol = (() => {
             : Number.isFinite(Number(refinementRaw)) && Number(refinementRaw) > 0 ? 'present' : 'malformed';
       out.pokemon = {
         speciesId: positive(ficha.speciesId) ?? null,
+        ...(typeof ficha.outland === 'boolean' ? { outland: ficha.outland } : {}),
         species: text(ficha.nome, 80),
         level: positive(ficha.level) ?? null,
         power: positive(ficha.potencia) ?? null,
@@ -4053,21 +4059,78 @@ globalThis.RotomGuide = (() => {
   }
 
   const label = row => row.kind === 'item' ? row.itemName : row.pokemon?.species;
+  const hasFilter=r=>!!(r.shiny||r.power||r.note||r.minIV||r.minLevel||r.aoe||r.zMove);
+  function passes(row,r){
+    const p=row.pokemon;
+    if(!hasFilter(r)&&!r.excludeOutland)return true;
+    return row.kind==='pokemon'&&!!p&&(!r.shiny||p.shiny===true)&&(!r.power||p.power===r.power)
+      && (!r.note||Number.isFinite(p.note)&&p.note>=r.note)
+      && (!r.minIV||Number.isInteger(p.ivTotal)&&p.ivTotal>=r.minIV)
+      && (!r.minLevel||Number.isInteger(p.level)&&p.level>=r.minLevel)
+      && (!r.aoe||p.aoeTm===true)&&(!r.zMove||p.zMove===true)
+      && (!r.excludeOutland||p.outland===false);
+  }
+  const ceilings=r=>r.ceilings||{[r.currency]:r.limit};
   function matches(row,rule) {
-    return Boolean(normalize(rule.name)) && normalize(label(row)) === normalize(rule.name)
-      && row.currency === rule.currency && (!rule.shiny || row.pokemon?.shiny===true)
-      && (!rule.note || Number(row.pokemon?.note)>=rule.note);
+    const named=normalize(rule.name);
+    return (named?normalize(label(row))===named:rule.anyPokemon===true&&hasFilter(rule))
+      && (rule.ceilings?!!rule.ceilings[row.currency]:row.currency===rule.currency)&&passes(row,rule);
+  }
+  const validPrice=n=>Number.isSafeInteger(n)&&n>0;
+  const active=row=>row.listingId&&label(row)&&['Coins','Gemas'].includes(row.currency)
+    && ['aberto','desconhecido','retencao'].includes(normalize(row.observedState||'aberto'));
+  function traits(p){
+    if(!p)return '';
+    return [p.shiny===true?'Shiny':'',p.power?'P'+p.power:'',p.level?'Nv. '+p.level:'',
+      p.note!=null?'N '+p.note:'',p.ivTotal!=null?'IV '+p.ivTotal:'',p.aoeTm?'AoE':'',p.zMove?'Z-Move':''].filter(Boolean).join(' · ');
+  }
+  function category(row){
+    if(row.kind==='pokemon')return 'Pokémon';
+    const text=normalize([row.category,label(row)].join(' '));
+    if(/fragment|shard/.test(text))return 'Fragmentos';
+    if(/stone|pedra/.test(text))return 'Pedras';
+    if(/boss.?token|token.*boss/.test(text))return 'Boss Tokens';
+    if(/casa|house/.test(text))return 'Casas';
+    if(/bike|bicicleta/.test(text))return 'Bicicletas';
+    if(/mystic.?ticket/.test(text))return 'Mystic Ticket';
+    return 'Outros';
+  }
+  function catalog(rows,filter={},now=Date.now()){
+    const groups=new Map(),latest=new Map(),term=normalize(filter.name);
+    for(const row of rows){
+      if(!row.listingId||!Number.isFinite(row.lastSeenAt)||row.lastSeenAt>now||now-row.lastSeenAt>=86400000)continue;
+      const id=row.currency+':'+row.listingId;
+      if(!latest.has(id)||latest.get(id).lastSeenAt<=row.lastSeenAt)latest.set(id,row);
+    }
+    for(const row of latest.values()){
+      const price=row.lastPrice??row.price;
+      if(!validPrice(price)||!active(row)||!passes(row,filter))continue;
+      const name=label(row),key=row.kind+':'+normalize(name),group=category(row);
+      if(!normalize(name).includes(term)||filter.category&&filter.category!==group)continue;
+      if(!groups.has(key))groups.set(key,{name,category:group,Coins:[],Gemas:[],lastSeenAt:0});
+      const g=groups.get(key);
+      g.lastSeenAt=Math.max(g.lastSeenAt,row.lastSeenAt);
+      g[row.currency].push({...row,price});
+    }
+    for(const group of groups.values())for(const currency of ['Coins','Gemas'])
+      group[currency].sort((a,b)=>a.price-b.price||b.lastSeenAt-a.lastSeenAt);
+    return [...groups.values()].sort((a,b)=>b.lastSeenAt-a.lastSeenAt||a.name.localeCompare(b.name,'pt-BR'));
   }
   function watch(rows,rules,seen = []) {
     const alerts=[], known=new Set(seen);
     for (const row of rows) {
-      if (!row.listingId || !Number.isSafeInteger(row.price) || row.price<=0 ||
-          !['aberto','desconhecido','retencao'].includes(normalize(row.observedState || 'aberto'))) continue;
-      if (!rules.some(r=>matches(row,r) && row.price <= r.limit)) continue;
+      if(!active(row)||!validPrice(row.price))continue;
+      const targets=rules.filter(r=>!r.paused&&matches(row,r)&&validPrice(ceilings(r)[row.currency]));
+      if(!targets.length)continue;
+      const limit=Math.min(...targets.map(r=>ceilings(r)[row.currency]));
+      if(row.price>limit)continue;
       const id=JSON.stringify([row.listingId,row.currency,row.price]);
       if (known.has(id)) continue;
       known.add(id);
-      alerts.push({id,name:label(row),price:row.price,currency:row.currency,retainedUntil:row.retainedUntil});
+      const available=row.kind==='pokemon'?1:row.quantityKnown!==false&&validPrice(row.quantity)?row.quantity:null;
+      const units=available&&Math.min(available,...targets.map(r=>r.maxUnits||available));
+      alerts.push({id,name:label(row),price:row.price,currency:row.currency,retainedUntil:row.retainedUntil,
+        traits:traits(row.pokemon),limit,units,total:units&&validPrice(units*row.price)?units*row.price:null});
     }
     return {alerts,seen:[...known].slice(-500)};
   }
@@ -4094,7 +4157,7 @@ globalThis.RotomGuide = (() => {
       : gross*15/100;
     return {after:Math.floor(gross-fee),pension:pokemon?100000*days:0};
   }
-  return {types,normalize,matchup,range,coverage,squad,duel,label,matches,watch,prices,net};
+  return {types,normalize,matchup,range,coverage,squad,duel,label,matches,watch,prices,net,ceilings,traits,hasFilter,catalog};
 })();
 if (typeof module !== 'undefined') module.exports=globalThis.RotomGuide;
 
@@ -4339,7 +4402,7 @@ globalThis.RotomValuation=(()=>{
   const fields=['level','power','note','quality','ivTotal','shiny','zMove','aoeTm','refinement'];
   // Match the exact form and explicit upgrades. Do not assign premiums to
   // correlated attributes already reflected in the grade.
-  function distance(q,source){
+  function distance(q,source,nearby=false){
     const p=features(source);
     let penalty=0,unknown=false;
     for(const key of ['power','shiny','zMove','aoeTm','refinement','tmElemental']){
@@ -4352,11 +4415,15 @@ globalThis.RotomValuation=(()=>{
       }
       if(key==='tmElemental'?G.normalize(q[key])!==G.normalize(p[key]):q[key]!==p[key])return null;
     }
+    const differences=[];
     for(const [key,width] of [['level',Math.max(10,(q.level||0)*.25)],['ivTotal',20],['note',.10],['quality',.10]]){
       if(!known(q[key]))continue;
       if(!known(p[key]))return null;
       const delta=Math.abs(p[key]-q[key])/width;
-      if(delta>1.000001)return null;
+      if(delta>1.000001){
+        if(!nearby||delta>(key==='level'?2:2.5)+1e-6)return null;
+        differences.push(key);
+      }
       penalty+=delta;
     }
     const selected=stats.filter(k=>known(q.individualIVs?.[k]));
@@ -4369,7 +4436,29 @@ globalThis.RotomValuation=(()=>{
       if(delta>12)return null;
       penalty+=delta/(12*selected.length);
     }
-    return {penalty,unknown};
+    return {penalty,unknown,differences};
+  }
+  const saleKey=r=>r.saleId?'id:'+r.saleId:r.fingerprint?'fp:'+r.fingerprint:JSON.stringify([r.at,r.unitPrice,r.quantity,r.pokemon]);
+
+  // These are individual observations, never inputs to the price bands.
+  function nearbySales(q,pool,currency,seen,minutes){
+    if(!positive(q.level)||!positive(q.power))return [];
+    const candidates=[];
+    for(const row of pool){
+      if(row.currency!==currency||seen.has(saleKey(row)))continue;
+      const fit=distance(q,row.pokemon,true);
+      if(fit?.differences.length)candidates.push({row,...fit});
+    }
+    candidates.sort((a,b)=>a.penalty-b.penalty||b.row.at-a.row.at);
+    const selected=[],used=new Set(minutes.keys());
+    for(const {row,differences} of candidates){
+      const minute=Math.floor(row.at/60000),key=saleKey(row);
+      if(used.has(minute)||seen.has(key))continue;
+      used.add(minute);seen.add(key);
+      selected.push({row,differences});
+      if(selected.length===3)break;
+    }
+    return selected;
   }
   function quantile(rows,f){
     const sorted=[...rows].sort((a,b)=>a.value-b.value);
@@ -4404,7 +4493,7 @@ globalThis.RotomValuation=(()=>{
         if(r.currency!==currency)continue;
         const fit=compare(r);
         if(!fit)continue;
-        const key=r.saleId?'id:'+r.saleId:r.fingerprint?'fp:'+r.fingerprint:JSON.stringify([r.at,r.unitPrice,r.quantity,r.pokemon]);
+        const key=saleKey(r);
         if(seen.has(key))continue;
         seen.add(key);
         const minute=Math.floor(r.at/60000);
@@ -4433,9 +4522,17 @@ globalThis.RotomValuation=(()=>{
         examples:rows.slice(0,8).map(x=>x.row),offers:listings.slice(0,4),competition:listings.length,
         countDay:rows.filter(r=>now-r.row.at<=DAY).length,
         volume:rows.reduce((n,x)=>n+(x.row.quantity||1),0),basic,unknown:rows.some(r=>r.unknown),
-        confidence:'insuficiente',prices:null,trend:null};
+        confidence:'insuficiente',prices:null,trend:null,observedMedian:null,nearby:[]};
       if(count<5||distinct<3||now-last>3*DAY){
         result.reason=count<5?'Menos de 5 vendas comparáveis':distinct<3?'Vendas concentradas em menos de 3 minutos distintos':'Última venda há mais de 72 h';
+        if(mon&&count<5){
+          result.nearby=nearbySales(q,pool,currency,seen,minutes);
+          if(distinct>=3&&now-last<=3*DAY){
+            const sorted=rows.map(r=>r.value).sort((a,b)=>a-b);
+            const middle=(sorted[Math.floor((count-1)/2)]+sorted[Math.floor(count/2)])/2;
+            if(sorted.at(-1)-sorted[0]<=middle)result.observedMedian=middle;
+          }
+        }
         return [currency,result];
       }
       const [low,mid,high]=[.25,.5,.75].map(f=>Math.max(1,Math.round(quantile(rows,f))));
@@ -4478,6 +4575,23 @@ if(typeof module!=='undefined')module.exports=globalThis.RotomValuation;
 globalThis.RotomSeller=(()=>{
   const V=globalThis.RotomValuation;
   const names={hp:'HP',atk:'Atk',def:'Def',spatk:'Sp. Atk',spdef:'Sp. Def',speed:'Vel.'};
+  function visibleStats(name){
+    // Stay inside one Pokémon's card, even when the name has extra wrappers.
+    let card=name;
+    while(card.parentElement && !card.parentElement.matches('#time,#depot-guardados') &&
+          card.parentElement.querySelectorAll('.pl-nome').length===1){
+      card=card.parentElement;
+    }
+    const keys={P:'power',IV:'ivTotal',Q:'quality',N:'note'},values={};
+    for(const badge of card.querySelectorAll('*')){
+      if(name.contains(badge)||badge.contains(name))continue;
+      const match=/^(P|IV|Q|N)\s*(\d{1,3}(?:[.,]\d{1,3})?)$/.exec(badge.innerText?.trim());
+      if(!match||!badge.checkVisibility({checkVisibilityCSS:true,checkOpacity:true}))continue;
+      const key=keys[match[1]],value=Number(match[2].replace(',','.'));
+      values[key]=key in values && values[key]!==value ? null : value;
+    }
+    return values;
+  }
   function owned(dex){
     const list=[],byName=new Map(dex.map(p=>[RotomGuide.normalize(p.name),p.name]));
     for(const [source,selector] of [['Equipe','#time .pl-nome'],['Depósito','#centro-depot-modal:not(.hidden) #depot-guardados .pl-nome']]){
@@ -4488,7 +4602,7 @@ globalThis.RotomSeller=(()=>{
         const aoe=!!copy.querySelector('.tm-selo.aoe');
         copy.querySelectorAll('.pl-lv,.pl-colecao-marca,.tm-selo,.pk-medalha-top,img,svg,small,sup,i,[aria-hidden=true]').forEach(n=>n.remove());
         const name=copy.textContent.replace(/^\s*(?:✨\s*)?(?:shiny\s+)?/i,'').trim();
-        if(name)list.push({name:byName.get(RotomGuide.normalize(name))||name,level,shiny,aoe,source,kind:'pokemon'});
+        if(name)list.push({name:byName.get(RotomGuide.normalize(name))||name,level,shiny,aoe,source,kind:'pokemon',...visibleStats(el)});
       }
     }
     for(const el of document.querySelectorAll('#bolsa-corpo .bolsa-card')){
@@ -4523,6 +4637,9 @@ globalThis.RotomSeller=(()=>{
     #seller .quote summary{font-size:12px}
     #seller .quote .line{display:block;font-size:12px}
     #seller .quote .line small{font-size:11px}
+    #seller .nearby .line{display:block}
+    #seller .nearby small{display:block;margin-top:3px}
+    #seller .nearby button{margin-top:6px;font-size:12px}
     #seller [hidden]{display:none!important}
     #seller .rd-title{font-size:12px}
     @media(max-width:350px){#seller .quotes{gap:4px}#seller .quote{padding:5px}#seller .quote button{font-size:11px}}
@@ -4570,6 +4687,7 @@ globalThis.RotomSeller=(()=>{
         <small>Custo opcional na moeda escolhida. Comissão estimada pelo total do lote. Vendas em partes podem mudar o arredondamento.</small>
       </section>
       <details><summary>Como ler a avaliação</summary><p>As faixas são os quartis das vendas comparáveis. O preço mais baixo pode ajudar a vender rápido, sem garantia de prazo. Anúncios ficam separados.</p>
+      <p>Com 3 ou 4 negócios recentes e consistentes, a mediana descreve apenas essas vendas. As fichas próximas têm diferenças maiores e ficam fora do cálculo.</p>
       <p>Vendas recentes pesam mais. Negócios no mesmo minuto dividem o peso. Exigimos 5 vendas em 3 minutos distintos e pelo menos uma nas últimas 72 h. Ative os dois coletores em Feira → Coleta.</p></details>`;
     const field=$('name');
     const picker=RotomPicker.mount(field,dex,{items});
@@ -4608,7 +4726,12 @@ globalThis.RotomSeller=(()=>{
     $('owned').onchange=()=>{
       const x=choices[$('owned').value];if(!x)return;
       resetAttributes();switchKind(x.kind);field.value=x.name;
-      if(x.level)$('level').value=x.level;
+      for(const id of ['level','power','ivTotal','quality','note']){
+        if(x[id]==null)continue;
+        const input=$(id);
+        input.value=x[id];
+        if(!input.validity.valid)input.value='';
+      }
       if(x.shiny)$('shiny').value='1';
       if(x.aoe)$('aoeTm').value='1';
       $('status').textContent=x.kind==='item'?'Confira o tamanho do lote.':'Confira a ficha e complete os atributos que faltam.';
@@ -4670,12 +4793,28 @@ globalThis.RotomSeller=(()=>{
     };
     for(const k of ['ask','cost','days'])$(k).oninput=receipt;
     const amount=n=>n.toLocaleString('pt-BR',{maximumFractionDigits:2});
+    function description(p){
+      return [p.level?'Nv. '+p.level:'',p.power?'P'+p.power:'',p.ivTotal!=null?'IV '+p.ivTotal:'',
+        p.note!=null?'N '+p.note:'',p.quality!=null?'Q '+p.quality:'',p.shiny?'Shiny':'',p.tmAoe||p.aoeTm?'AoE':'',
+        p.tmElemental||'',p.refinement?'Ref. '+p.refinement:''].filter(Boolean).join(' · ');
+    }
+    function nearby(r){
+      if(!r.nearby.length)return '';
+      const label={level:'nível',ivTotal:'IV total',note:'nota',quality:'qualidade'};
+      return `<section class="nearby box"><h3>Fichas próximas · ${r.currency}</h3>
+        <p class="hint">Vendas da mesma forma e potência, fora da faixa de comparação. Não entram na estimativa.</p>
+        ${r.nearby.map(({row,differences})=>`<div class="line">
+          <b>${fmt(row.unitPrice)} ${r.currency}</b> · ${time(row.at)}${row.source==='CSV'?' · CSV':''}
+          <small>${esc(description(row.pokemon))}</small>
+          <small>Fora da tolerância em ${differences.map(k=>label[k]).join(', ')}.</small>
+          <button data-price="${row.unitPrice}" data-currency="${r.currency}">Simular este valor</button>
+        </div>`).join('')}</section>`;
+    }
     function quote(r){
       const amounts=r.prices?.map((p,i)=>`<button data-currency="${r.currency}" data-price="${p}" class="${i===1?'action':''}"><small>${['Venda rápida','Referência','Sem pressa'][i]}</small><b>${fmt(p)}</b></button>`).join('');
       const evidence=r.examples.map(x=>{
         const p=x.pokemon;
-        const info=p?[p.level?'Nv. '+p.level:'',p.power?'P'+p.power:'',p.ivTotal!=null?'IV '+p.ivTotal:'',
-          p.note?'N '+p.note:'',p.quality?'Q '+p.quality:'',p.shiny?'Shiny':'',p.tmAoe?'AoE':'',p.tmElemental||'',p.refinement?'Ref. '+p.refinement:''].filter(Boolean).join(' · '):fmt(x.quantity||1)+' un.';
+        const info=p?description(p):fmt(x.quantity||1)+' un.';
         return '<div class="line">'+amount(x.unitPrice)+'<small>'+esc(info)+'</small><small>'+time(x.at)+(x.source==='CSV'?' · CSV':'')+'</small></div>';
       }).join('');
       const estimate=r.prices&&V.proceeds({kind,price:r.prices[1],quantity:query.quantity,currency:r.currency});
@@ -4683,13 +4822,14 @@ globalThis.RotomSeller=(()=>{
         ${amounts||'<b>Amostra insuficiente</b><p>'+r.reason+'</p>'}
         ${estimate?'<p class="net">Na referência, líquido ≈ '+fmt(estimate.liquid)+(kind==='item'?' pelo lote':r.currency==='Coins'?' com 1 dia':' e −100.000 Coins')+'</p>':''}
         <p>${r.count} vendas · ${r.countDay} em 24 h</p>
+        ${r.observedMedian!=null?'<p>Mediana observada<br><b>'+amount(r.observedMedian)+' '+r.currency+'</b><br>Sem recomendação</p>':''}
         ${r.archive?'<p>'+r.archive+' da base CSV · extras incompletos</p>':''}
         ${query.kind==='item'&&r.count?'<p>'+fmt(r.volume)+' un. vendidas</p>':''}
         ${r.last?'<p>Última · '+time(r.last)+'</p>':''}
         ${r.prices?'<p>Confiança '+r.confidence+'<br>Dispersão '+fmt(r.spread*100)+'%</p>':''}
         ${r.trend!=null?'<p>24 h vs. antes · '+(r.trend>=0?'+':'')+fmt(100*r.trend)+'%</p>':''}
         <p>${r.competition} anúncios vistos em 24 h${r.offers.length?'<br>Desde '+fmt(r.offers[0].lastPrice??r.offers[0].price):''}</p>
-        ${evidence?'<details><summary>Ver vendas</summary>'+evidence+'</details>':''}</div>`;
+        ${evidence?'<details'+(r.count<5&&!r.prices?' open':'')+'><summary>Ver vendas</summary>'+evidence+'</details>':''}</div>`;
     }
     $('run').onclick=async()=>{
       invalidate();
@@ -4703,15 +4843,17 @@ globalThis.RotomSeller=(()=>{
         if(token!==revision||!host.isConnected)return;
         reports=V.evaluate(query,sample,ads);
         const list=Object.values(reports);
-        $('status').textContent=list.some(x=>x.basic)?'Ficha parcial. A faixa mistura atributos não informados.':
-          list.some(x=>x.unknown)?'Há vendas sem IVs individuais ou extras confirmados. Estimativa com ressalvas.':
+        const priced=list.filter(x=>x.prices);
+        $('status').textContent=!priced.length?'Sem sugestão de preço. Veja o motivo em cada moeda ou simule um valor abaixo.':
+          priced.some(x=>x.basic)?'Ficha parcial. A faixa mistura atributos não informados.':
+          priced.some(x=>x.unknown)?'Há vendas sem IVs individuais ou extras confirmados. Estimativa com ressalvas.':
           'Preços por unidade. Toque em um valor para calcular o líquido.';
-        $('results').innerHTML='<div class="quotes">'+list.map(quote).join('')+'</div>';
+        $('results').innerHTML='<div class="quotes">'+list.map(quote).join('')+'</div>'+list.map(nearby).join('');
         $('results').querySelectorAll('button').forEach(b=>b.onclick=()=>{
           choose(b.dataset.currency,Number(b.dataset.price));$('receipt').scrollIntoView({block:'nearest'});
         });
         $('calc').hidden=false;
-        const first=list.find(x=>x.prices);
+        const [first]=priced;
         choose(first?.currency||'Coins',first?.prices[1]);
         if(!first)$('receipt').textContent='Digite um valor para calcular o líquido sem recomendação.';
       }catch(e){if(token===revision)$('status').textContent='Não foi possível avaliar. Confira os dados da coleta.';}
@@ -4720,7 +4862,7 @@ globalThis.RotomSeller=(()=>{
     refresh();
     return {addItems};
   }
-  return {mount};
+  return {mount,owned,supplement};
 })();
 
 </script>
@@ -4908,7 +5050,7 @@ globalThis.RotomSeller=(()=>{
         <div class="tabs" role="group" aria-label="Seções">
           <button data-tab="auto" aria-pressed="true">Carteira</button>
           <button data-tab="trial" aria-pressed="false">Teste</button>
-          <button data-tab="data" aria-pressed="false">Coleta</button>
+          <button id="collection-tab" data-tab="data" aria-pressed="false">Coleta</button>
           <button data-tab="manual" aria-pressed="false">Manual</button>
           <button data-tab="prefs" aria-pressed="false">Ajustes</button>
         </div>
@@ -5955,10 +6097,843 @@ globalThis.RotomSeller=(()=>{
 <script>
 'use strict';
 
+// Pure comparison of observed Coins listings. No alert rules or order API.
+globalThis.RotomUpgrades=(()=>{
+  const G=globalThis.RotomGuide??require('./engine');
+  const V=globalThis.RotomValuation??require('./valuation');
+  const TTL=60*60*1000;
+  const defaults={enabled:false,limit:100000000,minLevel:800,note:3.5,minIV:100,slots:null};
+  const between=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
+  const valid=o=>between(o.limit,1,Number.MAX_SAFE_INTEGER)&&between(o.minLevel,1,9999999)
+    &&Number.isFinite(o.note)&&o.note>=0&&o.note<=10&&between(o.minIV,0,192)
+    &&(o.slots===null||Array.isArray(o.slots)&&o.slots.length>0&&o.slots.every(s=>typeof s==='string'&&s));
+  const key=nick=>'rotom:upgrade:v1:'+encodeURIComponent(nick);
+  const id=p=>G.normalize(p.name);
+  const lost=(a,b)=>a.filter(t=>!b.includes(t));
+  function defaultSlots(team){
+    const low=team.slice().sort((a,b)=>a.level-b.level);
+    const melee=low.filter(p=>G.range(p.dex)===1);
+    return (melee.length>=2?melee:low).slice(0,2).map(id);
+  }
+  function lineup(team,find){
+    return team.map(p=>({...p,dex:find(p.name)}));
+  }
+  // Recalculate at most once per species and outgoing slot in this pass.
+  function scan({rows,team,level,balance,find,matrix,settings,now=Date.now()}){
+    const empty=warning=>({warning,results:[],read:0,eligible:0});
+    if(!valid(settings))return empty('Revise os filtros de pesquisa.');
+    if(!between(level,1,9999999))return empty('Aguardando o nível do treinador.');
+    if(!between(balance,0,Number.MAX_SAFE_INTEGER))return empty('Aguardando saldo em Coins.');
+    if(team.length!==5||team.some(p=>!p.dex||!between(p.level,1,9999999)))
+      return empty('Deixe os cinco Pokémon da equipe visíveis com nome e nível.');
+    const slots=settings.slots??defaultSlots(team);
+    const allowed=team.filter(p=>slots.includes(id(p)));
+    if(!allowed.length)return empty('A equipe mudou. Escolha as vagas para comparar.');
+    const current=G.coverage(team.map(x=>x.dex),matrix);
+    const cache=new Map(), latest=new Map();
+    for(const row of rows){
+      if(!row?.listingId||row.currency!=='Coins'||row.kind!=='pokemon'||
+        !Number.isFinite(row.lastSeenAt)||row.lastSeenAt>now||now-row.lastSeenAt>=TTL)continue;
+      const prev=latest.get(String(row.listingId));
+      if(!prev||prev.lastSeenAt<=row.lastSeenAt)latest.set(String(row.listingId),row);
+    }
+    let eligible=0;
+    const bySpecies=new Map();
+    for(const row of latest.values()){
+      const p=row.pokemon, price=row.lastPrice??row.price;
+      if(!p?.species||!between(price,1,Math.min(balance,settings.limit))||
+         !between(p.level,settings.minLevel,level)||!between(p.ivTotal,settings.minIV,192)||
+         !between(p.power,1,5)||!Number.isFinite(p.note)||p.note<settings.note||p.note>10||
+         !['aberto','desconhecido'].includes(G.normalize(row.observedState||'aberto'))||
+         row.retainedUntil>now||row.own===true||row.auction===true)continue;
+      const candidate=find(p.species);
+      if(!candidate||team.some(t=>t.dex===candidate))continue;
+      eligible++;
+      const name=candidate.name;
+      if(!cache.has(name)){
+        cache.set(name,allowed.map(out=>{
+          const after=G.coverage(team.map(t=>t===out?candidate:t.dex),matrix);
+          const plus=lost(after.attack,current.attack),safe=lost(after.safe,current.safe);
+          const minus=lost(current.attack,after.attack),unsafe=lost(current.safe,after.safe);
+          return {out,after,plus,safe,minus,unsafe,gain:plus.length+safe.length-minus.length-unsafe.length,
+            reach:G.range(candidate)};
+        }));
+      }
+      for(const change of cache.get(name)){
+        // Keep the total number of covered types at least as high. A level
+        // difference is evidence to investigate, not a combat-power estimate.
+        const levels=p.level-change.out.level;
+        if(change.gain<0||levels<0||(!change.gain&&levels<100))continue;
+        const item={...change,levels,name,p,price,left:balance-price,at:row.lastSeenAt,listingId:String(row.listingId)};
+        const prev=bySpecies.get(name);
+        if(!prev||compare(item,prev)<0)bySpecies.set(name,item);
+      }
+    }
+    return {results:[...bySpecies.values()].sort(compare),current,eligible,read:latest.size,slots};
+  }
+  function compare(a,b){
+    return b.gain-a.gain||a.minus.length+a.unsafe.length-b.minus.length-b.unsafe.length||
+      a.price-b.price||b.p.note-a.p.note||b.levels-a.levels||b.at-a.at||a.name.localeCompare(b.name);
+  }
+  function report(p,sales,now=Date.now()){
+    const name=p.species||p.name;
+    if(!name||![p.level,p.power,p.note,p.ivTotal,p.quality].every(n=>Number.isFinite(n)&&n>0))
+      return {count:0,incomplete:true};
+    const r=V.evaluate({...p,kind:'pokemon',name},sales,[],now).Coins;
+    const reference=r.prices?.[1]??null;
+    const net=reference?V.proceeds({price:reference,currency:'Coins',kind:'pokemon',days:1}).liquid:null;
+    return {count:r.count,reference,net,last:r.last,confidence:r.confidence,example:r.examples[0]?.unitPrice};
+  }
+  // The native export uses semicolons and local dates rounded to the minute.
+  // Only return the price and public attributes. Never keep participant names.
+  function parseCsv(text,now=Date.now()){
+    const lines=text.replace(/^\uFEFF/,'').trim().split(/\r?\n/);
+    const header='Data;Tipo;Item;Quantidade;Moeda;Valor total;Valor unitário;Vendedor;Comprador;Nível;Shiny;Nota;IV total;Potência;Qualidade';
+    if(lines.shift()!==header||lines.length>5000)return [];
+    const num=v=>/^\d+(?:[.,]\d+)?$/.test(v)?Number(v.replace(',','.')):NaN;
+    const list=[];
+    for(const line of lines){
+      const fields=line.split(';');
+      if(fields.length!==15)continue;
+      const [date,type,item,qty,currency,total,unit,,,lv,flag,n,iv,p,q]=fields;
+      if(currency!=='Coins'||type!=='Pokemon'||qty!=='1'||total!==unit||
+          !/^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(date))continue;
+      const at=Date.parse(date.replace(' ','T')+':00-03:00');
+      const species=item.replace(/ Nv [\d.]+$/i,'').replace(/^(?:✨\s*)?(?:Shiny\s+)?/i,'').trim();
+      const level=num(lv),power=num(p),note=num(n),quality=num(q),price=num(unit),points=num(iv);
+      if(!Number.isFinite(at)||at>now||now-at>14*86400000||!between(level,1,9999999)||
+         !between(power,1,5)||!between(points,0,192)||!between(price,1,Number.MAX_SAFE_INTEGER)||
+         !species||species.length>80||!(note>=0&&note<=10&&quality>0&&quality<=10)||
+         !/^(?:sim|não|0|1|true|false)?$/i.test(flag))continue;
+      list.push({at,species,level,power,note,quality,price,iv:points,shiny:/^(sim|1|true)$/i.test(flag)});
+    }
+    return list;
+  }
+  return {parseCsv,TTL,defaults,valid,key,lineup,defaultSlots,scan,report};
+})();
+if(typeof module!=='undefined')module.exports=globalThis.RotomUpgrades;
+
+</script>
+<script>
+'use strict';
+
+// Embedded guide only. Recommendations are independent of purchase rules.
+globalThis.RotomUpgradePanel=(()=>{
+  const U=globalThis.RotomUpgrades,G=globalThis.RotomGuide;
+  const read=selector=>document.querySelector(selector)?.textContent.trim()||'';
+  const integer=s=>/^\d+(?:[.\s]\d{3})*$/.test(s)?Number(s.replace(/[.\s]/g,'')):null;
+  function account(){
+    const nick=read('#tr-nick');
+    return nick&&!/^[-—]$/.test(nick)?nick:'';
+  }
+  function trainerLevel(){
+    const text=read('#tr-level, #tr-lv, #tr-nivel');
+    const value=text.match(/^(?:Nv\.?\s*)?([\d.]+)$/i)?.[1]||
+      document.querySelector('#tr-nick')?.parentElement?.innerText.match(/\bNv\.?\s*([\d.]+)/i)?.[1];
+    return value?integer(value):null;
+  }
+  function create({db,data,find,fmt,esc,time,readListings,collector,onBadge}){
+    let nick='',settings={...U.defaults},generation=0,pending=false,ready=false,error='';
+    let host,team=[],level,balance,result={results:[]},fingerprint='',hydrated=false,lastScan=0;
+    let archive=null,savedSales=[],lastHistory=-1,salesRead=false,salesError=false;
+    const recent=new Map();
+    const visible=()=>host?.isConnected&&!host.closest('.hidden')&&!host.closest('[hidden]');
+    const el=id=>host?.querySelector('#up-'+id);
+    const status=()=>collector?.status()||{};
+    const active=()=>ready&&nick&&account()===nick&&settings.enabled&&status().enabled;
+    const label=()=>!ready||!settings.enabled||account()!==nick?'':!status().enabled?'Coleta pausada':
+      result.warning?'Ver equipe':result.results.length?(result.results.length===1?'1 opção':result.results.length+' opções'):'Buscando';
+    const signal=()=>{onBadge();if(visible())draw();};
+    const showError=s=>{error=s;signal();};
+    const snapshot=()=>{
+      team=U.lineup(RotomSeller.owned(data.dex).filter(x=>x.source==='Equipe'),find);
+      level=trainerLevel();
+      balance=integer(read('#tr-gold'));
+    };
+    function ingest(rows,stamp){
+      const now=Date.now();
+      for(const row of rows){
+        if(row.kind!=='pokemon'||row.currency!=='Coins'||!row.listingId)continue;
+        const key=String(row.listingId),seen=stamp??row.lastSeenAt;
+        if(!Number.isFinite(seen)||seen>now||now-seen>=U.TTL||recent.get(key)?.lastSeenAt>seen)continue;
+        recent.set(key,{listingId:key,kind:'pokemon',currency:'Coins',pokemon:row.pokemon,
+          observedState:row.observedState,retainedUntil:row.retainedUntil,lastSeenAt:seen,
+          price:row.lastPrice??row.price,own:row.own,auction:row.auction});
+      }
+    }
+    function scan(){
+      if(!ready||account()!==nick)return;
+      snapshot();
+      const now=Date.now();
+      for(const [id,row] of recent)if(now-row.lastSeenAt>=U.TTL)recent.delete(id);
+      result=U.scan({rows:settings.enabled?recent.values():[],settings,team,level,balance,find,matrix:data.matrix,now});
+      lastScan=now;
+      signal();
+    }
+    async function seed(){
+      if(!settings.enabled||hydrated||!ready)return;
+      const n=generation;
+      hydrated=true;
+      try{
+        const rows=await readListings();
+        if(n===generation&&settings.enabled&&account()===nick){ingest(rows);scan();}
+      }catch{
+        if(n===generation)showError('Catálogo indisponível. Aguardando novas leituras.');
+      }
+    }
+    async function history(){
+      if(!visible()||!settings.enabled||!result.results.length||salesRead)return;
+      const csv=archive,n=generation,s=status().history?.pages??0;
+      if(lastHistory===s)return;
+      salesRead=true;
+      try{
+        const rows=await collector.exportHistoryRows();
+        const live=rows.filter(r=>r.kind==='pokemon'&&r.currency==='Coins');
+        const merged=csv?RotomValuation.withArchive(live,csv.rows,csv.at):live;
+        const list=await RotomSeller.supplement(merged);
+        if(n!==generation)return;
+        if(csv!==archive)return;
+        savedSales=list;lastHistory=s;salesError=false;
+      }catch{if(n===generation)salesError=true;}
+      finally{if(n===generation){salesRead=false;fingerprint='';if(visible())draw();}}
+    }
+    async function sync(){
+      const name=account();
+      if(name===nick&&ready)return;
+      const n=++generation;
+      nick=name;ready=false;settings={...U.defaults};pending=false;team=[];recent.clear();
+      result={results:[]};lastHistory=-1;hydrated=false;salesRead=false;salesError=false;savedSales=[];archive=null;balance=level=null;error='';
+      if(host?.isConnected)mount(host);
+      onBadge();
+      if(!name)return;
+      const k=U.key(name);
+      try{
+        const d=await db.get([k,k+':csv']),saved=d[k];
+        if(generation!==n||account()!==name)return;
+        if(saved&&U.valid(saved))settings=saved;
+        if(Array.isArray(d[k+':csv']?.rows))archive=d[k+':csv'];
+        ready=true;scan();void seed();
+      }catch{if(n===generation)showError('Falha ao ler as preferências.');}
+    }
+    function observe(rows){
+      if(!active()||!rows.some(r=>r.currency==='Coins'&&r.kind==='pokemon'))return;
+      ingest(rows,Date.now());scan();
+      if(visible())void history();
+    }
+    function changed(changes){
+      if(!nick||!ready||account()!==nick||pending)return;
+      const change=changes[U.key(nick)];
+      if(change){
+        settings=U.valid(change.newValue||{})?change.newValue:{...U.defaults};
+        if(!settings.enabled){recent.clear();hydrated=false;}
+        if(host?.isConnected)mount(host);
+        scan();void seed();
+      }
+      if(changes['feiraLab:global-enabled']||changes['feiraLab:history-enabled'])signal();
+    }
+    function tick(){
+      if(nick!==account()||!ready&&account()&&!error){void sync();return;}
+      if(!ready)return;
+      if((visible()||settings.enabled)&&Date.now()-lastScan>=(visible()?4500:20000))scan();
+      if(visible()){draw();void history();}
+    }
+    const viewer=()=>team.filter(p=>p.dex&&p.level);
+    function choices(){
+      return settings.slots??(viewer().length===5?U.defaultSlots(team):[]);
+    }
+    function editSlots(){
+      const slots=choices();
+      el('slots').innerHTML=viewer().map((p,i)=>`<label><input type="checkbox" value="${esc(G.normalize(p.name))}"
+        ${slots.includes(G.normalize(p.name))?'checked':''}>${esc(p.name)} · Nv. ${fmt(p.level)}</label>`).join('');
+    }
+    function readForm(){
+      const values=['limit','minLevel','minIV','note'].map(k=>el(k).valueAsNumber);
+      const slots=[...el('slots').querySelectorAll('input:checked')].map(x=>x.value);
+      return {limit:values[0],minLevel:values[1],minIV:values[2],note:values[3],enabled:true,slots};
+    }
+    async function save(next,start){
+      if(!ready||pending||!nick||account()!==nick)return;
+      if(!U.valid(next)){showError('Confira os valores e marque ao menos uma vaga.');return;}
+      const name=nick,n=generation;
+      pending=true;error='';draw();
+      try{
+        if(start){
+          if(!collector)throw Error('Coleta indisponível.');
+          if(!status().enabled)await collector.toggle(true);
+          if(!status().enabled)throw Error('Verifique a coleta na Feira.');
+          if(!status().history?.enabled)await collector.toggleHistory(true);
+        }
+        if(n!==generation||name!==account())return;
+        await db.set({[U.key(name)]:next});
+        if(n!==generation||name!==account())return;
+        settings=next;
+        if(!next.enabled){recent.clear();hydrated=false;}
+        fingerprint='';
+        if(host?.isConnected)mount(host);
+        scan();void seed();
+      }catch{if(n===generation)showError('Não foi possível salvar. Verifique a coleta e o armazenamento local.');}
+      finally{if(n===generation){pending=false;signal();}}
+    }
+    async function importCsv(file){
+      const name=nick,n=generation;
+      if(!ready||!name||account()!==name||!file||pending)return;
+      if(file.size>3000000){showError('Use um CSV do jogo com até 5.000 registros.');return;}
+      try{
+        const rows=U.parseCsv(await file.text());
+        if(!rows.length)throw Error();
+        const csv={rows,at:Date.now()};
+        if(generation!==n||account()!==name)return;
+        await db.set({[U.key(name)+':csv']:csv});
+        if(generation!==n||account()!==name)return;
+        archive=csv;error='';lastHistory=-1;fingerprint='';
+        draw();void history();
+      }catch{if(n===generation)showError('Confira o CSV do jogo. Use a tabela de Pokémon em Coins dos últimos 14 dias.');}
+    }
+    function valuation(p,sell){
+      if(salesError)return 'Histórico indisponível.';
+      if(lastHistory<0)return 'Consultando vendas locais…';
+      const v=U.report(p,savedSales);
+      if(v.incomplete)return 'Ficha parcial. Sem estimativa.';
+      const date=v.last?' · última em '+time(v.last):'';
+      if(!v.reference)return v.count?`${v.count===1?'1 comparável':v.count+' comparáveis'}${date}. Exemplo de ${fmt(v.example)} Coins. Amostra pequena.`:'Nenhuma venda comparável.';
+      return `${fmt(v.reference)} Coins · ${v.count} vendas${date} · confiança ${v.confidence}${sell?' · '+fmt(v.net)+' líquidos com 1 dia de pensão':''}`;
+    }
+    function card(r,i){
+      const {after,p,out}=r;
+      const types=(prefix,arr)=>arr.length?`<small>${prefix} · ${arr.join(', ')}</small>`:'';
+      const age=Math.max(0,Math.floor((Date.now()-r.at)/60000));
+      return `<article data-up-id="${esc(r.listingId)}"><div class="up-row"><strong>${esc(r.name)}</strong>
+        <b>${fmt(r.price)} Coins</b></div>
+        <small>${esc(G.traits(p))} · ${r.reach===1?'Contato':'Alcance '+r.reach}</small>
+        <div class="up-swap">Sai ${esc(out.name)} · +${fmt(r.levels)} níveis</div>
+        <div class="up-row"><span>Ataque <b>${result.current.attack.length} → ${after.attack.length}</b></span>
+        <span>Defesa <b>${result.current.safe.length} → ${after.safe.length}</b></span></div>
+        <small>Restam ${fmt(r.left)} Coins · ${age?'há '+age+' min':'agora'}</small>
+        <details><summary>Tipos e valor de revenda</summary>
+        ${types('Ganha ataque',r.plus)}${types('Ganha defesa',r.safe)}${types('Perde ataque',r.minus)}${types('Perde defesa',r.unsafe)}
+        ${!r.plus.length&&!r.minus.length&&!r.safe.length&&!r.unsafe.length?'<small>Mesmos tipos cobertos.</small>':''}
+        <small>${esc(r.name)} · ${valuation(p,false)}</small>
+        <small>${esc(out.name)} · ${valuation(out,true)}</small>
+        <small>Visto em ${time(r.at)}. Confira a ficha, os IVs e o preço no RMT.</small></details></article>`;
+    }
+    function draw(){
+      if(!visible())return;
+      el('csv').disabled=!ready||pending;
+      el('forget').hidden=!archive;
+      const running=settings.enabled,st=status(),ok=running&&st.enabled;
+      const put=(id,text)=>{const e=el(id);if(e.textContent!==text)e.textContent=text;};
+      put('csv-info',archive?fmt(archive.rows.length)+' vendas importadas em '+time(archive.at):'Opcional. Escolha o CSV da Tabela de preços de Pokémon em Coins. Só os últimos 14 dias entram na avaliação.');
+      el('stop').hidden=!running||ok;
+      put('name',nick&&ready?nick+(level?' · Nv. '+fmt(level):''):'Aguardando treinador');
+      put('status',pending?'Salvando…':ok?'Ligado':running?'Coleta pausada':'Desligado');
+      el('status').classList.toggle('up-live',!!ok);
+      put('wallet',Number.isSafeInteger(balance)&&ready?fmt(balance)+' Coins disponíveis':'Aguardando saldo');
+      put('warn',error||result.warning||'');
+      put('start',ok?'Desligar radar':running?'Retomar radar e coleta':'Ativar radar e coleta');
+      el('start').disabled=!ready||pending||(!running&&!!result.warning);
+      el('start').classList.toggle('action',!ok);
+      el('apply').disabled=!ready||pending;
+      put('apply',running?'Aplicar filtros':'Ativar com estes filtros');
+      put('help',running?'Só avisos no Guia. Desligar mantém a coleta compartilhada da Feira.':
+        'Ativa a leitura de ofertas e vendas da Feira. O radar apenas sugere trocas.');
+      const selected=choices();
+      const names=team.filter(p=>selected.includes(G.normalize(p.name))).map(p=>p.name);
+      put('summary','Até '+fmt(settings.limit)+' Coins · '+(names.join(', ')||'Escolher vagas'));
+      const roster=viewer().map(p=>p.name).join('|');
+      if(el('slots').dataset.roster!==roster){
+        editSlots();el('slots').dataset.roster=roster;
+      }
+      const list=el('list');
+      if(!running){put('stats','');list.replaceChildren();return;}
+      const state=st.state?.startsWith('ativa')||st.state==='consultando'
+        ?'Lendo mercado':st.state||'aguardando conexão';
+      put('stats',(st.enabled?state:'Retome a coleta para receber ofertas')+
+        ' · '+(result.read===1?'1 ficha':fmt(result.read||0)+' fichas')+' em Coins na última hora'+
+        (st.history?.enabled?' · '+fmt(st.history.pokemonCount||0)+' vendas locais':' · histórico pausado'));
+      const shown=result.results.slice(0,8);
+      const sig=JSON.stringify([shown.map(r=>[r.listingId,r.price,r.left,r.at,r.p,r.out.name,r.out.level,r.after]),lastHistory,salesError,
+        Math.floor(Date.now()/60000),result.warning,!!ok]);
+      if(sig===fingerprint)return;
+      fingerprint=sig;
+      const expanded=new Set([...list.querySelectorAll('details[open]')].map(d=>d.parentElement.dataset.upId));
+      list.innerHTML=result.warning?'':shown.length?shown.map(card).join(''):
+        `<p class="intro">${!ok?'A coleta está pausada.':result.read?'Nenhuma melhoria com estes filtros.':'Aguardando ofertas em Coins…'}</p>`;
+      for(const a of list.children)if(expanded.has(a.dataset.upId))a.querySelector('details').open=true;
+    }
+    function mount(element){
+      host=element;fingerprint='';
+      host.innerHTML=`<style>
+        #pane-upgrades .up-row{display:flex;justify-content:space-between;align-items:baseline;gap:5px;flex-wrap:wrap}
+        #pane-upgrades .up-row b{color:#ffdd94;font-variant-numeric:tabular-nums}
+        #pane-upgrades .up-live,#pane-upgrades .up-swap{color:#a7ebc2}
+        #pane-upgrades .up-swap{margin:7px 0 4px;font-weight:700}
+        #pane-upgrades .up-top{background:#291b27;padding:10px;border:1px solid #87535b;border-radius:7px}
+        #pane-upgrades strong{font-size:15px;overflow-wrap:anywhere}
+        #pane-upgrades article{padding:11px 1px;border-top:1px solid #946069;font-size:12px}
+        #pane-upgrades article details{margin:6px 0 0}
+        #pane-upgrades small{font-size:11.5px;margin-top:4px;overflow-wrap:anywhere}
+        #up-start,#up-apply{width:100%;margin-top:8px}
+        #up-warn:not(:empty){color:#ffd398;padding-top:6px}
+        #up-form{margin:9px 0;padding:8px;border-radius:6px;background:#4c2a3b}
+        #up-form summary{font-size:12px;line-height:1.45}
+        #up-slots{display:grid;gap:4px;margin:8px 0}
+        #up-slots label{display:flex;gap:6px;align-items:center;cursor:pointer}
+        #up-stats{color:#edc9b8;margin-bottom:6px}
+      </style>
+      <div class="up-top"><div class="up-row"><strong>Radar de upgrades</strong><b id="up-status"></b></div>
+      <small id="up-name"></small><small id="up-wallet"></small>
+      <button id="up-start"></button><button id="up-stop" hidden>Desligar radar</button><small id="up-help"></small></div>
+      <small id="up-warn" role="status"></small>
+      <details id="up-form"><summary>Filtros e vagas <small id="up-summary"></small></summary>
+      <div class="fields">${[['limit','Até (Coins)',1,Number.MAX_SAFE_INTEGER],['minLevel','Nível mínimo',1,9999999],
+        ['minIV','IV total mínimo',0,192],['note','Nota mínima',0,10]].map(([k,label,min,max])=>
+          `<label>${label}<input id="up-${k}" type="number" min="${min}" max="${max}" step="${k==='note'?0.001:1}" value="${settings[k]}"></label>`).join('')}</div>
+      <strong>Quem pode sair?</strong><div id="up-slots"></div>
+      <button id="up-apply" class="action"></button></details>
+      <details id="up-import"><summary>Vendas do CSV oficial</summary>
+      <small id="up-csv-info"></small>
+      <label>Importar tabela<input type="file" id="up-csv" accept=".csv,text/csv"></label>
+      <small>Substitui a importação anterior deste treinador. Nomes de jogadores são descartados.</small>
+      <button id="up-forget" hidden>Remover tabela importada</button></details>
+      <small id="up-stats" ></small><div id="up-list"></div>
+      <details><summary>Como as sugestões são escolhidas</summary>
+      <small>Usa os cinco da equipe visível. Por padrão compara os dois de contato de menor nível, ou os dois mais baixos quando faltam atacantes de contato. Confira se a formação de PvP é a mesma.</small>
+      <small>Oferta em Coins dentro do saldo, nível do treinador e filtros. Só entram espécies novas, de nível igual ou maior, que ampliam a cobertura de tipos ou mantêm a soma e ganham pelo menos 100 níveis. A ordem prioriza cobertura, menos perdas e menor preço. Até oito espécies.</small>
+      <small>Ataque e defesa contam tipos com vantagem e resistência entre os 18. O PvP comprime níveis. A diferença de nível não prevê dano ou vitórias.</small>
+      <small>Vendas de 14 dias, incluindo arquivo local. Sem amostra suficiente, não há estimativa. A revenda desconta 15% e um dia de pensão. Anúncios vistos há menos de uma hora podem já ter saído.</small></details>`;
+      el('csv').onchange=async e=>{const input=e.target;await importCsv(input.files[0]);input.value='';};
+      el('forget').onclick=async()=>{
+        const n=generation;
+        if(!nick||!ready||account()!==nick)return;
+        try{
+          await db.remove(U.key(nick)+':csv');
+          if(n!==generation)return;
+          archive=null;lastHistory=-1;savedSales=[];fingerprint='';draw();void history();
+        }catch{showError('Não foi possível remover a tabela.');}
+      };
+      el('stop').onclick=()=>save({...settings,enabled:false},false);
+      el('start').onclick=()=>active()?save({...settings,enabled:false},false):
+        save(el('form').open?readForm():{...settings,enabled:true,slots:choices()},true);
+      el('apply').onclick=()=>save(readForm(),!active());
+      draw();void history();
+    }
+    void sync();
+    setInterval(tick,5000);
+    return {observe,changed,mount,label,refresh:tick};
+  }
+  return {create};
+})();
+
+</script>
+<script>
+'use strict';
+
+// All market data comes from the existing collector. This panel has no trading API.
+globalThis.RotomMarketRadar=(()=>{
+  const G=globalThis.RotomGuide;
+  const AUDIT='rotom:radarAudit', SUPPLIES='rotom:supplies', MINE='rotom:markedListings';
+  const coins=['Coins','Gemas'];
+  const categories=['Pokémon','Pedras','Fragmentos','Boss Tokens','Casas','Bicicletas','Mystic Ticket','Outros'];
+  const equipment=[
+    ['Pokébolas',{'Poké Ball':5,'Great Ball':20,'Super Ball':50,'Ultra Ball':130},'Ultra Ball',200,1000],
+    ['Poções',{'Small Potion':50,'Great Potion':150,'Ultra Potion':400,'Hyper Potion':800,'Ultimate Potion':1500,'Medicine':500,'Golden Potion':2500},'Hyper Potion',50,300],
+    ['Revives',{'Revive':600,'Max Revive':2500},'Max Revive',10,50]
+  ];
+  function replenish(rows,balance,reserve){
+    const valid=n=>Number.isSafeInteger(n)&&n>=0;
+    if(!valid(balance)||!valid(reserve))return null;
+    let available=Math.max(0,balance-reserve);
+    const plan=[];
+    for(const {name,price,stock,min,target} of rows){
+      if(![price,stock,min,target].every(valid)||!price||target<min)return null;
+      const need=stock<min?target-stock:0;
+      const units=Math.min(need,Math.floor(available/price));
+      const cost=units*price;
+      available-=cost;
+      plan.push({name,need,units,cost});
+    }
+    const cost=plan.reduce((sum,x)=>sum+x.cost,0);
+    return {plan,cost,left:balance-cost};
+  }
+  // Replaying a rule does not consume live alerts, even if the rule is paused.
+  function replay(rows,rule,rules,now=Date.now()){
+    const candidates=G.catalog(rows,{},now).flatMap(group=>[...group.Coins,...group.Gemas])
+      .filter(row=>G.matches(row,rule));
+    const active=rules.filter(r=>r!==rule);
+    const {alerts}=G.watch(candidates,[...active,{...rule,paused:false}]);
+    return coins.flatMap(currency=>{
+      if(!G.ceilings(rule)[currency])return [];
+      const matches=alerts.filter(a=>a.currency===currency).sort((a,b)=>a.price-b.price);
+      return [{currency,count:matches.length,best:matches[0]}];
+    });
+  }
+  const target=r=>[r.name||'Qualquer Pokémon',r.shiny&&'Shiny',r.power&&'P'+r.power,r.note&&'nota ≥ '+r.note,
+      r.minIV&&'IV ≥ '+r.minIV,r.minLevel&&'nível ≥ '+r.minLevel,r.aoe&&'AoE',r.zMove&&'Z-Move',
+      r.excludeOutland&&'fora de Outland'].filter(Boolean).join(' · ');
+  function mount({$,db,fmt,esc,time,marketPicker,readListings,notice,state,RULES,LOG,PAUSED,openBuyer,coinBalance,upgrades}){
+    const panes={alerts:'Alertas',...(upgrades?{upgrades:'Upgrades'}:{}),catalog:'Catálogo',events:'Atividade',stock:'Simular'};
+    const numeric=(id,label,max=Number.MAX_SAFE_INTEGER,step=1,min=0)=>
+      `<label>${label}<input type="number" id="${id}" min="${min}" max="${max}" step="${step}" placeholder="—"></label>`;
+    const check=(id,text)=>`<label><input type="checkbox" id="${id}">${text}</label>`;
+    const view=$('view');
+    view.innerHTML=`<div id="market-radar"><style>
+      #market-radar .prepare{width:100%;color:var(--accent);padding:7px}
+      #rule-heading{padding:9px;background:#543141;border-radius:6px;cursor:pointer}
+      #rule-editor[open]>summary{margin-bottom:10px}
+      #market-radar .tabs{flex-wrap:wrap}
+      #market-radar .tabs button{flex:1 1 auto;font-size:11px;padding:7px 4px}
+      #market-radar .fields{align-items:end}
+      #market-radar .line>*{min-width:0}
+      #market-radar .box .buttons button{font-size:11px;padding:6px}
+      #market-radar .catalog-heading{display:flex;justify-content:space-between;align-items:center;gap:8px}
+      #market-radar small{display:block;line-height:1.45}
+      #market-radar .pair>div{min-width:0;padding:7px}
+      #market-radar .pair b{font-size:14px;overflow-wrap:anywhere}
+      #market-radar summary{list-style-position:inside}
+      #market-radar .checks{gap:5px}
+      #market-radar .action{padding:8px}
+      #market-radar .market-note{padding:6px 0;font-size:12px;margin:0}
+      #market-radar h3{margin:9px 0}
+    </style>
+    <div class="tabs">${Object.entries(panes).map(([k,title])=>`<button id="show-${k}">${title}</button>`).join('')}</div>
+    <p class="intro" id="collection"></p>
+    <section id="pane-alerts">
+      <div class="catalog-heading"><h3 id="rule-count"></h3><button id="pause-all"></button></div>
+      <details id="rule-editor"><summary id="rule-heading">Novo alerta</summary>
+      <div class="tabs" aria-label="Alvo do alerta">
+        <button id="by-name">Por nome</button><button id="any-mon">Qualquer Pokémon</button>
+      </div>
+      <div id="target-name"><label>Espécie ou item<input id="name" maxlength="100" placeholder="Nome exato ou variante"></label></div>
+      <details id="extra-filters"><summary>Filtros de Pokémon</summary>
+      <div class="checks">${check('shiny','Somente shiny')}${check('p5','Somente P5')}</div>
+      <div class="fields">${numeric('note','Nota mínima',10,0.001)}${numeric('min-iv','IV mínimo',192)}</div>
+        ${numeric('min-level','Nível mínimo',9999999)}
+        <div class="checks">${check('aoe','TM AoE')}${check('zmove','Z-Move')}</div>
+        ${check('outside','Excluir Outland e origem desconhecida')}
+        <small>Sem informação de origem, esse filtro pode ocultar todos os anúncios.</small>
+      </details>
+      <div class="fields">${numeric('limit','Teto em Coins',undefined,1,1)}${numeric('gems-limit','Teto em Gemas',undefined,1,1)}</div>
+      <small>Por unidade. Deixe em branco a moeda que não quer acompanhar.</small>
+      ${numeric('units','Máximo de unidades por simulação',9999999,1,1)}
+      <small>Em branco, simula o lote inteiro. Se várias regras coincidirem, vale o menor teto. O alerta só avisa.</small>
+      <div class="buttons"><button class="action" id="watch">Criar alerta</button><button id="cancel-rule" hidden>Cancelar</button></div>
+      </details><div id="rules"></div>
+    </section>
+    <section id="pane-catalog" hidden>
+      <div class="catalog-heading"><h3>Ofertas vistas em 24 h</h3><button id="catalog-reload">Atualizar</button></div>
+      <small>Leituras locais. Preços por unidade e disponibilidade sujeita a mudança.</small>
+      <div class="fields"><label>Buscar<input id="catalog-name" type="search" placeholder="Espécie ou item"></label>
+        <label>Categoria<select id="category"><option value="">Todas</option>${categories.map(c=>'<option>'+c+'</option>').join('')}</select></label></div>
+      <div class="checks">${check('catalog-shiny','Shiny')}${check('catalog-p5','P5')}</div>
+      <div class="fields">${numeric('catalog-note','Nota mínima',10,0.001)}${check('catalog-mine','Marcados por mim')}</div>
+      <p id="catalog-state" class="market-note" role="status"></p><div id="catalog-list"></div>
+      <div class="buttons"><button id="catalog-prev">Anterior</button><button id="catalog-next">Próxima</button></div>
+    </section>
+    <section id="pane-events" hidden><h3>Últimos avisos</h3><div id="hits"></div>
+      <details><summary>Histórico de tetos</summary><div id="audit"></div></details>
+    </section>
+    <section id="pane-upgrades" hidden></section>
+    <section id="pane-stock" hidden></section></div>`;
+    const host=$('market-radar'),attached=()=>host.isConnected;
+    const picker=marketPicker();
+    let pane,any=false,editing=null,writing=false,audit=[],marked=[],rows=[],page=0,loadToken=0;
+    const number=id=>$(id).value===''?null:$(id).valueAsNumber;
+    const enabled=id=>$(id).checked;
+    const value=(id,v)=>$(id).value=v??'';
+    const money=r=>coins.filter(k=>G.ceilings(r)[k]).map(k=>fmt(G.ceilings(r)[k])+' '+k).join(' · ');
+    function show(k){
+      pane=k;notice('');
+      for(const name of Object.keys(panes)){
+        $('show-'+name).setAttribute('aria-pressed',String(name===k));
+        $('pane-'+name).hidden=name!==k;
+      }
+      $('collection').hidden=k==='stock'||k==='events'||k==='upgrades';
+      if(k==='upgrades'){upgrades.mount($('pane-upgrades'));upgrades.refresh();}
+      if(k==='catalog')loadCatalog();
+      if(k==='stock'&&!$('supply-run'))supplyView();
+      host.closest('.inside').scrollTop=0;
+    }
+    for(const k of Object.keys(panes))$('show-'+k).onclick=()=>show(k);
+    function scope(all){
+      any=all;
+      if(all)$('extra-filters').open=true;
+      $('target-name').hidden=all;
+      $('any-mon').setAttribute('aria-pressed',String(all));
+      $('by-name').setAttribute('aria-pressed',String(!all));
+    }
+    $('by-name').onclick=()=>scope(false);
+    $('any-mon').onclick=()=>scope(true);
+    function edit(r={},existing=false){
+      show('alerts');scope(!!r.anyPokemon);
+      editing=existing?r:null;
+      $('rule-heading').textContent=existing?'Editar alerta':'+ Novo alerta';
+      $('rule-editor').open=!!(existing||r.name||!state().rules.length);
+      const limits=G.ceilings(r);
+      value('name',r.name);value('limit',limits.Coins);value('gems-limit',limits.Gemas);
+      value('units',r.maxUnits);value('note',r.note||'');value('min-iv',r.minIV);value('min-level',r.minLevel);
+      $('shiny').checked=!!r.shiny;$('p5').checked=r.power===5;
+      $('aoe').checked=!!r.aoe;$('zmove').checked=!!r.zMove;$('outside').checked=!!r.excludeOutland;
+      $('extra-filters').open=!!(r.anyPokemon||r.shiny||r.power||r.note||r.minIV||r.aoe||r.zMove||r.excludeOutland||r.minLevel);
+      $('watch').textContent=existing?'Salvar alterações':'Criar alerta';
+      $('cancel-rule').hidden=!existing;
+      if(r.currency&&!existing)$(r.currency==='Gemas'?'gems-limit':'limit').focus();
+    }
+    $('cancel-rule').onclick=()=>edit();
+    function renderRules(){
+      const {rules,paused}=state();
+      const count=rules.filter(r=>!r.paused).length;
+      $('rule-count').textContent=count+' ativa'+(count===1?'':'s')+' · '+rules.length+'/30';
+      $('pause-all').textContent=paused?'Retomar avisos':'Pausar avisos';
+      $('rules').innerHTML=rules.map(r=>`<div class="box">
+        <b>${esc(target(r))}</b><small>${r.paused?'Pausada · ':''}${money(r)}${r.maxUnits?' · até '+fmt(r.maxUnits)+' un.':''}</small>
+        <div class="buttons"><button data-edit>Editar</button><button data-pause>${r.paused?'Retomar':'Pausar'}</button>
+        <button data-test>Testar</button><button data-remove>Excluir</button></div>
+        ${openBuyer&&!r.paused&&!paused&&!r.excludeOutland?'<button class="prepare" data-buy>Preparar compra</button>':''}
+        <div role="status" class="replay"></div></div>`).join('');
+      [...$('rules').children].forEach((card,i)=>{
+        const r=rules[i];
+        const buy=card.querySelector('[data-buy]');
+        if(buy)buy.onclick=()=>openBuyer({mode:'market',rule:r});
+        const test=card.querySelector('[data-test]'),output=card.querySelector('.replay');
+        test.onclick=async()=>{
+          test.disabled=true;output.textContent='Lendo o catálogo…';
+          try{
+            const results=replay(await readListings(),r,rules);
+            output.innerHTML='<small>Últimas 24 h · regra simulada como ativa</small>'+results.map(({currency,count,best})=>
+              '<div class="result">'+currency+' · '+(count?count+(count===1?' oferta':' ofertas'):'nenhuma oferta')+
+              (best?'<small>'+esc(best.name)+' · '+fmt(best.price)+'/un.'+(best.retainedUntil>Date.now()?' · em retenção':'')+
+                (best.total?' · '+fmt(best.units)+' un. por '+fmt(best.total)+' '+currency:'')+'</small>':'')+'</div>').join('');
+          }catch{output.textContent='Falha ao ler os anúncios locais.';}
+          finally{test.disabled=false;}
+        };
+        card.querySelector('[data-edit]').onclick=()=>edit(r,true);
+        card.querySelector('[data-pause]').onclick=()=>write(r,{...r,paused:!r.paused},r.paused?'Retomada':'Pausada');
+        card.querySelector('[data-remove]').onclick=()=>write(r,null,'Excluída');
+      });
+    }
+    function renderEvents(){
+      $('hits').innerHTML=state().log.hits.map(h=>`<div class="box"><b>${esc(h.name)} · ${fmt(h.price)} ${esc(h.currency)}/un.</b>
+        <small>${time(h.at)}${h.retainedUntil>Date.now()?' · em retenção':''} ${esc(h.traits)}</small>
+        ${h.total?'<small>'+fmt(h.units)+' un. · total simulado '+fmt(h.total)+' '+esc(h.currency)+'</small>':''}</div>`).join('')||
+        '<p>Nenhum aviso registrado neste perfil.</p>';
+      $('audit').innerHTML=audit.map(x=>`<p>${esc(x.action)} · ${esc(x.target)}<small>${time(x.at)} · ${esc(x.limits)}</small></p>`).join('')||'<p>Nenhuma alteração registrada.</p>';
+    }
+    async function write(previous,next,action){
+      if(writing)return;
+      writing=true;
+      try{
+        const saved=await db.get([RULES,AUDIT]),rules=saved[RULES]||[];
+        if(!attached())return;
+        const old=JSON.stringify(previous),i=previous?rules.findIndex(r=>JSON.stringify(r)===old):-1;
+        if(previous&&i<0)return notice('A regra mudou em outra aba. Reabra a edição.');
+        if(next){
+          const key=r=>JSON.stringify([G.normalize(r.name),r.shiny||false,r.power||0,r.note||0,r.minIV||0,r.minLevel||0,
+            !!r.aoe,!!r.zMove,!!r.excludeOutland,money(r),r.maxUnits||0]);
+          if(rules.some((r,j)=>i!==j&&key(r)===key(next)))return notice('Essa regra já existe.');
+          if(i<0&&rules.length>=30)return notice('Limite de 30 regras atingido.');
+          rules[i<0?rules.length:i]=next;
+        }else rules.splice(i,1);
+        const entry={at:Date.now(),action,target:target(next||previous),limits:[previous&&money(previous),next&&money(next)].filter(Boolean).filter((x,i,a)=>!i||x!==a[0]).join(' → ')};
+        await db.set({[RULES]:rules,[AUDIT]:[entry,...(saved[AUDIT]||[])].slice(0,100)});
+        if(!attached())return;
+        if(previous===editing)edit();
+        notice(action+' · '+entry.target);
+      }catch{notice('Não foi possível salvar a alteração.');}
+      finally{writing=false;}
+    }
+    $('pause-all').onclick=()=>db.set({[PAUSED]:!state().paused}).catch(()=>notice('Não foi possível alterar os avisos.'));
+    $('watch').onclick=()=>{
+      const r={name:any?'':$('name').value.trim(),anyPokemon:any,shiny:enabled('shiny'),power:enabled('p5')?5:null,
+        note:number('note'),minIV:number('min-iv'),minLevel:number('min-level'),aoe:enabled('aoe'),zMove:enabled('zmove'),
+        excludeOutland:enabled('outside'),ceilings:{Coins:number('limit'),Gemas:number('gems-limit')},
+        maxUnits:number('units'),paused:!!editing?.paused};
+      if(!any&&!r.name)return notice('Escolha um nome ou use Qualquer Pokémon.');
+      if(any&&!G.hasFilter(r))return notice('Escolha pelo menos um filtro de Pokémon.');
+      if($('pane-alerts').querySelector('input:invalid')||!r.ceilings.Coins&&!r.ceilings.Gemas)
+        return notice('Confira os limites e preencha pelo menos um teto por unidade.');
+      write(editing,r,editing?'Regra atualizada':'Alerta salvo');
+    };
+    const listingKey=o=>[o.currency,o.kind,o.listingId].join('/');
+    const unit=(o,c)=>o?fmt(o.price)+' '+c:'—';
+    function renderCatalog(){
+      const list=$('catalog-list'),perPage=6;
+      const filter={name:$('catalog-name').value,category:$('category').value,shiny:enabled('catalog-shiny'),
+        power:enabled('catalog-p5')?5:null,note:number('catalog-note')};
+      const mine=new Set(marked),source=enabled('catalog-mine')?rows.filter(o=>mine.has(listingKey(o))):rows;
+      const groups=G.catalog(source,filter),count=groups.length;
+      page=Math.min(page,Math.max(0,Math.ceil(count/perPage)-1));
+      const first=page*perPage,shown=groups.slice(first,first+perPage);
+      $('catalog-state').textContent=count?(first+1)+'–'+(first+shown.length)+' de '+count+' · por última leitura':
+        'Nenhuma oferta recente com esses filtros.';
+      $('catalog-prev').disabled=!page;$('catalog-next').disabled=first+perPage>=count;
+      const expanded=new Map([...list.querySelectorAll('details[open]')].map(x=>[x.dataset.key,x.dataset]));
+      list.replaceChildren();
+      for(const group of shown){
+        const card=document.createElement('details'),key=group.category+'/'+group.name;
+        card.dataset.key=key;
+        const totalOffers=group.Coins.length+group.Gemas.length;
+        card.innerHTML=`<summary>${esc(group.name)} · ${totalOffers} oferta${totalOffers===1?'':'s'}
+          <small>${coins.map(c=>unit(group[c][0],c)).join(' · ')}</small></summary>
+          <div class="buttons"><button>Preparar alerta</button></div><div class="offers"></div>`;
+        card.querySelector('button').onclick=()=>edit({name:group.name,
+          ceilings:{Coins:group.Coins[0]?.price,Gemas:group.Gemas[0]?.price},shiny:filter.shiny,power:filter.power,note:filter.note});
+        const offers=card.querySelector('.offers');
+        function display(currency,offset=0){
+          const records=group[currency];
+          offset=Math.min(offset,Math.max(0,Math.floor((records.length-1)/5)*5));
+          offers.innerHTML=`<div class="tabs">${coins.map(c=>`<button aria-pressed="${c===currency}">${c} · ${group[c].length}</button>`).join('')}</div>`;
+          [...offers.querySelectorAll('button')].forEach((b,i)=>b.onclick=()=>display(coins[i]));
+          if(!records.length)offers.insertAdjacentHTML('beforeend','<p>Sem ofertas nesta moeda.</p>');
+          for(const o of records.slice(offset,offset+5)){
+            const item=document.createElement('div'),id=listingKey(o);
+            const qty=o.kind==='pokemon'?1:o.quantityKnown===false?null:o.quantity;
+            const total=qty&&Number.isSafeInteger(qty*o.price)?fmt(qty)+' un. · total '+fmt(qty*o.price):'Quantidade desconhecida';
+            item.className='line';
+            item.innerHTML=`<div><b>${unit(o,currency)}/un.</b><small>${o.kind==='pokemon'?esc(G.traits(o.pokemon)):total}</small>
+              <small>${time(o.lastSeenAt)}${o.retainedUntil>Date.now()?' · em retenção':''}</small></div>
+              <button aria-pressed="${mine.has(id)}">${mine.has(id)?'Desmarcar':'Marcar'}</button>`;
+            item.querySelector('button').onclick=()=>{
+              const ids=new Set(marked);
+              if(ids.has(id))ids.delete(id);else ids.add(id);
+              db.set({[MINE]:[...ids].slice(-200)}).catch(()=>notice('Falha ao marcar o anúncio.'));
+            };
+            offers.append(item);
+          }
+          if(records.length>5){
+            const nav=document.createElement('div');nav.className='buttons';
+            nav.innerHTML='<button>Voltar</button><button>Mais ofertas</button>';
+            nav.firstChild.disabled=!offset;nav.lastChild.disabled=offset+5>=records.length;
+            nav.firstChild.onclick=()=>display(currency,offset-5);nav.lastChild.onclick=()=>display(currency,offset+5);
+            offers.append(nav);
+          }
+          if(openBuyer&&records.length){
+            const buy=document.createElement('button');
+            buy.className='prepare';buy.textContent='Preparar compra em '+currency;
+            buy.onclick=()=>openBuyer({mode:'market',currency,offer:{
+              name:group.name,kind:records[0].kind,shiny:filter.shiny,power:filter.power,note:filter.note,
+              ceilings:{[currency]:records[0].price}
+            }});
+            offers.append(buy);
+          }
+          card.dataset.currency=currency;card.dataset.offset=offset;
+        }
+        card.ontoggle=()=>{if(card.open&&!offers.children.length)display(group.Coins.length?'Coins':'Gemas');};
+        list.append(card);
+        const previous=expanded.get(key);
+        if(previous){
+          card.open=true;
+          if(previous.currency)display(previous.currency,Number(previous.offset));
+        }
+      }
+    }
+    async function loadCatalog(){
+      const token=++loadToken;
+      $('catalog-reload').textContent='Atualizar';
+      $('catalog-state').textContent='Lendo anúncios deste perfil…';
+      try{
+        const snapshot=await readListings();
+        if(!attached()||token!==loadToken)return;
+        rows=snapshot;
+        picker.addItems([...new Set(rows.filter(o=>o.kind==='item'&&o.itemName).map(o=>o.itemName))]);
+        renderCatalog();
+      }catch{if(attached()&&token===loadToken)$('catalog-state').textContent='Falha ao ler os anúncios locais.';}
+    }
+    $('pane-catalog').oninput=()=>{page=0;renderCatalog();};
+    $('catalog-reload').onclick=loadCatalog;
+    $('catalog-prev').onclick=()=>{page--;renderCatalog();};
+    $('catalog-next').onclick=()=>{page++;renderCatalog();};
+    async function supplyView(){
+      const saved=await db.get(SUPPLIES).then(x=>x[SUPPLIES]||{}).catch(()=>({}));
+      if(!attached())return;
+      $('pane-stock').innerHTML=`<h3>Simular reposição</h3><p class="intro">Simulação em Coins. Informe o saldo e confira os preços da loja. A reserva é preservada na ordem abaixo.</p>
+        <div class="fields">${numeric('balance','Saldo disponível')}${numeric('reserve','Reserva mínima')}</div>
+        ${equipment.map(([label,options],i)=>`<div class="box">
+          ${check('use-'+i,label)}
+          <div class="fields"><label>Item<select id="item-${i}">${Object.keys(options).map(n=>'<option>'+n+'</option>').join('')}</select></label>
+          ${numeric('price-'+i,'Coins por unidade',undefined,1,1)}
+          ${numeric('min-'+i,'Repor abaixo de')}${numeric('goal-'+i,'Completar até')}${numeric('stock-'+i,'Estoque atual')}</div></div>`).join('')}
+        <div class="buttons"><button id="read-stock">Ler estoque visível</button>
+        <button class="action" id="supply-run">Simular</button></div>
+        <div id="supply-result" role="status"></div><small>Salva as metas neste perfil. Nenhum item será comprado.</small>`;
+      if(coinBalance)value('balance',coinBalance());
+      value('reserve',saved.reserve??0);
+      function read(i){
+        const name=G.normalize($('item-'+i).value);
+        const chip=[...document.querySelectorAll('.auto-chip[title]')].find(c=>c.getClientRects().length&&G.normalize(c.title).split(' —')[0]===name);
+        const text=chip?.querySelector('.q')?.textContent.trim().replace(/\./g,'');
+        value('stock-'+i,text&&/^\d+$/.test(text)?Number(text):null);
+      }
+      equipment.forEach(([,options,item,min,target],i)=>{
+        const r=saved.rows?.[i]||{};
+        value('item-'+i,r.name??item);value('price-'+i,r.price??options[item]);
+        value('min-'+i,r.min??min);value('goal-'+i,r.target??target);
+        $('use-'+i).checked=r.active??(i===0);
+        $('item-'+i).onchange=()=>{value('price-'+i,options[$('item-'+i).value]);read(i);};
+        read(i);
+      });
+      const output=$('supply-result');
+      $('pane-stock').oninput=()=>output.replaceChildren();
+      $('read-stock').onclick=()=>{equipment.forEach((_,i)=>read(i));output.textContent='Confira o estoque. Preencha à mão os valores ausentes.';};
+      $('supply-run').onclick=async()=>{
+        const reserve=number('reserve');
+        const rows=equipment.map((_,i)=>({active:enabled('use-'+i),name:$('item-'+i).value,
+          price:number('price-'+i),min:number('min-'+i),target:number('goal-'+i)}));
+        const active=rows.map((x,i)=>({...x,stock:number('stock-'+i)})).filter(x=>x.active);
+        const result=replenish(active,number('balance'),reserve);
+        if(!result||!active.length){output.textContent='Confira saldo, reserva, itens marcados, estoques e metas.';return;}
+        output.innerHTML=`<div class="result"><b>Custo de ${fmt(result.cost)} Coins · saldo final ${fmt(result.left)}</b>
+          ${result.plan.map(x=>'<small>'+esc(x.name)+' · '+fmt(x.units)+' de '+fmt(x.need)+' un. · '+fmt(x.cost)+' Coins</small>').join('')}</div>`;
+        if(openBuyer){
+          const buy=document.createElement('button');
+          buy.className='prepare';buy.textContent='Usar quantidades na reposição contínua';
+          buy.onclick=()=>openBuyer({mode:'shop',supplies:active.map(({name,min,target})=>({name,min,target}))});
+          output.append(buy);
+        }
+        await db.set({[SUPPLIES]:{reserve,rows}}).catch(()=>notice('Não foi possível salvar as metas.'));
+      };
+    }
+    function collection(on){
+      const label=$('collection');
+      label.textContent=on?'Coleta de anúncios ligada.':'Coleta pausada. Sem novos avisos. ';
+      if(!on&&location.protocol!=='chrome-extension:'){
+        const open=document.createElement('button');
+        open.textContent='Abrir coleta';
+        open.onclick=()=>{if(!PiTools.openTool('feira','collection-tab'))notice('Ative a Feira nos atalhos da extensão.');};
+        label.append(open);
+      }
+    }
+    function changed(changes){
+      if(!attached())return;
+      if(changes[RULES]||changes[PAUSED]){
+        renderRules();
+      }
+      if(changes[AUDIT])audit=changes[AUDIT].newValue||[];
+      if(changes[LOG]||changes[AUDIT])renderEvents();
+      if(changes['feiraLab:global-enabled'])collection(changes['feiraLab:global-enabled'].newValue);
+      if(changes[MINE]){marked=changes[MINE].newValue||[];if(pane==='catalog')renderCatalog();}
+      if(pane==='catalog'&&changes['feira-lab:global:v1:index'])$('catalog-reload').textContent='Atualizar •';
+    }
+    edit();renderRules();renderEvents();
+    db.get([AUDIT,MINE,'feiraLab:global-enabled']).then(d=>{
+      if(!attached())return;
+      audit=d[AUDIT]||[];marked=d[MINE]||[];
+      collection(d['feiraLab:global-enabled']);renderEvents();
+      if(pane==='catalog')renderCatalog();
+    }).catch(()=>notice('Não foi possível carregar as preferências.'));
+    return {edit,show,changed};
+  }
+  return {mount,replenish,replay,equipment,target};
+})();
+if(typeof module!=='undefined')module.exports=globalThis.RotomMarketRadar;
+
+</script>
+<script>
+'use strict';
+
 (async () => {
   const G = globalThis.RotomGuide;
   const db = chrome.storage.local;
-  const PLAN = 'rotom:plan', RULES = 'rotom:rules', LOG = 'rotom:hits';
+  const PLAN = 'rotom:plan', RULES = 'rotom:rules', LOG = 'rotom:hits', PAUSED = 'rotom:radarPaused';
   const standalone = location.protocol === 'chrome-extension:';
   const host = standalone ? document.querySelector('#standalone') : document.createElement('div');
   const root = host.attachShadow({mode:'closed'});
@@ -5968,12 +6943,14 @@ globalThis.RotomSeller=(()=>{
     .replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;");
   const factor = x => '×' + x.toLocaleString('pt-BR',{maximumFractionDigits:2});
   const time = t => new Date(t).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
-  const saved = await db.get([PLAN,RULES,LOG]);
+  const saved = await db.get([PLAN,RULES,LOG,PAUSED]);
   let plan = saved[PLAN] || {pool:[],rivals:[]};
   let rules = saved[RULES] || [], log = saved[LOG] || {seen:[],hits:[]};
+  let radar, upgrades, paused=!!saved[PAUSED];
   let data, names, tab = standalone?'team':'home', timer;
   const save = () => db.set({[PLAN]:plan}).catch(()=>notice('Não foi possível salvar este plano.'));
-  const buttons = {...(standalone?{}:{home:'Início'}),team:'Time',price:'Preços',radar:'Alertas'};
+  const buyer=!standalone&&globalThis.RotomBuyerPanel;
+  const buttons = {...(standalone?{}:{home:'Início'}),team:'Time',price:'Preços',radar:'Radar',...(buyer?{buy:'Compras'}:{})};
   root.innerHTML = `
   <style>${PiTools.css}
     .standalone{position:static;width:100%;max-height:none}
@@ -5995,6 +6972,10 @@ globalThis.RotomSeller=(()=>{
     details{margin:8px 0}summary{font-weight:bold;color:#ffe2a3}
     label{display:block;font-size:12px;color:#f4d7c5}
     .tabs button{font-size:12px;padding:6px 2px}
+    #guide-nav:has(#buy){display:grid;grid-template-columns:1fr .92fr 1.05fr 1fr 1.27fr}
+    #guide-nav:has(#buy) button{min-width:0;padding-inline:1px}
+    #guide-nav:has(#buy) button::before{display:none}
+    #guide-nav #buy:not([aria-pressed=true]){color:#ffdb87}
     .shortcuts{display:grid;gap:6px}
     .shortcut{display:grid;grid-template-columns:30px 1fr 12px;align-items:center;gap:9px;text-align:left;padding:8px 10px}
     .shortcut b{font-size:21px;color:var(--accent)}.shortcut small{display:block;font-size:11px;line-height:1.4;font-weight:500;color:#f0cebe;margin-top:2px}
@@ -6018,7 +6999,7 @@ globalThis.RotomSeller=(()=>{
   <section id="guide" aria-label="Guia do treinador" class="panel ${standalone?'standalone':'hidden'}">
     <div class="head">Guia <small>PokéIdle</small><button id="close" aria-label="Fechar" ${standalone?'hidden':''}>×</button></div>
     <div class="inside">
-      <div class="tabs">${Object.entries(buttons).map(([k,v])=>`<button id="${k}">${v}</button>`).join('')}</div>
+      <div class="tabs" id="guide-nav">${Object.entries(buttons).map(([k,v])=>`<button id="${k}">${v}</button>`).join('')}</div>
       <div id="message" role="status"></div>
       <div id="view">Carregando o guia…</div>
     </div>
@@ -6036,18 +7017,27 @@ globalThis.RotomSeller=(()=>{
     $('toast').hidden=true;
     tab='radar';
     if(!open()) $('toggle').click(); else render();
+    radar?.show('events');
   };
   function badge() {
-    if(!standalone) $('pi-mini').textContent=rules.length ? rules.length+(rules.length===1?' alerta':' alertas') : 'Início';
+    const n=rules.filter(r=>!r.paused).length;
+    if(!standalone){
+      const activity=buyer?.label(),upgrade=upgrades?.label();
+      $('pi-mini').textContent=upgrade&&/^\d+ op/.test(upgrade)?upgrade:activity||upgrade||(paused?'Radar pausado':n?n+(n===1?' alerta':' alertas'):'Início');
+      $('toggle').title=(activity?'Guia · '+activity+' · Abra Compras para parar':'Rotom Desk · Guia do treinador')+
+        (upgrade?' · Upgrades · '+upgrade:'');
+    }
   }
   if(!standalone) PiTools.mount(host,root,'guia','Guia','Rotom Desk · Guia do treinador');
+  if(buyer)buyer.onStatus(badge);
   badge();
   for(const key of Object.keys(buttons)) $(key).onclick=()=>{tab=key;render();};
 
   // Only the isolated collector passes validated, public listing rows here.
   if (!standalone) globalThis.RotomRadar = {
     observe(rows) {
-      if(!rules.length) return;
+      try{upgrades?.observe(rows);}catch{notice('Não foi possível comparar a equipe.');}
+      if(paused||!rules.length) return;
       const {alerts,seen}=G.watch(rows,rules,log.seen);
       if(!alerts.length) return;
       const at=Date.now();
@@ -6063,6 +7053,8 @@ globalThis.RotomSeller=(()=>{
   };
   chrome.storage.onChanged.addListener((changes,area)=>{
     if(area!=='local') return;
+    upgrades?.changed(changes);
+    if(changes[PAUSED]) { paused=!!changes[PAUSED].newValue;badge(); }
     if(changes[RULES]) { rules=changes[RULES].newValue||[]; badge(); }
     if(changes[LOG]) log=changes[LOG].newValue||{seen:[],hits:[]};
     if(changes[PLAN]){
@@ -6074,7 +7066,8 @@ globalThis.RotomSeller=(()=>{
         else notice('O plano mudou em outra aba. Reabra esta seção para atualizar.');
       }
     }
-    if((changes[RULES] || changes[LOG]) && tab==='radar' && open() && $('hits')) renderHits();
+    if(tab==='radar'&&open())radar?.changed(changes);
+    if(tab==='buy'&&open()&&(changes[RULES]||changes[PAUSED]))buyer.changed();
   });
 
   try{
@@ -6085,11 +7078,19 @@ globalThis.RotomSeller=(()=>{
     return;
   }
   const find=name=>names.get(G.normalize(name));
+  if(!standalone&&globalThis.__FeiraLabGlobalCollector&&globalThis.RotomUpgradePanel){
+    upgrades=RotomUpgradePanel.create({db,data,find,fmt,esc,time,readListings,
+      collector:globalThis.__FeiraLabGlobalCollector,onBadge:badge});
+  }
   const selection=key=>plan[key].map(find).filter(Boolean);
-  function render(){
+  function openBuyer(seed){
+    tab='buy';render(seed);
+  }
+  function render(seed){
     if(!data) return;
     notice('');
     for(const key of Object.keys(buttons)) $(key).setAttribute('aria-pressed',String(key===tab));
+    radar=null;
     $('view').replaceChildren();
     root.querySelector('.inside').scrollTop=0;
     if(tab==='home')homeView();
@@ -6097,14 +7098,24 @@ globalThis.RotomSeller=(()=>{
       roster();teamView();
       if($('add-rivals'))$('add-rivals').onclick=()=>{$('roster').open=true;$('rivals').click();$('lookup').focus();};
     }
-    if(tab==='radar') radarView();
+    if(tab==='radar') radar=RotomMarketRadar.mount({
+      $,db,fmt,esc,time,marketPicker,readListings,notice,RULES,LOG,PAUSED,upgrades,openBuyer:buyer?openBuyer:null,
+      coinBalance:buyer?()=>RotomBuyDOM.balance('Coins'):null,
+      state:()=>({rules,log,paused})
+    });
+    if(tab==='buy')buyer.mount($('view'),{
+      state:()=>({rules,paused}),marketPicker,fmt,esc,seed,isPokemon:name=>!!find(name),
+      openRadar:k=>{tab='radar';render();radar.show(k);}
+    });
     if(tab==='price') priceView();
   }
   function homeView(){
     const links=[
-      ['team','guia','Montar time'],['price','coin','Consultar preços'],['radar','feira','Alertas de preço'],
+      ['team','guia','Montar time'],['price','coin','Consultar preços'],['radar','feira','Radar de mercado'],
       ['bolas','ultra','Top Catch'],['feira','feira','Feira virtual'],['pvp','pvp','PvP mensal']
     ];
+    if(buyer)links.splice(2,0,['buy','coin','Compras e reposição']);
+    if(upgrades)links.splice(1,0,['upgrades','pvp','Radar de upgrades']);
     $('view').innerHTML=`<div class="screen" id="trainer">
       <small id="trainer-level"></small><div class="number" id="trainer-name"></div>
       <small id="trainer-tip"></small></div>
@@ -6116,11 +7127,12 @@ globalThis.RotomSeller=(()=>{
       b.className='shortcut';b.type='button';b.id='go-'+key;
       b.innerHTML=PiTools.icon(sprite,28)+'<span>'+label+'<small id="info-'+key+'"></small></span><b aria-hidden="true">›</b>';
       b.onclick=()=>{
+        if(key==='upgrades'){tab='radar';render();radar.show('upgrades');return;}
         if(buttons[key])return $(key).click();
         if(!PiTools.openTool(key,key==='bolas'?'weekly-tab':null))
           notice('Ative esse painel nos ajustes da Rotom para abrir o atalho.');
       };
-      groups[i<3?0:1].append(b);
+      groups[buttons[key]||key==='upgrades'?0:1].append(b);
     }
     refreshHome();
   }
@@ -6140,7 +7152,9 @@ globalThis.RotomSeller=(()=>{
       'Confira o time salvo e os resultados dos seus painéis.');
     set('info-team',plan.pool.length?plan.pool.length+' no elenco · '+plan.rivals.length+' rivais':'Importar equipe ou buscar na Pokédex');
     set('info-price','Avaliar venda em Coins e Gemas');
-    set('info-radar',rules.length?rules.length+' de 30 alertas ativos':'Definir quanto você quer pagar');
+    if(upgrades)set('info-upgrades',upgrades.label()||'Comparar ofertas com a equipe atual');
+    if(buyer)set('info-buy',buyer.active()?buyer.label()+' · Ver andamento ou parar':'Reposição contínua ou compra no RMT');
+    set('info-radar',paused?'Avisos pausados':rules.length?rules.filter(r=>!r.paused).length+' alertas ativos':'Shiny, P5, nota e catálogo por moeda');
     set('info-bolas',(weekly?.score!=null?weekly.score+' / '+(weekly.goal??'—')+' espécies':'Simular rota')+
       (weekly?.stock!=null?' · '+fmt(weekly.stock)+' Ultra':'')+(weekly?.practice?' · treino':''));
     set('info-feira',market?(market.enabled?'':'Pausada · ')+'Resultado '+fmt(market.profit)+' Coins · '+market.inventory+' em estoque':'Abrir carteira simulada');
@@ -6249,19 +7263,6 @@ globalThis.RotomSeller=(()=>{
       <p>O treino usa o mesmo nível e força de golpe para ambos os lados. Velocidade e variação de dano mudam a ordem e o resultado. Alvos da frente caem primeiro. Não simula movimento, equipamentos, passivas, qualidade ou recargas.</p></details>`;
   }
 
-  function renderHits(){
-    $('hits').innerHTML=log.hits.slice(0,8).map(h=>`
-      <div class="line"><div>${esc(h.name)}<small>${time(h.at)}${h.retainedUntil> Date.now()?' · em retenção':''}</small></div>
-      <b>${fmt(h.price)} ${esc(h.currency)}</b></div>`).join('')||'<p>Sem alertas registrados neste perfil.</p>';
-    $('rule-count').textContent='Meus alertas · '+rules.length+'/30';
-    $('rules').innerHTML=rules.map((r,i)=>`
-      <div class="line"><div>${esc(r.name)}${r.shiny?' ✨':''}${r.note?' · nota ≥ '+r.note:''}<small>Até ${fmt(r.limit)} ${esc(r.currency)} por unidade</small></div>
-      <button data-remove="${i}" aria-label="Excluir alerta de ${esc(r.name)}">Excluir</button></div>`).join('');
-    root.querySelectorAll('[data-remove]').forEach(btn=>btn.onclick=()=>{
-      rules.splice(Number(btn.dataset.remove),1);
-      db.set({[RULES]:rules});renderHits();badge();
-    });
-  }
   function filterFields(){
     return `<label>Espécie ou item<input id="name" maxlength="100" placeholder="Buscar Pokémon ou item"></label>
     <div class="market-search">
@@ -6271,8 +7272,7 @@ globalThis.RotomSeller=(()=>{
     </div>
     <label><input id="shiny" type="checkbox"> Somente shiny</label></details>`;
   }
-  function marketPicker(){
-    const input=$('name');
+  function marketPicker(input=$('name')){
     const items=['Leaf Stone','Water Stone','Fire Stone','Earth Stone','Enigma Stone'];
     const picker=RotomPicker.mount(input,data.dex,{items});
     const key='feira-lab:history:v1:index';
@@ -6281,40 +7281,12 @@ globalThis.RotomSeller=(()=>{
       for(const r of records[key]?.recent||[]) if(r.kind==='item' && r.name) items.push(r.name);
       picker.addItems(items);
     }).catch(()=>{});
+    return picker;
   }
   function rule(){
     return {name:$('name').value.trim(),currency:$('currency').value,shiny:$('shiny').checked,note:$('note').valueAsNumber||0};
   }
-  function radarView(){
-    $('view').innerHTML=`<h3>Alerta de preço</h3>
-      <p class="intro">Receba um aviso quando o valor por unidade estiver dentro do seu limite. Nenhuma compra é feita.</p>
-      ${filterFields()}
-      <div class="fields"><label>Teto por unidade<input id="limit" type="number" min="1" required placeholder="2000000"></label>
-      <button class="action" id="watch">Criar alerta</button></div>
-      <p id="collection" class="intro"></p><h3 id="rule-count"></h3><div id="rules"></div>
-      <h3>Ofertas encontradas</h3><div id="hits"></div>
-      <small>O anúncio pode ter saído desde a última leitura.</small>`;
-    marketPicker();
-    db.get('feiraLab:global-enabled').then(d=>{
-      if($('collection')) $('collection').textContent=d['feiraLab:global-enabled']?
-        'Coleta configurada. Mantenha o jogo conectado.':'Para receber avisos, ative a coleta global em Feira → Coleta.';
-    });
-    $('watch').onclick=async()=>{
-      const r={...rule(),limit:$('limit').valueAsNumber};
-      if(!r.name || !$('note').checkValidity() || !Number.isSafeInteger(r.limit) || r.limit<1)
-        return notice('Confira o nome, a nota e o teto por unidade.');
-      if(rules.length>=30) return notice('Limite de 30 regras. Remova uma para continuar.');
-      if(rules.some(x=>JSON.stringify(x)===JSON.stringify(r))) return notice('Essa regra já existe.');
-      await db.set({[RULES]:[...rules,r]});
-      notice('Alerta salvo neste perfil.');
-    };
-    renderHits();
-  }
-
-  async function readMarket(){
-    const collector=globalThis.__FeiraLabGlobalCollector;
-    if(collector) return Promise.all([collector.exportRows(),collector.exportHistoryRows()]);
-    const read=async (prefix,kind,convert)=>{
+  async function readStored(prefix,kind,convert){
       const key=prefix+':index';
       const ids=(await db.get(key))[key]?.ids||[], rows=[];
       for(let i=0;i<ids.length;i+=250){
@@ -6322,10 +7294,14 @@ globalThis.RotomSeller=(()=>{
         rows.push(...Object.values(chunk).map(x=>convert(x)));
       }
       return rows;
-    };
-    const C=globalThis.__FeiraLabMarketProtocol;
-    return Promise.all([read('feira-lab:global:v1','listing',C.normalizeStoredItemRecord),
-      read('feira-lab:history:v1','sale',C.normalizeSale)]);
+  }
+  function readListings(){
+    return globalThis.__FeiraLabGlobalCollector?.exportRows()??
+      readStored('feira-lab:global:v1','listing',__FeiraLabMarketProtocol.normalizeStoredItemRecord);
+  }
+  function readMarket(){
+    return Promise.all([readListings(),globalThis.__FeiraLabGlobalCollector?.exportHistoryRows()??
+      readStored('feira-lab:history:v1','sale',__FeiraLabMarketProtocol.normalizeSale)]);
   }
   function priceView(){
     $('view').innerHTML=`<div class="tabs">
@@ -6366,10 +7342,7 @@ globalThis.RotomSeller=(()=>{
       if(!$('note').checkValidity()){$('extra-filters').open=true;$('note').reportValidity();return;}
       if(!r.name)return notice('Escolha uma espécie ou um item.');
       $('radar').click();
-      $('name').value=r.name;$('currency').value=r.currency;
-      $('note').value=r.note||'';$('shiny').checked=r.shiny;
-      $('extra-filters').open=!!r.note||r.shiny;
-      $('limit').focus();
+      radar.edit(r);
     };
     let last=null;
     function net(){
