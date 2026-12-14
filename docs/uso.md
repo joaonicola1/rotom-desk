@@ -11,7 +11,7 @@
 
 ## Instalar ou atualizar no Hubzy
 
-No Hubzy 2.5, veja [Montar time e torneios](#montar-time-no-hubzy-25), [Farm inteligente e Radar de itens em Gemas](farm-e-itens.md), [Farm, PvP e descartes no radar de upgrades](sniper-hubzy.md#radar-de-upgrades), [Meu mercado e revenda](meu-mercado.md) e [velocidade e histórico do sniper de PvP](sniper-hubzy.md#velocidade-de-detecção).
+No Hubzy 2.6, veja [Gestor de coleção](#gestor-de-coleção), [Montar time e torneios](#montar-time-no-hubzy-25), [Farm inteligente e Radar de itens em Gemas](farm-e-itens.md), [Farm, PvP e descartes no radar de upgrades](sniper-hubzy.md#radar-de-upgrades), [Meu mercado e revenda](meu-mercado.md) e [velocidade e histórico do sniper de PvP](sniper-hubzy.md#velocidade-de-detecção).
 
 1. Extraia o ZIP em uma pasta permanente. No Hubzy, abra **Extensões** e selecione a opção de carregar uma extensão local.
 2. Escolha a pasta que contém o arquivo `manifest.json`. O pacote com compras e piloto é gerado por `python3 scripts/build_hubzy.py`. Extraia o ZIP de sufixo `Hubzy`. A pasta [extension](../extension/) corresponde à edição comum.
@@ -82,6 +82,19 @@ Em **Guia → Time**, escolha **PvP**, **Amador**, **Showdown** ou **Elenco livr
 O Amador ordena os inscritos por PR mensal e trava o time uma hora antes das lutas. O Showdown usa o ranqueado, limita o nível a 150 e tem restrições adicionais. Use um plano específico para comparar o banco de cada edição. Enquanto o jogo indicar que a equipe é herdada, mudanças no ranqueado podem afetar a inscrição.
 
 A posição é provisória antes de fechar a chave. A simulação distribui as posições por espelhamento em uma chave de eliminação dupla com folgas para os primeiros colocados, cruzamentos invertidos na repescagem e final única. O controle de vitória por partida começa em 50% como hipótese. As probabilidades de chegar à final e conquistar o título são condicionais a esse valor, constante em todas as partidas. Elas não são calibradas pela posição, pelo poder ou pelo aproveitamento do PvP. A chave real e os adversários podem diferir.
+
+### Gestor de coleção
+
+1. No Centro Pokémon, abra **Depot** e visite as abas **Depot** e **Coleção** por alguns segundos, sem filtros. A Rotom separa a equipe de farm dos Pokémon guardados. Uma aba vazia confirmada mostra zero. O traço indica que falta a leitura.
+2. No **Sniper de upgrades PvP**, use **Atualizar equipe do PvP**. Em **Torneio**, abra cada inscrição. Repita ao mudar uma formação. Só as edições já abertas entram na análise.
+3. Abra **Guia → Início → Gestor de coleção**. Selecione a origem e a função, ou busque a espécie. **Leituras e proteção** mostra os horários. **Atualizar** lê as fichas visíveis sem viajar nem abrir abas.
+4. Em **Definir plano**, escolha **Proteger**, **Reservar** ou **Planejar evolução**. Volte a **Classificação automática** para retirar a escolha. O plano segue a combinação de espécie, shiny, potência, IV total, qualidade e nota no perfil desse treinador. O nível pode mudar. Alterar esses atributos ou evoluir a espécie pode exigir marcar o plano novamente. Fichas iguais não podem ser separadas com segurança.
+
+O Guia identifica titulares pelo farm, pelo ranqueado e pelas inscrições lidas. Se o nível salvo em uma formação não corresponder a nenhuma ficha atual, todas as cópias daquela espécie ficam protegidas e o Guia indica qual formação conferir. Também preserva planos locais, espécies de formações recentes, exemplares únicos, especiais e com Exp. Share identificado. IV total a partir de 150 ou potência de pelo menos 4 com qualidade a partir de 1,5 sugerem avaliar evolução. Confira se a espécie ainda pode evoluir.
+
+**Saídas** mostra sugestões para revisão manual. Só entra uma duplicata com outra cópia de nota maior, nível, potência, IV total e qualidade iguais ou melhores. A triagem de venda exige nível 50 e nota 3,5. A de descarte exige nota abaixo de 2,5, IV abaixo de 120, potência até 2 e qualidade abaixo de 1,5. Leituras incompletas ou com 24 horas de idade suspendem as sugestões. As regras do jogo, passivas, IVs individuais, formações não lidas e seus planos pessoais ainda precisam ser conferidos.
+
+Ao reconhecer a escolha manual de um Pokémon para anúncio no RMT ou o envio ao Depot, a Rotom pede confirmação. Cancelar interrompe aquele clique. Prosseguir deixa o jogo processar a ação solicitada. O Gestor não cria anúncios nem altera a Auto Venda de capturas. A proteção depende dos controles visíveis reconhecidos e não cobre a venda direta do Depot ao NPC, outras sessões ou ações externas à interface.
 
 ### Minha conta
 
