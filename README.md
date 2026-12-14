@@ -79,6 +79,8 @@ O [normalizador](extension/src/global-market-protocol.js) agora reconhece o mult
 
 **[Radar de upgrades](docs/uso.md#radar-de-upgrades)** compara os anúncios em Coins com os cinco da sua equipe. Mostra quem pode sair, a cobertura por tipo, o saldo após a compra e uma estimativa de revenda quando há vendas comparáveis. No [Hubzy 2.5](docs/sniper-hubzy.md#radar-de-upgrades), alterne entre Farm, PvP e Descartes para conferir o encaixe no time, os motivos de recusa e o preço em relação às vendas recentes.
 
+O **[Relatório diário do Hubzy 2.7](docs/uso.md#relatório-diário)** reúne farm por período, PvP por formação, torneios, oportunidades passadas, sinal do sniper por moeda e a classificação da coleção. Simule um reforço com um orçamento em Coins ou Gemas. Tudo funciona localmente, inclusive com o compartilhamento desligado.
+
 No **[Gestor de coleção do Hubzy 2.6](docs/uso.md#gestor-de-coleção)**, filtre os Pokémon por origem e função. Guarde planos de evolução e reservas por exemplar. O Guia cruza as fichas com as equipes lidas antes de sugerir a revisão de uma duplicata. Nenhum Pokémon é movido, anunciado ou vendido pelo Gestor.
 
 No **[Montar time do Hubzy 2.5](docs/uso.md#montar-time-no-hubzy-25)**, compare o PvP ranqueado com as equipes dos torneios, simule trocas e teste a chance de título para diferentes taxas de vitória por partida. O Showdown usa o limite de nível 150 na avaliação de reforços.
@@ -99,7 +101,7 @@ Para usar o **[piloto opcional do Hubzy](docs/uso.md#piloto-automático-do-hubzy
 
 No Chrome, abra `chrome://extensions`, ative o modo do desenvolvedor e escolha **Carregar sem compactação**. Selecione [extension/](extension/). No Hubzy, carregue a pasta extraída do ZIP de sufixo `Hubzy` para usar o piloto ou as compras opcionais. A pasta [`extension/`](extension/) serve para a versão comum. O arquivo `manifest.json` fica diretamente nessa pasta. O [guia de uso](docs/uso.md) cobre a atualização das versões separadas, a coleta em segundo plano e os controles de simulação.
 
-No macOS, a [integração local com o T3 Code](mcp/README.md) consulta anúncios e vendas da Feira no Hubzy e compara reforços por preço, atributos, poder estimado e cobertura de tipos. O servidor MCP funciona apenas para leitura.
+No macOS, a [integração local com o T3 Code](mcp/README.md) consulta anúncios e vendas da Feira no Hubzy e compara reforços por preço, atributos, poder estimado e cobertura de tipos. O servidor MCP funciona apenas para leitura. Consultas pessoais exigem vínculo com um único treinador no ambiente local do cliente e permissão no Hubzy. A estratégia tem permissão adicional.
 
 ## Testes
 
@@ -114,7 +116,7 @@ Para testar no Google Chrome com um perfil temporário e servidor de jogo simula
 
 Para testar o Radar de upgrades com equipe, ofertas e vendas simuladas, rode `node scripts/test_upgrades.cjs`. O teste verifica a busca com o Guia fechado, a importação do CSV, a persistência após recarga e a separação por treinador.
 
-Com `ROTOM_EXTENSION` apontando para a pasta extraída do Hubzy 2.6, rode `node scripts/test_farm.cjs`. O teste simula batalhas e vendas, confere a troca de treinador e verifica se uma página vazia retira uma oferta antiga do radar em Gemas. Também confere a separação entre Coleção e Depot, a confirmação de ações manuais, os planos de torneio, as chances, o mercado e a largura do Guia em 320 e 1.280 pixels.
+Com `ROTOM_EXTENSION` apontando para a pasta extraída do Hubzy 2.7, rode `node scripts/test_farm.cjs`. O teste simula batalhas e vendas, confere a troca de treinador e verifica se uma página vazia retira uma oferta antiga do radar em Gemas. Também confere a separação entre Coleção e Depot, a confirmação de ações manuais, os planos de torneio, as chances, o mercado e a largura do Guia em 320 e 1.280 pixels.
 
 Para testar o comprador, defina `ROTOM_EXTENSION` com o caminho absoluto do pacote extraído do Hubzy e rode `node scripts/test_buyer.cjs`. O script usa controles fictícios e bloqueia a rede do jogo. Com a pasta `extension/` ele verifica a ausência do comprador.
 

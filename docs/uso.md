@@ -11,7 +11,7 @@
 
 ## Instalar ou atualizar no Hubzy
 
-No Hubzy 2.6, veja [Gestor de coleção](#gestor-de-coleção), [Montar time e torneios](#montar-time-no-hubzy-25), [Farm inteligente e Radar de itens em Gemas](farm-e-itens.md), [Farm, PvP e descartes no radar de upgrades](sniper-hubzy.md#radar-de-upgrades), [Meu mercado e revenda](meu-mercado.md) e [velocidade e histórico do sniper de PvP](sniper-hubzy.md#velocidade-de-detecção).
+No Hubzy 2.7, veja [Relatório diário](#relatório-diário), [Gestor de coleção](#gestor-de-coleção), [Montar time e torneios](#montar-time-no-hubzy-25), [Farm inteligente e Radar de itens em Gemas](farm-e-itens.md), [Farm, PvP e descartes no radar de upgrades](sniper-hubzy.md#radar-de-upgrades), [Meu mercado e revenda](meu-mercado.md) e [velocidade e histórico do sniper de PvP](sniper-hubzy.md#velocidade-de-detecção).
 
 1. Extraia o ZIP em uma pasta permanente. No Hubzy, abra **Extensões** e selecione a opção de carregar uma extensão local.
 2. Escolha a pasta que contém o arquivo `manifest.json`. O pacote com compras e piloto é gerado por `python3 scripts/build_hubzy.py`. Extraia o ZIP de sufixo `Hubzy`. A pasta [extension](../extension/) corresponde à edição comum.
@@ -83,6 +83,18 @@ O Amador ordena os inscritos por PR mensal e trava o time uma hora antes das lut
 
 A posição é provisória antes de fechar a chave. A simulação distribui as posições por espelhamento em uma chave de eliminação dupla com folgas para os primeiros colocados, cruzamentos invertidos na repescagem e final única. O controle de vitória por partida começa em 50% como hipótese. As probabilidades de chegar à final e conquistar o título são condicionais a esse valor, constante em todas as partidas. Elas não são calibradas pela posição, pelo poder ou pelo aproveitamento do PvP. A chave real e os adversários podem diferir.
 
+### Relatório diário
+
+Em **Guia → Início → Relatório diário**, escolha hoje, ontem, a última hora, 8 horas, 24 horas ou um intervalo personalizado dos últimos sete dias. Os horários seguem Brasília. O início entra na consulta, o minuto final fica de fora. O painel atualiza a cada 30 segundos enquanto a simulação está fechada. Use **Atualizar** para refazer a leitura.
+
+- **Farm por hunt** soma XP do treinador e do Pokémon, abates, capturas, drops, Coins e consumo. O tempo medido soma os intervalos válidos e cada intervalo entra no minuto do abate final. Se faltar preço de consumo, o líquido fica indisponível. A série por minuto começa na instalação da v2.7. As médias antigas continuam em Farm inteligente.
+- **PvP** agrupa partidas da janela pelas formações lidas. Um time que saiu e voltou soma os dois períodos. Vitórias, taxa de vitória e PR usam partidas observadas. O painel sinaliza cobertura parcial e separa jogos sem equipe atribuída. Releia o tabuleiro no Sniper depois de cada troca.
+- **Oportunidades passadas** ordena por ganho percentual estimado. A lista considera os últimos 40 avisos com pelo menos dois minutos, sem retenção vigente, e as últimas 20 tentativas registradas. Exclui confirmações enviadas que constam no histórico. Um aviso antigo pode continuar disponível. Não há confirmação de perda ou venda. Registros antigos sem ganho medido ficam no fim.
+- **Estado atual** mostra o sinal do sniper por moeda, as inscrições observadas, a equipe, a Coleção e o Depot. Esses retratos são atuais mesmo ao consultar uma janela passada. O sinal é atualizado aproximadamente a cada 20 segundos e vence em 90 segundos. Após dois minutos sem receber fichas automáticas de uma moeda, o diagnóstico avisa. Leia o Depot, as inscrições e o PvP para atualizar os dados.
+- **Simular investimento** usa o menor entre o orçamento digitado e o saldo da moeda, com saldo lido há menos de 15 minutos. Compara trocas individuais em PvP, Amador, Showdown ou Mundial. Exige cinco titulares lidos há menos de 24 horas, uma equipe ainda editável e ofertas abertas vistas há menos de 15 minutos. O cálculo prioriza o maior ganho de poder preservando a cobertura anterior e o número de atacantes à distância. Passivas, mudanças de preço e vendas recentes podem mudar o resultado. A simulação não altera contas, anúncios, planos ou limites de compra.
+
+O painel local funciona sem IA. Para uma consulta opcional, veja [vínculo e permissões por treinador](../mcp/README.md#resumo-pessoal-opcional).
+
 ### Gestor de coleção
 
 1. No Centro Pokémon, abra **Depot** e visite as abas **Depot** e **Coleção** por alguns segundos, sem filtros. A Rotom separa a equipe de farm dos Pokémon guardados. Uma aba vazia confirmada mostra zero. O traço indica que falta a leitura.
@@ -103,7 +115,7 @@ No Hubzy 2.5, abra **Guia → Início → Minha conta**. A extensão registra o 
 - Para registrar a **Mochila** ou o **Depósito**, abra cada tela no jogo por alguns segundos. Confira a data da leitura. O inventário é parcial e o mesmo consumível pode aparecer na mochila e no consumo. Para ver os anúncios, use **Ler meu RMT** em **Meu mercado**. Os preços brutos ficam fora do saldo.
 - Após salvar uma formação no jogo, use **Atualizar equipe do PvP** no Sniper. A leitura dos cinco inicia a medição. Repetir a leitura com os mesmos exemplares mantém o período. A troca de um exemplar inicia outro período, mesmo se a espécie for igual. Salve também a referência de avisos do Sniper.
 - O painel conta vitórias, derrotas e variação de PR nas partidas disponíveis na semana. A atribuição por horário é estimada. O histórico pode ter lacunas e não confirma o time de cada partida. Confira a coleta em **PvP mensal**.
-- O controle de [compartilhamento com IA](../mcp/README.md) começa desligado por treinador. Ele dá acesso ao resumo pessoal para clientes conectados ao servidor MCP local. Desmarque para impedir novas consultas.
+- O controle de [compartilhamento com IA](../mcp/README.md) começa desligado por treinador. O cliente precisa estar vinculado ao treinador no servidor local. O relatório estratégico exige uma segunda permissão. Desmarcar o resumo desativa ambas.
 
 ## Compras automáticas no Hubzy
 

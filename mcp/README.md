@@ -14,6 +14,8 @@ Este servidor MCP local consulta os registros da **Feira** no Hubzy para macOS. 
 
 | Pergunta | Ferramenta |
 | --- | --- |
+| Quanto rendeu a madrugada? | `rotom_estrategia` com `area` igual a `farm`, `de` e `ate` |
+| Quais duplicatas posso avaliar para venda? | `rotom_estrategia` com `area` igual a `colecao` e `funcao` igual a `sale` |
 | Como está minha formação desde a última leitura? | `rotom_conta` com `area` igual a `pvp` |
 | Quando a Feira atualizou a base? | `rotom_status` |
 | Quais Lucario custam até 90 milhões de Coins? | `rotom_ofertas` |
@@ -40,15 +42,35 @@ A partir do Hubzy 2.2, quando há uma leitura mais nova do item em Gemas, `rotom
 
 ## Resumo pessoal opcional
 
-A partir do Hubzy 2.4, habilite **Guia → Minha conta → Compartilhar resumo com IA via MCP** somente para os treinadores desejados. A opção começa desligada. Informe o nome exato, incluindo maiúsculas. Não há busca de contas. Cada nova consulta verifica a preferência antes de ler os demais dados pessoais. As consultas anteriores de mercado continuam independentes.
+Cada pessoa usa sua instalação do Hubzy e seu próprio processo MCP local. Na versão 1.1 do servidor, as ferramentas pessoais exigem o nome exato do treinador na variável **ROTOM_TRAINER** do processo. Configure essa variável apenas no cliente autorizado e em um ambiente privado. Se houver mais de uma partição nesta máquina, selecione também **ROTOM_PARTITION**. Um cliente sem vínculo só consulta o mercado. O argumento opcional `treinador` serve para conferir o vínculo. Informar outro nome falha antes da leitura dos arquivos.
+
+1. Em **Guia → Minha conta**, marque **Compartilhar resumo com IA via MCP** para permitir `rotom_conta`.
+2. Para permitir `rotom_estrategia`, marque também **Compartilhar também o relatório estratégico**. A autorização antiga do resumo não libera a estratégia. As duas opções começam desligadas. Desmarcar o resumo desliga ambas.
+3. Após atualizar o servidor, reinicie as conexões MCP antigas. As permissões são conferidas a cada nova consulta. Os dados ficam no perfil local. O nome configurado delimita um processo e não é uma senha. Clientes que usam a mesma configuração autorizada podem consultar o mesmo treinador. Use usuários do sistema separados em computadores compartilhados. Não exponha o servidor em rede nem compartilhe o processo entre pessoas.
+
+Exemplos locais com o nome fictício Exemplo e uma conexão de leitura já autorizada.
 
 ```sh
-node mcp/query.cjs rotom_conta '{"treinador":"Exemplo","area":"resumo"}'
+ROTOM_TRAINER=Exemplo node mcp/query.cjs rotom_conta '{"area":"resumo"}'
+ROTOM_TRAINER=Exemplo node mcp/query.cjs rotom_estrategia '{"area":"diario"}'
+ROTOM_TRAINER=Exemplo node mcp/query.cjs rotom_estrategia '{"area":"colecao","funcao":"project"}'
+ROTOM_TRAINER=Exemplo node mcp/query.cjs rotom_estrategia '{"area":"investimento","modo":"pvp","moeda":"Coins","orcamento":100000000}'
 ```
 
 - `resumo` apresenta o último saldo, a formação mais recente, a farm, o sniper e sugestões. `patrimonio` detalha as leituras parciais, o histórico de saldos, estoques e anúncios brutos. Os horários de `rotom_conta` são milissegundos Unix.
 - `pvp` estima os resultados da semana desde a leitura de cada formação pelo Sniper. `farm` lista até 12 medições e a hunt com melhor equilíbrio em condições comparáveis. `sniper` mostra os limites e até 40 alertas sem autorização aplicável. Uma oferta pode já ter saído.
 - O resumo omite tokens, IDs dos Pokémon, contrapartes e mensagens do jogo. O servidor é local e de leitura. Cada cliente pode enviar os dados consultados ao provedor de IA. Desmarcar o controle bloqueia novas consultas sem apagar as respostas já recebidas.
+
+### Relatório estratégico
+
+A ferramenta `rotom_estrategia` compartilha o cálculo do [relatório do Hubzy](../docs/uso.md#relatório-diário). Os horários são milissegundos Unix. O padrão cobre o dia atual em Brasília. Aceita `de` inclusivo e `ate` exclusivo, em minutos inteiros nos últimos sete dias. Omitir o fim consulta até agora. Só farm, partidas e oportunidades são filtrados por período.
+
+- `diario` reúne os resumos, três oportunidades e sugestões. Informe um orçamento para incluir a simulação.
+- `farm` soma os intervalos registrados desde a versão 2.7 e separa as condições da hunt.
+- `times` mostra resultados estimados por formação, equipe atual, planos e inscrições lidas.
+- `colecao` permite filtrar por `nome` e `funcao` entre `active`, `reserve`, `project`, `hold`, `review`, `sale` e `discard`. Use `inicio` e `limite` para paginar. São indicações para revisão.
+- `sniper` detalha o sinal e a última leitura por moeda. `oportunidades` ordena por ganho os avisos antigos e as tentativas sem confirmação enviada.
+- `investimento` exige `orcamento` inteiro positivo. Escolha `Coins` ou `Gemas` em `moeda` e `pvp`, `amador`, `showdown` ou `mundial` em `modo`. Simula alternativas individuais, sem emitir ordens ou alterar a autorização do sniper.
 
 ## Limitações e privacidade
 
