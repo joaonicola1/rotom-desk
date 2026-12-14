@@ -11,7 +11,7 @@
 
 ## Instalar ou atualizar no Hubzy
 
-No Hubzy 3.0, comece pela [Central de comando](#central-de-comando). Veja também [Evolução e competição](#evolução-e-competição), [Economia e patrimônio](#economia-e-patrimônio), [Relatório diário](#relatório-diário), [Gestor de coleção](#gestor-de-coleção), [Montar time e torneios](#montar-time-no-hubzy-25), [Farm inteligente e Radar de itens em Gemas](farm-e-itens.md), [Farm, PvP e descartes no radar de upgrades](sniper-hubzy.md#radar-de-upgrades), [Meu mercado e revenda](meu-mercado.md) e [velocidade e histórico do sniper de PvP](sniper-hubzy.md#velocidade-de-detecção).
+No Hubzy 3.1, veja também a [Feira real em Coins](#feira-real-em-coins). Comece pela [Central de comando](#central-de-comando). Veja também [Evolução e competição](#evolução-e-competição), [Economia e patrimônio](#economia-e-patrimônio), [Relatório diário](#relatório-diário), [Gestor de coleção](#gestor-de-coleção), [Montar time e torneios](#montar-time-no-hubzy-25), [Farm inteligente e Radar de itens em Gemas](farm-e-itens.md), [Farm, PvP e descartes no radar de upgrades](sniper-hubzy.md#radar-de-upgrades), [Meu mercado e revenda](meu-mercado.md) e [velocidade e histórico do sniper de PvP](sniper-hubzy.md#velocidade-de-detecção).
 
 1. Extraia o ZIP em uma pasta permanente. No Hubzy, abra **Extensões** e selecione a opção de carregar uma extensão local.
 2. Escolha a pasta que contém o arquivo `manifest.json`. O pacote com compras e piloto é gerado por `python3 scripts/build_hubzy.py`. Extraia o ZIP de sufixo `Hubzy`. A pasta [extension](../extension/) corresponde à edição comum.
@@ -104,6 +104,15 @@ Informe os gastos com pedra e demais custos da evolução em Coins. Confira os s
 **Partidas** usa as consultas já feitas pelo painel de PvP. Agrupa por quinteto de espécies e mostra vitórias, derrotas, saldo de PR, adversários e tipos de golpe com maior dano recebido nas derrotas. Não há garantia de cobertura de todas as partidas. Sem quintetos confirmados, aparecem as estimativas diárias baseadas na leitura do tabuleiro.
 
 Em **Torneios**, confira a formação e os reservas em cada modalidade que você abriu. O Guia prioriza uma troca sem compra e só mostra uma oferta se o ganho de poder superar o da troca. Considera as regras de cada modalidade e filtra trocas que reduzam cobertura ou o número de atacantes à distância. Os limites do sniper, quando disponíveis, servem para a pesquisa. O painel não faz pedidos, alterações ou inscrições.
+
+### Feira real em Coins
+
+No **Guia → Início → Feira real em Coins** do Hubzy, escolha o limite e as categorias. A compra começa desligada. O teste permite uma tentativa de até 300 mil ou 1 milhão de Coins ou um limite total de 5 milhões com até 1 milhão por lote. Confira o treinador e os valores antes de autorizar. O RMT pode concluir a compra imediatamente. Para encerrar, use **Desligar Feira real** no mesmo painel.
+
+- A autorização persiste para o mesmo treinador após recarregar. A Feira exige jogo visível e conectado, Radar, coleta e histórico ativos. Usa somente novas leituras em Coins e espera os menus ficarem livres. A simulação, a reposição e o sniper de PvP têm controles próprios.
+- O cálculo exige pelo menos 15% de ganho estimado após comissão e um dia de pensão para Pokémon, com giro e confiança médios ou altos. A extensão verifica o lote inteiro, o preço, a moeda e o vendedor na vitrine. Para Pokémon também exige ficha verificável e poder compatível. Não usa Gemas.
+- O teto vale para gastos com compras nesta rodada. O jogo não bloqueia o dinheiro antecipadamente. O limite disponível diminui antes da confirmação e não aumenta com revendas. Uma tentativa interrompida pode bloquear a autorização para evitar repetições. Confira a entrega no jogo antes de anunciar. A pensão e a comissão da futura revenda não fazem parte do orçamento de compra.
+- **A revenda é manual.** O preço sugerido é por unidade. Confira o mercado e a pensão antes de publicar. Um pedido enviado não comprova a entrega ou o lucro. Não há garantia de liquidez.
 
 ### Economia e patrimônio
 
