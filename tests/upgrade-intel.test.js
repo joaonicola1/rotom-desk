@@ -80,3 +80,22 @@ test('grade requires matching sales, enough confidence and a suitable team',()=>
     assert.equal(I.advice(300,v).grade,'Interessante');
   }
 });
+
+test('PvP filters, sales and price references stay in the observed currency',()=>{
+  const config={...c,gemLimit:30},wallet={gems:35};
+  const gem={...offer,listingId:'202',currency:'Gemas',price:25};
+  const both=analyze([gem,offer],wallet,config);
+  assert.deepEqual(both.good.map(h=>h.currency),['Coins','Gemas']);
+  assert.deepEqual(analyze([gem],wallet,c),empty);
+  assert.deepEqual(analyze([gem],{},config),empty);
+  assert.deepEqual(analyze([{...gem,price:36}],wallet,config).excluded[0].blocked,['limit','balance']);
+  const sales=['Gemas','Coins'].flatMap(currency=>Array.from({length:7},(_,i)=>({
+    kind:'pokemon',currency,at:env.now-(i+1)*60000,quantity:1,pokemon,
+    saleId:currency+i,unitPrice:currency==='Gemas'?40:24000000})));
+  assert.equal(U.report(pokemon,sales,env.now,'Gemas').reference,40);
+  assert.equal(U.report(pokemon,sales,env.now).reference,24000000);
+  const sold=U.indexSales([{...gem,at:env.now-100,unitPrice:25}],env.now);
+  const seen=env.now-500;
+  const result=analyze([{...gem,lastSeenAt:seen},{...offer,lastSeenAt:seen,price:25}],wallet,config,sold);
+  assert.deepEqual(result.good.map(h=>h.currency),['Coins']);
+});

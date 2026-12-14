@@ -57,7 +57,7 @@ globalThis.RotomUpgrades=(()=>{
     const current=G.coverage(team.map(x=>x.dex),matrix);
     const cache=new Map(), latest=new Map();
     for(const row of rows){
-      if(!row?.listingId||row.currency!=='Coins'||row.kind!=='pokemon'||
+      if(!row?.listingId||row.currency!=='Coins'||row.kind!=='pokemon'||row.own||row.auction||
         !Number.isFinite(row.lastSeenAt)||row.lastSeenAt>now||now-row.lastSeenAt>=windowMs)continue;
       const prev=latest.get(String(row.listingId));
       if(!prev||prev.lastSeenAt<=row.lastSeenAt)latest.set(String(row.listingId),row);
@@ -102,13 +102,14 @@ globalThis.RotomUpgrades=(()=>{
     return b.gain-a.gain||a.minus.length+a.unsafe.length-b.minus.length-b.unsafe.length||
       a.price-b.price||b.p.note-a.p.note||b.levels-a.levels||b.at-a.at||a.name.localeCompare(b.name);
   }
-  function report(p,sales,now=Date.now()){
+  function report(p,sales,now=Date.now(),currency='Coins'){
+    if(!['Coins','Gemas'].includes(currency))return {error:true};
     const name=p.species||p.name;
     if(!name||![p.level,p.power,p.note,p.ivTotal,p.quality].every(n=>Number.isFinite(n)&&n>0))
       return {count:0,incomplete:true};
-    const r=V.evaluate({...p,kind:'pokemon',name},sales,[],now).Coins;
+    const r=V.evaluate({...p,kind:'pokemon',name},sales,[],now)[currency];
     const reference=r.prices?.[1]??null;
-    const net=reference?V.proceeds({price:reference,currency:'Coins',kind:'pokemon',days:1}).liquid:null;
+    const net=reference?V.proceeds({price:reference,currency,kind:'pokemon',days:1}).liquid:null;
     return {count:r.count,reference,net,last:r.last,confidence:r.confidence,example:r.examples[0]?.unitPrice};
   }
   // The native export uses semicolons and local dates rounded to the minute.

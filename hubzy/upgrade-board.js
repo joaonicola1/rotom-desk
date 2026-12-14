@@ -9,14 +9,15 @@ globalThis.RotomUpgradeBoard=(()=>{
     const gain=h=>h.delta===null?'Sem estimativa':(h.delta>0?'+':'')+pct(h.delta*100/h.base);
     const colors={'Excelente':'#9becb8','Interessante':'#9ce0fd','Caro':'#ffcd81','Dispensável':'#ffc2bb'};
     const labels={farm:'Farm',good:'PvP',excluded:'Descartes'};
-    let mode='farm',host,config,level,balance,shown=6,prev='',redraw;
+    let mode='farm',unit='Coins',host,config,context,shown=6,prev='',redraw;
     let data={good:[],excluded:[]};
     const el=k=>host.querySelector('#up-'+k);
     function reset(){
-      data={good:[],excluded:[]};config=null;prev='';mode='farm';shown=6;
+      data={good:[],excluded:[]};config=null;prev='';mode='farm';unit='Coins';shown=6;
     }
     function scan(rows,sales,profile,env){
-      config=profile;level=env.level;balance=env.balance;
+      config=profile;context=env;
+      if(!profile?.gemLimit)unit='Coins';
       data=I.analyze(rows,sales,config,{...env,matrix,find,estimate});
     }
     function select(key){
@@ -26,6 +27,7 @@ globalThis.RotomUpgradeBoard=(()=>{
     const guidance='<small>Só com confiança média ou alta a mediana influencia a nota. Excelente exige desconto de pelo menos 10% e nenhum risco identificado. Caro indica mais de 10% acima ou valor fora do orçamento. Sem referência confiável, Interessante indica apenas que a troca passa nos filtros.</small>';
     const html=`<style>
       #pane-upgrades .ui-nav{display:grid;grid-template-columns:1fr 1fr 1.5fr;gap:4px;margin:9px 0}
+      #pane-upgrades #up-units{grid-template-columns:1fr 1fr}
       #pane-upgrades .ui-nav button{min-width:0;padding:7px 1px;color:#ffe6c5;font-size:12px;line-height:1.4}
       #pane-upgrades .ui-nav button[aria-pressed=true]{background:#ffda89;color:#311d25;text-shadow:none;border-color:#ffe098;box-shadow:none}
       #pane-upgrades .ui-nav button::before{display:none}
@@ -46,6 +48,9 @@ globalThis.RotomUpgradeBoard=(()=>{
     <div id="up-arena" hidden>
       <div class="ui-head"><b>Formação salva do PvP</b><button id="up-sniper">Abrir sniper</button></div>
       <small id="up-lineup"></small><small id="up-rules"></small>
+      <nav class="ui-nav" id="up-units" aria-label="Moeda das ofertas" hidden>
+        <button id="up-Coins"></button><button id="up-Gemas"></button>
+      </nav>
       <div id="up-options"></div><button id="up-more" hidden>Mostrar mais</button>
       <details><summary>Como ler esta análise</summary>
         <small>Simulação com as vagas e os filtros salvos. Uma leitura com 2 minutos ou mais só serve para análise. A disponibilidade e o poder precisam de confirmação no jogo.</small>
@@ -57,14 +62,15 @@ globalThis.RotomUpgradeBoard=(()=>{
     function mount(node,refresh){
       host=node;prev='';redraw=refresh;
       for(const key of Object.keys(labels))el('tab-'+key).onclick=()=>select(key);
+      for(const key of ['Coins','Gemas'])el(key).onclick=()=>{unit=key;shown=6;redraw();};
       el('sniper').onclick=openSniper;
       el('more').onclick=()=>{shown+=6;redraw();};
     }
-    function price(p,n,flags){
-      const v=report(p),{grade,delta}=I.advice(n,v,flags);
+    function price(p,n,flags,currency='Coins'){
+      const v=report(p,currency),{grade,delta}=I.advice(n,v,flags);
       const relative=delta===0?'na mediana':pct(Math.abs(delta)*100)+(delta<0?' abaixo':' acima');
       const reference=v?.reference?
-        `Mediana de ${fmt(v.reference)} Coins · ${relative} · ${fmt(v.count)} vendas · confiança ${v.confidence}`:
+        `Mediana de ${fmt(v.reference)} ${currency} · ${relative} · ${fmt(v.count)} vendas · confiança ${v.confidence}`:
         v?.incomplete?'Ficha parcial. Sem preço de referência.':v?.error?'Histórico indisponível.':!v?'Consultando preços…':
         `Sem preço de referência · ${v.count===1?'1 comparável':fmt(v.count)+' comparáveis'}`;
       return `<div class="ui-note"><span class="ui-chip" style="color:${colors[grade]}">${grade}</span><small>${esc(reference)}</small></div>`;
@@ -89,7 +95,7 @@ globalThis.RotomUpgradeBoard=(()=>{
       const risk=h.reach<h.oldReach||h.duplicateTypes.length>0||age>=S.lifetime;
       const why=reasons(h,false);
       return `<article data-up-id="${esc(h.listingId)}">
-        <div class="up-row"><strong>${esc(h.name)}</strong><b>${fmt(h.price)} Coins</b></div>
+        <div class="up-row"><strong>${esc(h.name)}</strong><b>${fmt(h.price)} ${h.currency}</b></div>
         <small>${esc(G.traits(h.pokemon))} · ${mins?'há '+fmt(mins)+' min':'agora'}</small>
         <div class="up-swap">${gain(h)} · no lugar de ${esc(h.out.name)}</div>
         <small>Ataque ${h.after.attack.length}/18 · Defesa ${h.after.safe.length}/18 · Alcance ${h.oldReach} → ${h.reach}</small>
@@ -97,7 +103,7 @@ globalThis.RotomUpgradeBoard=(()=>{
         ${h.minus.length?`<small class="ui-loss">Perde vantagem contra ${esc(h.minus.join(', '))}.</small>`:''}
         ${h.unsafe.length?`<small class="ui-loss">Perde resistência a ${esc(h.unsafe.join(', '))}.</small>`:''}
         ${h.duplicateTypes.length?`<small>Repete os tipos de ${esc(h.duplicateTypes.join(', '))}.</small>`:''}
-        ${price(h.pokemon,h.price,{blocked:h.blocked,risk})}
+        ${price(h.pokemon,h.price,{blocked:h.blocked,risk},h.currency)}
         <details><summary>${retention} · Ver comparação</summary>
           <small>${esc(time(h.at))} · #${esc(h.listingId)}${h.manual?' · RMT manual':''}</small>
           ${h.pvp?`<small>Poder PvP estimado ${fmt(h.pvp)} · Time ${fmt(h.base)} → ${fmt(h.base+h.delta)}</small>`:''}
@@ -115,9 +121,14 @@ globalThis.RotomUpgradeBoard=(()=>{
       if(mode==='farm')return;
       const c=config;
       put('lineup',c?c.team.map(x=>x.name).join(' · '):'Ative os avisos no sniper para comparar a formação do PvP.');
-      put('rules',c?`Até ${fmt(c.limit)} Coins · +${c.gain}% · ataque e defesa 18/18 · ${c.team.filter(t=>c.slots.includes(t.id)).map(t=>t.name).join(' ou ')}`:'');
-      const rows=data[mode],list=el('options');
-      const blank=!c?'':!level||!balance?'Aguardando nível e saldo.':
+      put('rules',c?`Até ${fmt(S.cap(c,unit))} ${unit} · +${c.gain}% · ataque e defesa 18/18 · ${c.team.filter(t=>c.slots.includes(t.id)).map(t=>t.name).join(' ou ')}`:'');
+      el('units').hidden=!c?.gemLimit;
+      for(const key of S.units(c)){
+        el(key).setAttribute('aria-pressed',String(key===unit));
+        put(key,key+' '+data[mode].filter(h=>h.currency===key).length);
+      }
+      const rows=data[mode].filter(h=>h.currency===unit),list=el('options');
+      const blank=!c?'':!context.level||!S.funds(context,unit)?'Aguardando nível e saldo em '+unit+'.':
         mode==='good'?'Nenhuma oferta da última hora passou nos filtros do PvP.':'Sem descartes relevantes na última hora.';
       const content=rows.length?rows.slice(0,shown).map(card).join(''):`<p class="intro">${blank}</p>`;
       el('more').hidden=rows.length<=shown;

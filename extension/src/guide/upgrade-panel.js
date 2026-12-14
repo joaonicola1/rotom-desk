@@ -17,7 +17,7 @@ globalThis.RotomUpgradePanel=(()=>{
   }
   function create({db,data,find,fmt,esc,time,readListings,collector,onBadge,profile,monitor,openSniper}){
     let nick='',settings={...U.defaults},generation=0,pending=false,ready=false,error='';
-    let host,team=[],level,balance,result={results:[]},fingerprint='',hydrated=false,lastScan=0;
+    let host,team=[],level,balance,gems,result={results:[]},fingerprint='',hydrated=false,lastScan=0;
     let archive=null,lastHistory=-1,salesRead=false,salesError=false;
     const bySpecies=new Map();
     const board=globalThis.RotomUpgradeBoard?.create({fmt,esc,time,find,matrix:data.matrix,openSniper,report});
@@ -39,14 +39,16 @@ globalThis.RotomUpgradePanel=(()=>{
       team=U.lineup(RotomSeller.owned(data.dex).filter(x=>x.source==='Equipe'),find);
       level=trainerLevel();
       balance=integer(read('#tr-gold'));
+      if(board)gems=integer(read('#tr-gemas'));
     };
+    const supported=r=>r?.kind==='pokemon'&&(r.currency==='Coins'||board&&r.currency==='Gemas');
     function ingest(rows,stamp,manual=false){
       const now=Date.now();
       for(const row of rows){
-        if(row?.kind!=='pokemon'||row.currency!=='Coins'||!row.listingId)continue;
+        if(!supported(row)||!row.listingId)continue;
         const key=String(row.listingId),seen=stamp??row.lastSeenAt;
         if(!Number.isFinite(seen)||seen>now||now-seen>=U.TTL||recent.get(key)?.lastSeenAt>seen)continue;
-        recent.set(key,{listingId:key,kind:'pokemon',currency:'Coins',pokemon:row.pokemon,
+        recent.set(key,{listingId:key,kind:'pokemon',currency:row.currency,pokemon:row.pokemon,
           observedState:row.observedState,retainedUntil:row.retainedUntil,lastSeenAt:seen,
           price:row.lastPrice??row.price,quantity:row.quantity,own:row.own,auction:row.auction,manual});
       }
@@ -58,7 +60,7 @@ globalThis.RotomUpgradePanel=(()=>{
       for(const [id,row] of recent)if(now-row.lastSeenAt>=U.TTL)recent.delete(id);
       for(const [key,at] of sales)if(now-at>=U.TTL)sales.delete(key);
       result=U.scan({rows:settings.enabled?recent.values():[],sales,settings,team,level,balance,find,matrix:data.matrix,now});
-      if(board&&visible())board.scan(recent.values(),sales,profile(),{now,nick,level,balance});
+      if(board&&visible())board.scan(recent.values(),sales,profile(),{now,nick,level,balance,gems});
       lastScan=now;
       signal();
     }
@@ -91,7 +93,8 @@ globalThis.RotomUpgradePanel=(()=>{
         if(n!==generation)return;
         if(csv!==archive)return;
         bySpecies.clear();
-        for(const row of list){
+        const historyRows=board?list.concat(rows.filter(r=>r.kind==='pokemon'&&r.currency==='Gemas')):list;
+        for(const row of historyRows){
           const name=G.normalize(G.label(row));
           if(!bySpecies.has(name))bySpecies.set(name,[]);
           bySpecies.get(name).push(row);
@@ -105,7 +108,7 @@ globalThis.RotomUpgradePanel=(()=>{
       if(name===nick&&ready)return;
       const n=++generation;
       nick=name;ready=false;settings={...U.defaults};pending=false;team=[];resetMarket();
-      result={results:[]};lastHistory=-1;salesRead=false;salesError=false;bySpecies.clear();board?.reset();archive=null;balance=level=null;error='';
+      result={results:[]};lastHistory=-1;salesRead=false;salesError=false;bySpecies.clear();board?.reset();archive=null;gems=balance=level=null;error='';
       if(host?.isConnected)mount(host);
       onBadge();
       if(!name)return;
@@ -120,7 +123,7 @@ globalThis.RotomUpgradePanel=(()=>{
     }
     function observe(rows,manual=false){
       if(!ready||!nick||account()!==nick||!tracking()||!status().enabled||
-        !rows.some(r=>r?.currency==='Coins'&&r.kind==='pokemon'))return;
+        !rows.some(supported))return;
       ingest(rows,Date.now(),manual);scan();
       if(visible())void history();
     }
@@ -130,7 +133,7 @@ globalThis.RotomUpgradePanel=(()=>{
         const batch=[];
         for(const [key,change] of Object.entries(changes)){
           const row=change.newValue;
-          if(key.startsWith('feira-lab:history:v1:sale:')&&row?.kind==='pokemon'&&row.currency==='Coins')batch.push(row);
+          if(key.startsWith('feira-lab:history:v1:sale:')&&supported(row))batch.push(row);
         }
         if(batch.length){U.indexSales(batch,Date.now(),U.TTL,sales);scan();}
       }
@@ -205,10 +208,10 @@ globalThis.RotomUpgradePanel=(()=>{
         draw();void history();
       }catch{if(n===generation)showError('Confira o CSV do jogo. Use a tabela de Pokémon em Coins dos últimos 14 dias.');}
     }
-    function report(p){
+    function report(p,currency='Coins'){
       if(salesError)return {error:true};
       if(lastHistory<0)return null;
-      return U.report(p,bySpecies.get(G.normalize(p.species||p.name))||[]);
+      return U.report(p,bySpecies.get(G.normalize(p.species||p.name))||[],Date.now(),currency);
     }
     function valuation(p,sell){
       const v=report(p);
@@ -249,7 +252,8 @@ globalThis.RotomUpgradePanel=(()=>{
       put('name',nick&&ready?nick+(level?' · Nv. '+fmt(level):''):'Aguardando treinador');
       put('status',pending?'Salvando…':ok?'Ligado':running?'Coleta pausada':'Desligado');
       el('status').classList.toggle('up-live',!!ok);
-      put('wallet',Number.isSafeInteger(balance)&&ready?fmt(balance)+' Coins disponíveis':'Aguardando saldo');
+      const wallet=Number.isSafeInteger(balance)&&ready?fmt(balance)+' Coins disponíveis':'Aguardando saldo';
+      put('wallet',board&&profile()?.gemLimit&&Number.isSafeInteger(gems)?wallet+' · '+fmt(gems)+' Gemas':wallet);
       put('warn',error||result.warning||seedError);
       put('start',ok?'Desligar radar':running?'Retomar radar e coleta':'Ativar radar e coleta');
       el('start').disabled=!ready||pending||(!running&&!!result.warning);

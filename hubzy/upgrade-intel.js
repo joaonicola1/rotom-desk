@@ -26,7 +26,7 @@ globalThis.RotomUpgradeIntel=(()=>{
       b.delta-a.delta||a.blocked.length-b.blocked.length;
   }
   function analyze(rows,sales,c,env){
-    const {find,matrix,now,balance}=env;
+    const {find,matrix,now}=env;
     const good=[],excluded=[];
     if(!c?.enabled||!S.valid(c,env.nick,find))return {good,excluded};
     const current=G.coverage(c.team.map(t=>find(t.name)),matrix);
@@ -39,7 +39,7 @@ globalThis.RotomUpgradeIntel=(()=>{
       const [best,...others]=options;
       // Keep positive alternatives (even below the gain target), and flag
       // unscorable high-level listings the user could reasonably investigate.
-      if(best.delta===null?row.pokemon.level<cheapestSlot||row.price>balance:best.delta<=0)continue;
+      if(best.delta===null?row.pokemon.level<cheapestSlot||row.price>S.funds(env,row.currency):best.delta<=0)continue;
       const blocked=[...best.blocked];
       if(row.observedState!=='aberto'&&!(['retido','retencao'].includes(G.normalize(row.observedState))&&row.retainedUntil))
         blocked.push('state');
@@ -50,8 +50,8 @@ globalThis.RotomUpgradeIntel=(()=>{
     }
     const stale=h=>Number(now-h.at>=S.lifetime);
     good.sort((a,b)=>stale(a)-stale(b)||S.rank(a,b));
-    excluded.sort((a,b)=>Number(a.price>balance)-Number(b.price>balance)||
-      Number(a.price>c.limit)-Number(b.price>c.limit)||b.delta-a.delta||b.at-a.at);
+    excluded.sort((a,b)=>Number(a.blocked.includes('balance'))-Number(b.blocked.includes('balance'))||
+      Number(a.blocked.includes('limit'))-Number(b.blocked.includes('limit'))||b.delta-a.delta||b.at-a.at);
     return {good,excluded};
   }
   return {analyze,overlaps,advice};
