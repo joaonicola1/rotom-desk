@@ -11,7 +11,7 @@
 
 ## Instalar ou atualizar no Hubzy
 
-No Hubzy 2.3, veja [Farm inteligente e Radar de itens em Gemas](farm-e-itens.md), [Farm, PvP e descartes no radar de upgrades](sniper-hubzy.md#radar-de-upgrades), [Meu mercado e revenda](meu-mercado.md) e [velocidade e histórico do sniper de PvP](sniper-hubzy.md#velocidade-de-detecção).
+No Hubzy 2.4, veja [Farm inteligente e Radar de itens em Gemas](farm-e-itens.md), [Farm, PvP e descartes no radar de upgrades](sniper-hubzy.md#radar-de-upgrades), [Meu mercado e revenda](meu-mercado.md) e [velocidade e histórico do sniper de PvP](sniper-hubzy.md#velocidade-de-detecção).
 
 1. Extraia o ZIP em uma pasta permanente. No Hubzy, abra **Extensões** e selecione a opção de carregar uma extensão local.
 2. Escolha a pasta que contém o arquivo `manifest.json`. O pacote com compras e piloto é gerado por `python3 scripts/build_hubzy.py`. Extraia o ZIP de sufixo `Hubzy`. A pasta [extension](../extension/) corresponde à edição comum.
@@ -54,7 +54,7 @@ Veja a [comparação funcional com o Rotom Sniper](referencia-sniper.md) e o rot
 
 ### Sniper de upgrades PvP no Hubzy
 
-No Hubzy 2.3, abra **Guia → Sniper de upgrades PvP** para comparar o tabuleiro, receber avisos ou autorizar uma única tentativa em Coins ou Gemas. Cada moeda tem seu limite. Para acompanhar só Coins, deixe **Até (Gemas)** vazio. Veja [como configurar o sniper e cancelar a autorização](sniper-hubzy.md).
+No Hubzy 2.4, abra **Guia → Sniper de upgrades PvP** para comparar o tabuleiro, receber avisos ou autorizar uma única tentativa em Coins ou Gemas. Cada moeda tem seu limite. Para acompanhar só Coins, deixe **Até (Gemas)** vazio. Veja [como configurar o sniper e cancelar a autorização](sniper-hubzy.md).
 
 ### Radar de upgrades
 
@@ -68,7 +68,16 @@ Ao iniciar e a cada nova venda pública coletada, o radar confere os anúncios c
 
 Em **Vendas do CSV oficial**, escolha a planilha da Tabela de preços do jogo filtrada por Pokémon em Coins, no formato brasileiro. Ela substitui a importação anterior e complementa o histórico local antes das primeiras vendas coletadas. O arquivo pode conter até 5.000 vendas. Só as últimas duas semanas contam para os preços. A estimativa de revenda usa o [avaliador](#avaliar-venda) e desconta 15% e um dia de pensão. Confira sempre no RMT se a oferta continua disponível.
 
-### Compras automáticas no Hubzy
+### Minha conta
+
+No Hubzy 2.4, abra **Guia → Início → Minha conta**. A extensão registra o último saldo visível de cada hora por até sete dias. A variação compara a leitura mais recente com a primeira disponível e inclui gastos e receitas de todas as atividades. Coins e Gemas ficam separados.
+
+- Para registrar a **Mochila** ou o **Depósito**, abra cada tela no jogo por alguns segundos. Confira a data da leitura. O inventário é parcial e o mesmo consumível pode aparecer na mochila e no consumo. Para ver os anúncios, use **Ler meu RMT** em **Meu mercado**. Os preços brutos ficam fora do saldo.
+- Após salvar uma formação no jogo, use **Atualizar equipe do PvP** no Sniper. A leitura dos cinco inicia a medição. Repetir a leitura com os mesmos exemplares mantém o período. A troca de um exemplar inicia outro período, mesmo se a espécie for igual. Salve também a referência de avisos do Sniper.
+- O painel conta vitórias, derrotas e variação de PR nas partidas disponíveis na semana. A atribuição por horário é estimada. O histórico pode ter lacunas e não confirma o time de cada partida. Confira a coleta em **PvP mensal**.
+- O controle de [compartilhamento com IA](../mcp/README.md) começa desligado por treinador. Ele dá acesso ao resumo pessoal para clientes conectados ao servidor MCP local. Desmarque para impedir novas consultas.
+
+## Compras automáticas no Hubzy
 
 Abra **Guia → Compras** na versão do Hubzy. Os dois modos começam desligados e usam saldo do jogo. Para apenas calcular custos, use **Radar → Simular**.
 

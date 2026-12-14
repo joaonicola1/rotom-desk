@@ -1,12 +1,14 @@
-# Sniper de upgrades do PvP · Hubzy 2.3
+# Sniper de upgrades do PvP · Hubzy 2.4
 
-Em **Guia → Sniper de upgrades PvP**, use **Ler equipe do PvP**. A Rotom abre o tabuleiro por um instante e compara os cinco titulares dessa formação, inclusive os que estão na Coleção. As duas vagas de menor poder vêm marcadas. Confira a seleção antes de ativar.
+Em **Guia → Sniper de upgrades PvP**, use **Ler equipe do PvP**. A Rotom abre o tabuleiro por um instante e compara os cinco titulares dessa formação, inclusive os que estão na Coleção. As duas vagas de menor poder vêm marcadas. As cinco vagas geram avisos. As marcadas têm prioridade e são as únicas elegíveis para uma compra autorizada. Uma oportunidade que só serve para outra vaga aparece como **Vaga extra · só aviso**.
 
 Em **Formação e filtros**, informe o preço máximo em Coins e, se quiser acompanhar as duas vitrines, preencha **Até (Gemas)**. Deixe esse campo vazio para acompanhar só Coins. O limite de cada moeda é por anúncio. O ganho mínimo e as vagas valem para as duas moedas. Configurações antigas continuam apenas em Coins.
 
 - **Ativar só avisos** destaca ofertas no botão do Guia. Abra o sniper para ver preço, contagem da retenção, ganho, alcance e custo por ponto. A reposição de itens e o radar da equipe de caça têm controles próprios.
 - **Permitir uma compra automática** exige escolher a moeda no botão de autorização. Confira o valor e a moeda antes de apertar. Só uma autorização pode ficar ativa, e a outra moeda continua em modo de avisos. Uma autorização em Coins nunca permite gastar Gemas. A primeira tentativa consome a autorização, mesmo se o pedido falhar. Confira o resultado em **RMT → Histórico de compras**. O sniper continua em **Só avisos**.
 - **Cancelar compra e só avisar** revoga a autorização. **Desligar sniper** interrompe também o monitoramento. Esc durante a conferência cancela a autorização. Uma ação já enviada ao jogo não é desfeita.
+
+**Avisos sem compra** guarda até 40 oportunidades sem autorização aplicável, separadas por treinador, anúncio, preço, moeda e retenção. Uma nova leitura atualiza o horário. Depois de dois minutos, confira de novo no RMT. O fim da observação não confirma uma venda.
 
 A opção escolhida fica salva neste perfil, por treinador, inclusive após recarregar. Uma nova instalação começa desligada. Para comprar, mantenha o jogo conectado, a aba visível, a coleta da Feira ligada e os menus do jogo fechados. A reposição libera a loja antes de iniciar outro lote quando há uma oportunidade a até 21 segundos da liberação. Pedidos pendentes precisam terminar primeiro. Pode abrir o PvP e ajustar os filtros do RMT quando houver uma oportunidade. Interagir com o jogo durante a conferência interrompe o fluxo.
 
@@ -15,7 +17,7 @@ A opção escolhida fica salva neste perfil, por treinador, inclusive após reca
 Abra **Guia → Radar de upgrades** para comparar os anúncios da última hora. Em **PvP** e **Descartes**, use os botões **Coins** e **Gemas** para ver os resultados de cada vitrine quando ambas estão ativas. O total da aba soma as duas moedas. O painel usa os ajustes salvos do treinador atual. Consultar os cartões não autoriza compras.
 
 - **Farm** compara ofertas em Coins com os cinco Pokémon visíveis na equipe de caça e os filtros próprios do radar. Confira níveis, cobertura, poder PvE quando calculável e saldo depois da troca.
-- **PvP** usa a última formação lida pelo sniper e as vagas autorizadas. Ative os avisos para habilitar esta análise. Se o time mudou, releia a equipe no sniper. As leituras mais recentes aparecem antes das marcadas como **Somente histórico**.
+- **PvP** usa a formação salva no sniper e avalia as cinco vagas. Ative os avisos para habilitar esta análise. Se o time mudou, releia a equipe no sniper. As leituras mais recentes aparecem antes das marcadas como **Somente histórico**.
 - **Descartes** explica por que uma troca com ganho de poder ficou de fora. Por exemplo, trocar um atacante pode aumentar o poder em 16% e reduzir a cobertura para 17/18. Expanda o cartão para conferir as outras vagas. Também aparecem fichas sem estimativa que cabem no saldo e atingem o nível da menor vaga. Os motivos são recalculados com os filtros atuais. O histórico do sniper registra as tentativas efetivas.
 
 Uma venda posterior com os mesmos atributos, seis IVs, preço e moeda oculta a oferta até uma nova leitura. A disponibilidade precisa ser conferida no jogo.

@@ -77,7 +77,9 @@ O [normalizador](extension/src/global-market-protocol.js) agora reconhece o mult
 | Bolas | Quedas e reposições de estoque durante a medição | Consumo por hora visível e autonomia por tipo de bola |
 | PvP | PR mensal, vaga 2.000 e partidas do Tracker | [Previsão para superar o corte](docs/img/pvp.png), ritmo mínimo e risco de perder a vaga |
 
-**[Radar de upgrades](docs/uso.md#radar-de-upgrades)** compara os anúncios em Coins com os cinco da sua equipe. Mostra quem pode sair, a cobertura por tipo, o saldo após a compra e uma estimativa de revenda quando há vendas comparáveis. No [Hubzy 2.3](docs/sniper-hubzy.md#radar-de-upgrades), alterne entre Farm, PvP e Descartes para conferir o encaixe no time, os motivos de recusa e o preço em relação às vendas recentes.
+**[Radar de upgrades](docs/uso.md#radar-de-upgrades)** compara os anúncios em Coins com os cinco da sua equipe. Mostra quem pode sair, a cobertura por tipo, o saldo após a compra e uma estimativa de revenda quando há vendas comparáveis. No [Hubzy 2.4](docs/sniper-hubzy.md#radar-de-upgrades), alterne entre Farm, PvP e Descartes para conferir o encaixe no time, os motivos de recusa e o preço em relação às vendas recentes.
+
+No Hubzy 2.4, **[Minha conta](docs/uso.md#minha-conta)** mostra a variação de saldo em cada moeda, estoques visíveis, anúncios e resultados estimados por formação. A consulta por IA é opcional e vem desligada.
 
 O [Sniper de upgrades PvP](docs/sniper-hubzy.md) do Hubzy acompanha Pokémon em Coins e Gemas com limites independentes. Ative só os avisos ou autorize uma tentativa em uma moeda específica.
 
@@ -108,7 +110,7 @@ Para testar no Google Chrome com um perfil temporário e servidor de jogo simula
 
 Para testar o Radar de upgrades com equipe, ofertas e vendas simuladas, rode `node scripts/test_upgrades.cjs`. O teste verifica a busca com o Guia fechado, a importação do CSV, a persistência após recarga e a separação por treinador.
 
-Com `ROTOM_EXTENSION` apontando para a pasta extraída do Hubzy 2.3, rode `node scripts/test_farm.cjs`. O teste simula batalhas e vendas, confere a troca de treinador e verifica se uma página vazia retira uma oferta antiga do radar em Gemas.
+Com `ROTOM_EXTENSION` apontando para a pasta extraída do Hubzy 2.4, rode `node scripts/test_farm.cjs`. O teste simula batalhas e vendas, confere a troca de treinador e verifica se uma página vazia retira uma oferta antiga do radar em Gemas.
 
 Para testar o comprador, defina `ROTOM_EXTENSION` com o caminho absoluto do pacote extraído do Hubzy e rode `node scripts/test_buyer.cjs`. O script usa controles fictícios e bloqueia a rede do jogo. Com a pasta `extension/` ele verifica a ausência do comprador.
 

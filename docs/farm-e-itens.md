@@ -1,4 +1,4 @@
-# Farm e revenda de itens no Hubzy 2.2
+# Farm e revenda de itens no Hubzy 2.4
 
 Abra **Guia → Início** dentro do jogo. Os dois painéis funcionam com o Guia fechado e têm controles de pausa separados. A sessão precisa estar conectada para receber novas observações.
 
@@ -26,5 +26,7 @@ O primeiro abate marca o início da medição. A partir do segundo, o painel mos
 **Estimar revenda** consulta o histórico local para avaliar os drops e até 24 fichas recentes elegíveis por grupo, excluindo vendas automáticas. A referência usa a mediana com confiança média ou alta, desconta a comissão e considera um dia de pensão para Pokémon. A projeção fica separada da receita da hunt.
 
 Em **Comparar por**, escolha Coins líquidos, XP do treinador, XP do Pokémon, capturas ou abates. Meça ao menos cinco minutos e 20 abates em cada uma de duas hunts com o mesmo evento e a mesma bicicleta. O painel recomenda a melhor média observada quando há vantagem e a condição da bicicleta é conhecida. Mudanças de equipe e outros bônus também podem afetar a comparação.
+
+**Equilíbrio** usa as taxas por hora de XP do treinador, Coins líquidos, capturas e quantidade de drops. Divide cada taxa pelo maior valor absoluto do grupo e calcula a média com pesos iguais, em pontos. Não usa o preço dos drops. Ignora métricas zeradas em todas as hunts e exclui custos incompletos. Empates ficam sem recomendação.
 
 Ao trocar de hunt, evento ou bicicleta, reconectar ou passar mais de 90 segundos sem abate, a contagem de intervalos recomeça. O seletor permite consultar as condições separadamente. Para testar uma bicicleta, compare a mesma hunt a pé e equipada sob o mesmo evento. A medição considera até sete dias de registros locais e não muda o local de caça.
