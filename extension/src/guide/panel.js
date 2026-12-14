@@ -16,7 +16,7 @@
   const saved = await db.get([PLAN,RULES,LOG,PAUSED]);
   let plan = saved[PLAN] || {pool:[],rivals:[]};
   let rules = saved[RULES] || [], log = saved[LOG] || {seen:[],hits:[]};
-  let radar, upgrades, sniper, gems, account, paused=!!saved[PAUSED];
+  let radar, upgrades, sniper, gems, account, competition, paused=!!saved[PAUSED];
   let data, names, tab = standalone?'team':'home', timer;
   const save = () => db.set({[PLAN]:plan}).catch(()=>notice('Não foi possível salvar este plano.'));
   const buyer=!standalone&&globalThis.RotomBuyerPanel;
@@ -167,6 +167,9 @@
       collector:globalThis.__FeiraLabGlobalCollector,onBadge:badge});
   }
   if(buyer&&globalThis.RotomAccountPanel)account=RotomAccountPanel.create({db,esc,fmt,time,dex:data.dex});
+  if(buyer&&globalThis.RotomCompetitionPanel)competition=RotomCompetitionPanel.create({
+    db,find,matrix:data.matrix,fmt,esc,time,readMarket,openSniper:()=>{tab='sniper';render();}
+  });
   if(buyer&&globalThis.RotomSniper){
     sniper=RotomSniper.create({db,find,matrix:data.matrix,fmt,esc,onBadge:badge,
       onTeam:team=>account?.recordTeam(team),onManual:rows=>upgrades?.observe(rows,true),
@@ -186,7 +189,7 @@
     root.querySelector('.inside').scrollTop=0;
     if(tab==='home')homeView();
     if(tab==='team'){
-      roster();teamView();
+      roster();teamView();competition?.mount($('view'));
       if($('add-rivals'))$('add-rivals').onclick=()=>{$('roster').open=true;$('rivals').click();$('lookup').focus();};
     }
     if(tab==='radar') radar=RotomMarketRadar.mount({
@@ -252,7 +255,8 @@
       weekly?.active?'Piloto em andamento. Acompanhe os lançamentos em Bolas.':
       !rules.length?'Consulte um preço e crie um alerta para a próxima oferta.':
       'Confira o time salvo e os resultados dos seus painéis.');
-    set('info-team',plan.pool.length?plan.pool.length+' no elenco · '+plan.rivals.length+' rivais':'Importar equipe ou buscar na Pokédex');
+    set('info-team',competition?(competition.summary()||'PvP, torneios e elenco livre'):
+      plan.pool.length?plan.pool.length+' no elenco · '+plan.rivals.length+' rivais':'Importar equipe ou buscar na Pokédex');
     set('info-price','Avaliar venda em Coins e Gemas');
     if(account)set('info-account','Patrimônio e desempenho no PvP');
     if(farm)set('info-farm',farm.summary());

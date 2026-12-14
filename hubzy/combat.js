@@ -46,6 +46,17 @@ globalThis.RotomCombat = (() => {
     return { nivelPvP: arena, pvp: rating(arena), pve: rating(p.level) };
   }
 
-  return {stats, validIVs, calculate};
+  // Use the same verified species table for tournament exclusions.
+  function tournamentPower(p,mode,find,moves) {
+    if (!['pvp','amador','showdown','mundial'].includes(mode) || !p?.attributesComplete ||
+        !p.extrasKnown || !Number.isSafeInteger(p.level) || p.level<=0) return null;
+    const id = moves[find(p.species)?.name]?.[0];
+    if (!id || p.speciesId !== id) return null;
+    if ((mode==='amador'||mode==='showdown') && (p.shiny!==false || p.power===5 || legendary.has(id))) return null;
+    if (mode==='showdown' && (id>=2000 || p.outland || p.aoeTm!==false || p.zMove!==false || p.tmElemental)) return null;
+    const level = mode==='showdown' ? Math.min(150,p.level) : p.level;
+    return calculate({...p,level},find,moves)?.pvp??null;
+  }
+  return {stats, validIVs, calculate, tournamentPower};
 })();
 if (typeof module !== 'undefined') module.exports = globalThis.RotomCombat;
