@@ -11,7 +11,7 @@
 
 ## Instalar ou atualizar no Hubzy
 
-No Hubzy 2.7, veja [Relatório diário](#relatório-diário), [Gestor de coleção](#gestor-de-coleção), [Montar time e torneios](#montar-time-no-hubzy-25), [Farm inteligente e Radar de itens em Gemas](farm-e-itens.md), [Farm, PvP e descartes no radar de upgrades](sniper-hubzy.md#radar-de-upgrades), [Meu mercado e revenda](meu-mercado.md) e [velocidade e histórico do sniper de PvP](sniper-hubzy.md#velocidade-de-detecção).
+No Hubzy 3.0, comece pela [Central de comando](#central-de-comando). Veja também [Evolução e competição](#evolução-e-competição), [Economia e patrimônio](#economia-e-patrimônio), [Relatório diário](#relatório-diário), [Gestor de coleção](#gestor-de-coleção), [Montar time e torneios](#montar-time-no-hubzy-25), [Farm inteligente e Radar de itens em Gemas](farm-e-itens.md), [Farm, PvP e descartes no radar de upgrades](sniper-hubzy.md#radar-de-upgrades), [Meu mercado e revenda](meu-mercado.md) e [velocidade e histórico do sniper de PvP](sniper-hubzy.md#velocidade-de-detecção).
 
 1. Extraia o ZIP em uma pasta permanente. No Hubzy, abra **Extensões** e selecione a opção de carregar uma extensão local.
 2. Escolha a pasta que contém o arquivo `manifest.json`. O pacote com compras e piloto é gerado por `python3 scripts/build_hubzy.py`. Extraia o ZIP de sufixo `Hubzy`. A pasta [extension](../extension/) corresponde à edição comum.
@@ -83,6 +83,18 @@ O Amador ordena os inscritos por PR mensal e trava o time uma hora antes das lut
 
 A posição é provisória antes de fechar a chave. A simulação distribui as posições por espelhamento em uma chave de eliminação dupla com folgas para os primeiros colocados, cruzamentos invertidos na repescagem e final única. O controle de vitória por partida começa em 50% como hipótese. As probabilidades de chegar à final e conquistar o título são condicionais a esse valor, constante em todas as partidas. Elas não são calibradas pela posição, pelo poder ou pelo aproveitamento do PvP. A chave real e os adversários podem diferir.
 
+### Central de comando
+
+Em **Guia → Início → Central de comando**, acompanhe sete decisões em uma única tela. Ela atualiza a cada minuto enquanto estiver aberta. Os links levam direto aos painéis detalhados.
+
+- **Ganhos de hoje** usa o dia de Brasília. Soma farm líquido medido e lucro das vendas com custo conhecido. A pensão é debitada em Coins mesmo quando a venda foi em Gemas. As carteiras virtuais e os itens ainda em estoque ficam fora do resultado.
+- **Onde farmar** compara medições recentes com o mesmo bônus e bicicleta. Equilibra XP, Coins líquidos, capturas e drops por hora.
+- **Quem evoluir** prioriza o projeto de evolução com maior ganho estimado no PvP. Confira o custo e os IVs no simulador.
+- **Venda** lista apenas duplicatas que o Gestor recomenda conferir. Se faltarem leituras, atualize-as antes de decidir.
+- **Upgrade** prefere uma reserva que melhore o time. Para reforços pagos, aplica o ganho mínimo configurado no sniper ou 15% quando ausente. Usa preços recentes e sinaliza amostra insuficiente.
+- **Torneios** mostra uma indicação por inscrição lida. As oportunidades de cada modalidade são independentes. Nenhum gasto ou troca é executado.
+- **Automações** reúne o estado da coleta, da reposição, do sniper e dos demais monitores. A abertura da Central não ativa compras nem altera permissões de IA.
+
 ### Evolução e competição
 
 No **Guia → Início → Evolução e competição**, selecione o exemplar, a espécie de destino e o objetivo, PvP ou farm. As [relações entre espécies da PokéAPI](https://github.com/PokeAPI/pokeapi/blob/master/data/v2/csv/pokemon_species.csv) indicam possíveis evoluções diretas. Confirme a disponibilidade e os requisitos no jogo. Para testar só o refino, escolha **Só refinar**.
@@ -95,11 +107,11 @@ Em **Torneios**, confira a formação e os reservas em cada modalidade que você
 
 ### Economia e patrimônio
 
-Em **Guia → Início → Feira em Gemas**, há duas carteiras de teste independentes da Feira original. Com a coleta e o histórico ativos, a extensão consulta os dados locais aproximadamente a cada 90 segundos. Cada carteira pode ser pausada e reiniciada separadamente. A de Gemas começa com 60 e admite até 20 por lote. A de Coins começa com 5 milhões e admite até 1 milhão por lote. Ambas têm três vagas, sem repetir espécie ou item em estoque.
+Em **Guia → Início → Feira em Gemas**, há duas carteiras de teste independentes da Feira original. Com a coleta e o histórico ativos, a extensão consulta os dados locais aproximadamente a cada 90 segundos. Abra **Ofertas com margem** para conferir também oportunidades acima do teto virtual. Cada carteira pode ser pausada e reiniciada separadamente. A de Gemas começa com 60 e admite até 20 por lote. A de Coins começa com 5 milhões e admite até 1 milhão por lote. Ambas têm três vagas, sem repetir espécie ou item em estoque.
 
 Para entrar na simulação, uma oferta precisa de leitura nos últimos dois minutos, margem de pelo menos 15% sobre o custo, giro e confiança médios ou altos. O alvo usa o quartil inferior das vendas comparáveis e respeita os concorrentes. A simulação supõe que você conseguiu a oferta. Para sair, exige vendas públicas compatíveis a partir de dois minutos depois, pelo alvo ou mais, até cobrir o lote. O resultado usa o alvo. Não há prova de que seu anúncio seria escolhido. Pokémon têm um dia de pensão. A despesa fica em Coins, inclusive na carteira de Gemas. Se passar o dia sem venda, o capital fica preso até reiniciar a carteira. Nenhuma das duas carteiras envia ordens.
 
-Em **Economia e patrimônio**, consulte a cotação de cada ficha lida. São dois cenários alternativos de saldo mais bens a preços brutos medianos. Não some as duas avaliações do mesmo bem. Fichas incompletas, itens sem amostra e restrições de venda limitam os totais. Verifique no jogo se os itens estão vinculados à conta.
+Em **Economia e patrimônio**, consulte a cotação de cada ficha lida. São dois cenários alternativos de saldo mais bens a preços brutos medianos. Não some as duas avaliações do mesmo bem. Quando faltam vendas, a ficha mostra, se disponíveis, a última venda comparável e o menor preço pedido por unidade em anúncios abertos nas últimas duas horas. As referências sem mediana ficam fora do patrimônio estimado. Fichas incompletas, itens sem amostra e restrições de venda limitam os totais. Verifique no jogo se os itens estão vinculados à conta.
 
 Use **Meu mercado → Ler meu RMT** para atualizar anúncios e vendas da primeira página. O Guia avisa se detectar concorrentes abertos mais baratos com leitura recente. O reajuste sugerido se limita à faixa entre o primeiro quartil e a mediana. O prazo estima quanto tempo levaria para absorver os lotes mais baratos e o seu, pelo ritmo das últimas 24 horas. Ele depende da coleta e da estabilidade da demanda.
 
