@@ -252,6 +252,20 @@ const fixture=`<!doctype html><meta charset="utf-8">
   assert.match(await run('ui("ec-body").textContent'),/Barboach/);
   await run('ui("economy").querySelector("[data-mode=sales]").click()');
   assert.match(await run('ui("ec-body").textContent'),/Lucro apurado/);
+  await run('ui("home").click();ui("go-arena").click()');
+  await until('!!ui("ar-result")');
+  assert.equal(await run('ui("ar-target").value'),'Whiscash');
+  await run('ui("ar-cost").value=90000;ui("ar-add0").value=2;ui("ar-add0").dispatchEvent(new Event("input",{bubbles:true}))');
+  assert.match(await run('ui("ar-result").textContent'),/94\.000 Coins/);
+  for(const width of [320,1280]){
+    await page.setViewportSize({width,height:860});
+    assert.ok(await run('ui("arena").scrollWidth<=ui("arena").clientWidth+1'));
+    await shot('arena-'+width);
+  }
+  await run('ui("arena").querySelector("[data-tab=matches]").click()');
+  assert.match(await run('ui("ar-body").textContent'),/Adversários nas derrotas/);
+  await run('ui("arena").querySelector("[data-tab=events]").click()');
+  assert.ok(await run('!!ui("ar-team")'));
   await run('ui("home").click();ui("go-collection").click()');
   await until('ui("cl-list").textContent.includes("Barboach")');
   assert.match(await run('ui("cl-status").textContent'),/PvP/);

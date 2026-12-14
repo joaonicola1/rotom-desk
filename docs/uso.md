@@ -83,6 +83,16 @@ O Amador ordena os inscritos por PR mensal e trava o time uma hora antes das lut
 
 A posição é provisória antes de fechar a chave. A simulação distribui as posições por espelhamento em uma chave de eliminação dupla com folgas para os primeiros colocados, cruzamentos invertidos na repescagem e final única. O controle de vitória por partida começa em 50% como hipótese. As probabilidades de chegar à final e conquistar o título são condicionais a esse valor, constante em todas as partidas. Elas não são calibradas pela posição, pelo poder ou pelo aproveitamento do PvP. A chave real e os adversários podem diferir.
 
+### Evolução e competição
+
+No **Guia → Início → Evolução e competição**, selecione o exemplar, a espécie de destino e o objetivo, PvP ou farm. As [relações entre espécies da PokéAPI](https://github.com/PokeAPI/pokeapi/blob/master/data/v2/csv/pokemon_species.csv) indicam possíveis evoluções diretas. Confirme a disponibilidade e os requisitos no jogo. Para testar só o refino, escolha **Só refinar**.
+
+Informe os gastos com pedra e demais custos da evolução em Coins. Confira os seis IVs, distribuídos inicialmente pela média do IV total. Preencha o refino atual e o adicional por atributo. O custo usa a [regra do PokéIdle](https://pokeidle.io/shared/refino-stats.mjs) de 500 vezes a diferença dos cubos dos níveis de cada atributo. A projeção preserva nível, potência, brilho e qualidade e desconsidera extras como Z-Move. O comparativo procura no catálogo recente a oferta aberta mais barata da espécie que atinge o poder projetado, cabe no saldo e respeita o nível do treinador. Confira a ficha no jogo antes de tomar uma decisão.
+
+**Partidas** usa as consultas já feitas pelo painel de PvP. Agrupa por quinteto de espécies e mostra vitórias, derrotas, saldo de PR, adversários e tipos de golpe com maior dano recebido nas derrotas. Não há garantia de cobertura de todas as partidas. Sem quintetos confirmados, aparecem as estimativas diárias baseadas na leitura do tabuleiro.
+
+Em **Torneios**, confira a formação e os reservas em cada modalidade que você abriu. O Guia prioriza uma troca sem compra e só mostra uma oferta se o ganho de poder superar o da troca. Considera as regras de cada modalidade e filtra trocas que reduzam cobertura ou o número de atacantes à distância. Os limites do sniper, quando disponíveis, servem para a pesquisa. O painel não faz pedidos, alterações ou inscrições.
+
 ### Economia e patrimônio
 
 Em **Guia → Início → Feira em Gemas**, há duas carteiras de teste independentes da Feira original. Com a coleta e o histórico ativos, a extensão consulta os dados locais aproximadamente a cada 90 segundos. Cada carteira pode ser pausada e reiniciada separadamente. A de Gemas começa com 60 e admite até 20 por lote. A de Coins começa com 5 milhões e admite até 1 milhão por lote. Ambas têm três vagas, sem repetir espécie ou item em estoque.

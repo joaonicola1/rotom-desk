@@ -218,6 +218,7 @@
       if (data.partidas.length && !rows.length) throw Error('Formato');
       const updated = mergeMatches(t.history,rows.filter(m=>m.at>=current.week),Date.now());
       await chrome.storage.local.set({[current.weekly]:updated});
+      if(globalThis.RotomArena)void RotomArena.record(chrome.storage.local,current.name,data.partidas,Date.now()).catch(()=>{});
       t.history = updated;
       t.error = t.limited = false;
     } catch { t.error = true; }
