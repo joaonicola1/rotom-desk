@@ -27,6 +27,25 @@ test('passive farm measures completed intervals, prices actual consumption and n
   send({k:'revive',itemId:3},death);
   assert.equal(F.rate(r,'net'),null);
 });
+test('base potions and revives use the public shop catalog even when omitted from welcome',()=>{
+  const {book,send}=setup();
+  send(death);
+  for(const [id,price] of [[200,50],[201,150],[202,400],[203,800],[204,1500],[205,600],[206,5000]]){
+    const before=book.entries[0]?.cost||0;
+    send({k:id>=205?'revive':'cura',itemId:id},death);
+    assert.equal(book.entries[0].cost-before,price);
+  }
+  assert.equal(book.entries[0].unknown,0);
+  send({k:'cura',itemId:81000},death);
+  assert.equal(F.rate(book.entries[0],'net'),null);
+  const at=book.entries[0].at+1000;
+  const next=F.load(book,at),track=F.track();
+  for(const time of [at,at+5000])track.read(next,{...base,at:time,fact:kill},base.nick,time);
+  const totals=F.totals(next.entries,at+5000);
+  assert.equal(totals.length,2);
+  assert.equal(F.rate(totals[0],'net'),144000);
+  assert.equal(F.rate(totals[1],'net'),null);
+});
 test('switching conditions, reconnecting, pausing or changing trainer does not bridge intervals',()=>{
   const {book,main,send}=setup();
   send(death);send(death);

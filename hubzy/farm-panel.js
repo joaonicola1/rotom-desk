@@ -5,7 +5,7 @@ globalThis.RotomFarmPanel=(()=>{
   const duration=ms=>Math.floor(ms/60000)+' min '+String(Math.floor(ms/1000)%60).padStart(2,'0')+' s';
   const label=r=>r.name+(r.level?' · Nv. '+r.level:'');
   const amount=(n,one,many=one+'s')=>n.toLocaleString('pt-BR')+' '+(n===1?one:many);
-  const conditions=r=>F.bikes[r.bike]+' · '+(!r.bonus?'Sem evento':
+  const conditions=r=>(r.incomplete?'Custos incompletos · ':'')+F.bikes[r.bike]+' · '+(!r.bonus?'Sem evento':
     'Evento · XP '+r.bonus.slice(0,2).map(n=>'+'+n+'%').join(' / ')+' · farm +'+r.bonus[2]+'%');
   function create({db,esc,fmt,time,history}){
     const account=RotomBuyDOM.account;
@@ -107,7 +107,7 @@ globalThis.RotomFarmPanel=(()=>{
       const list=rows.filter(x=>F.context(x)===F.context(r));
       const ranked=[...ordered,...list.filter(x=>!ordered.includes(x))];
       $('rank').innerHTML=ranked.map(x=>`<div class="fm-row"><span>${esc(label(x))}
-        <small>${duration(x.ms)} · ${fmt(x.kills)} abates${F.ready(x)?'':' · parcial'}</small></span>
+        <small>${duration(x.ms)} · ${amount(x.kills,'abate')}${F.ready(x)?'':' · parcial'}</small></span>
         <b>${metric(x,book.goal)}/h</b></div>`).join('');
       $('other').textContent=rows.length===list.length?'':(rows.length-list.length)+' medições em outras condições. Use o seletor de hunt para vê-las.';
     }

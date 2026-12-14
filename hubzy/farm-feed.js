@@ -7,6 +7,9 @@ globalThis.RotomFarmFeed=function createFarmFeed(emit,now=Date.now){
   const text=s=>typeof s==='string'?s.trim().slice(0,96):'';
   const amount=n=>Number.isSafeInteger(n)&&n>=0?n:null;
   const hunts=new Map(),balls=new Map(),items=new Map();
+  // Base supplies ship separately in /assets/items.json. Max Revive uses
+  // the in-game override from /shared/ajuste-item-espelho.mjs.
+  const basePrices=new Map([[200,50],[201,150],[202,400],[203,800],[204,1500],[205,600],[206,5000]]);
   let nick,slug,bike,event,flags,ready;
   function reset(){
     ready=false;nick=slug='';bike='unknown';event=null;flags={};
@@ -61,7 +64,9 @@ globalThis.RotomFarmFeed=function createFarmFeed(emit,now=Date.now){
         }
         fact={type:'kill',xp,mon,gold,drops};
       }else if(e.k==='bola'||e.k==='cura'||e.k==='revive'){
-        const price=e.k==='bola'?balls.get(Number(e.ballId)):items.get(Number(e.itemId))?.price;
+        const id=Number(e.itemId);
+        const price=e.k==='bola'?balls.get(Number(e.ballId)):
+          items.has(id)?items.get(id).price:basePrices.get(id);
         fact={type:'use',kind:e.k,cost:price||null};
       }else if(e.k==='capturado'){
         const p=e.pokemon;

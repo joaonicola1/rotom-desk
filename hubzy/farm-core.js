@@ -12,8 +12,8 @@ globalThis.RotomFarm=(()=>{
   const ttl=7*86400000;
   const safe=n=>Number.isSafeInteger(n)&&n>=0;
   const line=s=>typeof s==='string'&&s.length>0&&s.length<=96;
-  const tag=r=>JSON.stringify([r.slug,r.level,r.bonus,r.bike]);
-  const context=r=>JSON.stringify([r.bonus,r.bike]);
+  const tag=r=>JSON.stringify([r.slug,r.level,r.bonus,r.bike,!!r.incomplete]);
+  const context=r=>JSON.stringify([r.bonus,r.bike,!!r.incomplete]);
   const valid=r=>r&&line(r.slug)&&line(r.name)&&safe(r.level)&&Object.hasOwn(bikes,r.bike)&&
     (r.bonus===null||Array.isArray(r.bonus)&&r.bonus.length===3&&r.bonus.every(safe));
   const totalKeys=['xp','mon','gold','cost','unknown','caught','auto','shiny','bola','cura','revive','kills','ms'];
@@ -21,7 +21,10 @@ globalThis.RotomFarm=(()=>{
   function load(data,now){
     const entries=Array.isArray(data?.entries)?data.entries.filter(r=>valid(r)&&safe(r.at)&&r.at<=now&&now-r.at<ttl&&
       totalKeys.every(k=>safe(r[k]))&&r.ms>0&&Array.isArray(r.drops)&&Array.isArray(r.kept)).slice(0,96):[];
-    return {entries,paused:data?.paused===true,goal:Object.hasOwn(goals,data?.goal)?data.goal:'net'};
+    // Keep sessions with missing purchase prices visible without suppressing
+    // all future net measurements for the same hunt after a reconnect.
+    return {entries:entries.map(r=>r.unknown?{...r,incomplete:true}:r),
+      paused:data?.paused===true,goal:Object.hasOwn(goals,data?.goal)?data.goal:'net'};
   }
   function add(bucket,d){
     for(const k of totalKeys)bucket[k]+=d[k];
