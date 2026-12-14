@@ -7,6 +7,7 @@ const { StdioClientTransport } = require('@modelcontextprotocol/sdk/client/stdio
 async function query(name, args) {
   const client = new Client({ name: 'rotom-query', version: '1.0.0' });
   const env = process.env.ROTOM_PARTITION ? { ROTOM_PARTITION: process.env.ROTOM_PARTITION } : {};
+    if (process.env.ROTOM_TRAINER) env.ROTOM_TRAINER=process.env.ROTOM_TRAINER;
   try {
     await client.connect(new StdioClientTransport({
       command: process.execPath, args: [require.resolve('./server.cjs')], env

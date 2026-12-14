@@ -70,13 +70,29 @@ async function records(db, index, prefix, normalize) {
 
 // Only this path reads the account book. Never forward stored objects, names
 // of other trainers, order tokens, private identifiers or raw game messages.
-async function account(db, trainer) {
+async function account(db, trainer, request) {
   const A = require('../hubzy/account-core');
   const now = Date.now();
   const [key, ...rest] = A.keys(trainer, now);
   const book = await db.get(key);
   if (book?.share !== true) {
-    throw new SourceError('Resumo indisponível. Confira o nome e o compartilhamento em Guia → Minha conta.');
+    throw new SourceError('Resumo indisponível. Confira o compartilhamento em Guia → Minha conta.');
+  }
+  if (request) {
+    if (book.strategy !== true) throw new SourceError('Relatório privado. Confira a opção de estratégia em Minha conta.');
+    const R = require('../hubzy/strategy-core');
+    const range = R.period(now, request.de, request.ate);
+    if (!range) throw new SourceError('Intervalo inválido. Use minutos completos nos últimos sete dias, em ms Unix.');
+    const keys = R.keys(trainer,now,range);
+    const values = await db.getMany(keys);
+    const view = R.report(Object.fromEntries(keys.map((k,i)=>[k,values[i]])),trainer,now,range);
+    if (request.orcamento) {
+      const {find,matrix} = require('./combat.cjs');
+      const {offers,sales} = await marketData(db);
+      view.investment = R.invest(view,{offers,sales,find,matrix,moves:require('./moves.json')},
+        {mode:request.modo,currency:request.moeda,limit:request.orcamento});
+    }
+    return view;
   }
   const values = await db.getMany(rest);
   const data = Object.fromEntries(rest.map((k, i) => [k, values[i]]));
@@ -84,29 +100,32 @@ async function account(db, trainer) {
   return A.report(data, trainer, now);
 }
 
-async function extract(temp, trainer) {
+async function marketData(db) {
+  const [list, history, collecting, collectingSales] = await db.getMany([
+    LIST + ':index', HISTORY + ':index', 'feiraLab:global-enabled', 'feiraLab:history-enabled'
+  ]);
+  if (!list && !history) throw new SourceError('Nenhum índice da Feira encontrado. Confira a coleta no Hubzy.');
+  const offers = await records(db, list, LIST + ':listing:', protocol.normalizeStoredItemRecord);
+  const sales = await records(db, history, HISTORY + ':sale:', protocol.normalizeSale);
+  return {
+    offers, sales, gemReads: list?.gemReads ?? {}, readAt: Date.now(), collectedAt: list?.lastSuccessAt, historyAt: history?.lastSuccessAt,
+    enabled: collecting === true, historyEnabled: collectingSales === true,
+    missing: (list?.ids.length || 0) - offers.length + (history?.ids.length || 0) - sales.length,
+    gaps: history?.gaps || 0
+  };
+}
+
+async function extract(temp, trainer, request) {
   const db = new ClassicLevel(temp, { createIfMissing: false, valueEncoding: 'json' });
   try {
     await db.open();
-    if (trainer) return await account(db, trainer);
-    const [list, history, collecting, collectingSales] = await db.getMany([
-      LIST + ':index', HISTORY + ':index', 'feiraLab:global-enabled', 'feiraLab:history-enabled'
-    ]);
-    if (!list && !history) throw new SourceError('Nenhum índice da Feira encontrado. Confira a coleta no Hubzy.');
-    const offers = await records(db, list, LIST + ':listing:', protocol.normalizeStoredItemRecord);
-    const sales = await records(db, history, HISTORY + ':sale:', protocol.normalizeSale);
-    return {
-      offers, sales, gemReads: list?.gemReads ?? {}, readAt: Date.now(), collectedAt: list?.lastSuccessAt, historyAt: history?.lastSuccessAt,
-      enabled: collecting === true, historyEnabled: collectingSales === true,
-      missing: (list?.ids.length || 0) - offers.length + (history?.ids.length || 0) - sales.length,
-      gaps: history?.gaps || 0
-    };
+    return trainer ? await account(db, trainer, request) : await marketData(db);
   } finally {
     await db.close();
   }
 }
 
-async function snapshot(dir, trainer) {
+async function snapshot(dir, trainer, request) {
   for (let attempt = 1; attempt <= 3; attempt++) {
     const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'rotom-mcp-'));
     try {
@@ -115,7 +134,7 @@ async function snapshot(dir, trainer) {
         await fs.copyFile(path.join(dir, name), path.join(temp, name), fs.constants.COPYFILE_EXCL);
       }
       if (JSON.stringify(before) !== JSON.stringify(await manifest(dir))) continue;
-      return await extract(temp, trainer);
+      return await extract(temp, trainer, request);
     } catch (e) {
       if (e instanceof SourceError) throw e;
       if (attempt === 3) throw new SourceError('Não foi possível ler uma cópia íntegra do cache da Rotom.');
@@ -126,14 +145,21 @@ async function snapshot(dir, trainer) {
   throw new SourceError('O cache mudou durante as três tentativas de leitura. Consulte novamente.');
 }
 
-// Concurrent tools share one snapshot. Each subsequent call reads the latest data.
-function reader(resolve = locate) {
+// Only the server's local launch configuration selects an account. A tool
+// argument is an optional assertion, never permission to switch trainers.
+function reader(resolve = locate, bound = process.env.ROTOM_TRAINER) {
   const pending = new Map();
-  return trainer => {
-    if (!pending.has(trainer)) {
-      pending.set(trainer, resolve().then(dir => snapshot(dir, trainer)).finally(() => pending.delete(trainer)));
+  return async (expected, request) => {
+    const personal = expected !== undefined || request !== undefined;
+    if (personal && (!bound || bound.trim() !== bound || bound.length>64 || (expected && expected!==bound))) {
+      throw new SourceError('Conta indisponível neste servidor local. Confira o vínculo ROTOM_TRAINER no cliente.');
     }
-    return pending.get(trainer);
+    const trainer = personal ? bound : undefined;
+    const key = JSON.stringify([trainer,request]);
+    if (!pending.has(key)) {
+      pending.set(key, resolve().then(dir => snapshot(dir,trainer,request)).finally(() => pending.delete(key)));
+    }
+    return pending.get(key);
   };
 }
 

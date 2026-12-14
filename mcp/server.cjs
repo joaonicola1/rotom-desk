@@ -31,11 +31,42 @@ function account({assets, pvp, sniper, farm, tips}, {area}) {
     sniper: {...sniper, alerts: sniper.alerts.slice(0, 3)}, sugestoes: tips
   };
 }
+const trainer=z.string().trim().min(1).max(64).optional().describe('Conferência opcional do treinador vinculado ao servidor. Não seleciona outra conta.');
+function strategy(view,args){
+  const {at,range,wallet,farm,teams,sniper,collection,opportunities,tips,investment}=view;
+  const {rows,...summary}=collection;
+  const meta={lidoEm:at,periodo:range};
+  switch(args.area){
+    case 'farm':return {...meta,farm};
+    case 'times':return {...meta,times:teams};
+    case 'sniper':return {lidoEm:at,sniper};
+    case 'investimento':return {lidoEm:at,investimento:investment};
+    case 'oportunidades':return {...meta,oportunidades:opportunities,
+      aviso:'Avisos antigos ou tentativas não enviadas, por ganho percentual. Não comprovam venda nem indisponibilidade.'};
+    case 'colecao':{
+      const selected=rows.filter(p=>(!args.funcao||p.role===args.funcao)&&(!args.nome||p.name.toLowerCase()===args.nome.toLowerCase()));
+      const next=args.inicio+args.limite;
+      return {lidoEm:at,colecao:summary,totalFiltrado:selected.length,
+        resultados:selected.slice(args.inicio,next),proximoInicio:next<selected.length?next:null};
+    }
+    default:return {...meta,saldo:wallet,farm,times:teams,sniper,colecao:summary,
+      oportunidadesPossiveis:opportunities.slice(0,3),investimento:investment??null,sugestoes:tips,
+      aviso:'Farm por abate medido e PvP estimado no período. Demais leituras atuais. Um aviso antigo não confirma venda.'};
+  }
+}
 const tools = [
   ['rotom_conta', 'Resumo local autorizado em Minha conta. Horários em ms Unix. PvP atribuído por intervalo desde a leitura da formação. Estoques e anúncios parciais, alertas sem garantia de disponibilidade.', {
-    treinador: z.string().trim().min(1).max(64).describe('Nome exato do treinador, incluindo maiúsculas.'),
+    treinador: trainer,
     area: z.enum(['resumo', 'patrimonio', 'farm', 'pvp', 'sniper']).default('resumo')
   }, account],
+  ['rotom_estrategia','Relatório privado do treinador vinculado. Hoje em Brasília ou janela de até 7 dias. Farm e PvP por período, coleção e inscrições atuais, diagnóstico, avisos antigos e simulação sem compra.',{
+    treinador:trainer,area:z.enum(['diario','farm','colecao','times','sniper','oportunidades','investimento']).default('diario'),
+    de:z.int().positive().optional().describe('Início inclusivo em ms Unix, minuto cheio.'),
+    ate:z.int().positive().optional().describe('Fim exclusivo em ms Unix, minuto cheio. Omitir para agora.'),
+    funcao:z.enum(['active','reserve','project','hold','review','sale','discard']).optional(),nome:name.optional(),...paging,
+    orcamento:money.optional().describe('Obrigatório para investimento. Opcional no diário.'),
+    moeda:z.enum(['Coins','Gemas']).default('Coins'),modo:z.enum(['pvp','amador','showdown','mundial']).default('pvp')
+  },strategy],
   ['rotom_status', 'Verificar atualização, falhas e quantidades no cache local da Rotom Desk no Hubzy.', {}, market.status],
   ['rotom_ofertas', 'Consultar anúncios observados de Pokémon ou itens do RMT. Mantém todos os exemplares. A janela padrão é de 24 h. Confirme disponibilidade no jogo antes de comprar.', {
     ...filters, nome: name.optional(), minutos: minutes.default(1440),
@@ -70,7 +101,13 @@ function createServer(read = reader()) {
         if (args.nivelMin > args.nivelMax) throw new SourceError('Faixa de nível invertida.');
         if (args.tipo === 'item' && (['nivelMin','nivelMax','potencia','ivMin','shiny','notaMin'].some(k => args[k] !== undefined)
           || ['pvp','nivel'].includes(args.ordem))) throw new SourceError('Itens não aceitam filtros ou ordenação de Pokémon.');
-        const data = query(await read(args.treinador), args);
+        if (query===strategy) {
+          if (args.area==='investimento'&&!args.orcamento) throw new SourceError('Informe o orçamento para simular.');
+          if (args.orcamento&&!['diario','investimento'].includes(args.area)) throw new SourceError('Orçamento só no diário ou investimento.');
+          if ((args.funcao||args.nome)&&args.area!=='colecao') throw new SourceError('Filtros de ficha só na coleção.');
+          if (!require('../hubzy/strategy-core').period(Date.now(),args.de,args.ate)) throw new SourceError('Confira o intervalo em ms Unix, em minutos completos nos últimos sete dias.');
+        }
+        const data = query(await (query===strategy?read(args.treinador??'',args):query===account?read(args.treinador??''):read()),args);
         return { content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: data };
       } catch (e) {
         const text = e instanceof SourceError ? e.message : 'Falha na consulta local. Confira a instalação da Rotom Desk no Hubzy.';
