@@ -236,7 +236,15 @@ const fixture=`<!doctype html><meta charset="utf-8">
     d.onclick=()=>window.picks++;
   });
   await until('chrome.storage.local.get("'+bookKey+'").then(v=>v["'+bookKey+'"]?.collection?.rows.length===2)');
-  await run('ui("home").click();ui("go-economy").click()');
+  await run('ui("home").click();ui("go-central").click()');
+  await until('ui("cc-cards").querySelectorAll("article").length===7');
+  assert.match(await run('ui("cc-cards").textContent'),/Whiscash/);
+  for(const width of [320,1280]){
+    await page.setViewportSize({width,height:860});
+    assert.ok(await run('ui("central").scrollWidth<=ui("central").clientWidth+1'));
+    await shot('central-'+width);
+  }
+  await run('ui("cc-cards").querySelector("[data-open=economy]").click()');
   await until('!!ui("ec-switch")');
   assert.match(await run('ui("ec-body").textContent'),/60 Gemas/);
   await run('ui("ec-switch").click()');
