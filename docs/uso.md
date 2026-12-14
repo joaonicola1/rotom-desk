@@ -11,7 +11,7 @@
 
 ## Instalar ou atualizar no Hubzy
 
-No Hubzy 2.2, veja [Farm inteligente e Radar de itens em Gemas](farm-e-itens.md), [Farm, PvP e descartes no radar de upgrades](sniper-hubzy.md#radar-de-upgrades), [Meu mercado e revenda](meu-mercado.md) e [velocidade e histórico do sniper de PvP](sniper-hubzy.md#velocidade-de-detecção).
+No Hubzy 2.3, veja [Farm inteligente e Radar de itens em Gemas](farm-e-itens.md), [Farm, PvP e descartes no radar de upgrades](sniper-hubzy.md#radar-de-upgrades), [Meu mercado e revenda](meu-mercado.md) e [velocidade e histórico do sniper de PvP](sniper-hubzy.md#velocidade-de-detecção).
 
 1. Extraia o ZIP em uma pasta permanente. No Hubzy, abra **Extensões** e selecione a opção de carregar uma extensão local.
 2. Escolha a pasta que contém o arquivo `manifest.json`. O pacote com compras e piloto é gerado por `python3 scripts/build_hubzy.py`. Extraia o ZIP de sufixo `Hubzy`. A pasta [extension](../extension/) corresponde à edição comum.
@@ -54,7 +54,7 @@ Veja a [comparação funcional com o Rotom Sniper](referencia-sniper.md) e o rot
 
 ### Sniper de upgrades PvP no Hubzy
 
-A partir do Hubzy 1.8, abra **Guia → Sniper de upgrades PvP** para comparar o tabuleiro, receber avisos ou autorizar uma única tentativa em Coins. Veja [como configurar o sniper e cancelar a autorização](sniper-hubzy.md).
+No Hubzy 2.3, abra **Guia → Sniper de upgrades PvP** para comparar o tabuleiro, receber avisos ou autorizar uma única tentativa em Coins ou Gemas. Cada moeda tem seu limite. Para acompanhar só Coins, deixe **Até (Gemas)** vazio. Veja [como configurar o sniper e cancelar a autorização](sniper-hubzy.md).
 
 ### Radar de upgrades
 

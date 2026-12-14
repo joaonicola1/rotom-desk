@@ -1,18 +1,20 @@
-# Sniper de upgrades do PvP · Hubzy 2.1
+# Sniper de upgrades do PvP · Hubzy 2.3
 
 Em **Guia → Sniper de upgrades PvP**, use **Ler equipe do PvP**. A Rotom abre o tabuleiro por um instante e compara os cinco titulares dessa formação, inclusive os que estão na Coleção. As duas vagas de menor poder vêm marcadas. Confira a seleção antes de ativar.
 
+Em **Formação e filtros**, informe o preço máximo em Coins e, se quiser acompanhar as duas vitrines, preencha **Até (Gemas)**. Deixe esse campo vazio para acompanhar só Coins. O limite de cada moeda é por anúncio. O ganho mínimo e as vagas valem para as duas moedas. Configurações antigas continuam apenas em Coins.
+
 - **Ativar só avisos** destaca ofertas no botão do Guia. Abra o sniper para ver preço, contagem da retenção, ganho, alcance e custo por ponto. A reposição de itens e o radar da equipe de caça têm controles próprios.
-- **Permitir uma compra automática** exige apertar o botão de autorização. A primeira tentativa consome a autorização, mesmo se o pedido falhar. Confira o resultado em **RMT → Histórico de compras**. O sniper continua em **Só avisos**.
+- **Permitir uma compra automática** exige escolher a moeda no botão de autorização. Confira o valor e a moeda antes de apertar. Só uma autorização pode ficar ativa, e a outra moeda continua em modo de avisos. Uma autorização em Coins nunca permite gastar Gemas. A primeira tentativa consome a autorização, mesmo se o pedido falhar. Confira o resultado em **RMT → Histórico de compras**. O sniper continua em **Só avisos**.
 - **Cancelar compra e só avisar** revoga a autorização. **Desligar sniper** interrompe também o monitoramento. Esc durante a conferência cancela a autorização. Uma ação já enviada ao jogo não é desfeita.
 
 A opção escolhida fica salva neste perfil, por treinador, inclusive após recarregar. Uma nova instalação começa desligada. Para comprar, mantenha o jogo conectado, a aba visível, a coleta da Feira ligada e os menus do jogo fechados. A reposição libera a loja antes de iniciar outro lote quando há uma oportunidade a até 21 segundos da liberação. Pedidos pendentes precisam terminar primeiro. Pode abrir o PvP e ajustar os filtros do RMT quando houver uma oportunidade. Interagir com o jogo durante a conferência interrompe o fluxo.
 
 ## Radar de upgrades
 
-Abra **Guia → Radar de upgrades** para comparar os anúncios em Coins da última hora. O painel usa os ajustes salvos do treinador atual. Consultar os cartões não autoriza compras.
+Abra **Guia → Radar de upgrades** para comparar os anúncios da última hora. Em **PvP** e **Descartes**, use os botões **Coins** e **Gemas** para ver os resultados de cada vitrine quando ambas estão ativas. O total da aba soma as duas moedas. O painel usa os ajustes salvos do treinador atual. Consultar os cartões não autoriza compras.
 
-- **Farm** usa os cinco Pokémon visíveis na equipe de caça e os filtros próprios do radar. Confira níveis, cobertura, poder PvE quando calculável e saldo depois da troca.
+- **Farm** compara ofertas em Coins com os cinco Pokémon visíveis na equipe de caça e os filtros próprios do radar. Confira níveis, cobertura, poder PvE quando calculável e saldo depois da troca.
 - **PvP** usa a última formação lida pelo sniper e as vagas autorizadas. Ative os avisos para habilitar esta análise. Se o time mudou, releia a equipe no sniper. As leituras mais recentes aparecem antes das marcadas como **Somente histórico**.
 - **Descartes** explica por que uma troca com ganho de poder ficou de fora. Por exemplo, trocar um atacante pode aumentar o poder em 16% e reduzir a cobertura para 17/18. Expanda o cartão para conferir as outras vagas. Também aparecem fichas sem estimativa que cabem no saldo e atingem o nível da menor vaga. Os motivos são recalculados com os filtros atuais. O histórico do sniper registra as tentativas efetivas.
 
@@ -20,7 +22,7 @@ Uma venda posterior com os mesmos atributos, seis IVs, preço e moeda oculta a o
 
 ### Preço e recomendação
 
-O radar compara a ficha com vendas em Coins dos últimos 14 dias. A mediana ponderada exige ao menos cinco vendas em três minutos distintos, com uma nas últimas 72 horas. Preços muito dispersos podem impedir a estimativa. Confira o tamanho da amostra e a confiança no cartão.
+O radar compara a ficha com vendas dos últimos 14 dias na mesma moeda. O CSV de Coins não entra na avaliação em Gemas. A mediana ponderada exige ao menos cinco vendas em três minutos distintos, com uma nas últimas 72 horas. Preços muito dispersos podem impedir a estimativa. Confira o tamanho da amostra e a confiança no cartão.
 
 - **Dispensável** indica uma restrição da equipe, ganho insuficiente, ficha sem estimativa ou estado incerto.
 - **Caro** indica uma troca que passa nos critérios do time, mas supera o saldo, o teto ou fica mais de 10% acima da mediana.
@@ -31,15 +33,15 @@ Apenas medianas de confiança média ou alta influenciam a classificação. A no
 
 ## Conexão e filtros do RMT
 
-O Guia avisa quando a sessão é pausada, a aba está oculta, a conexão caiu, a coleta parou ou o RMT está em uso manual. **Sem leituras** indica pelo menos dois minutos sem uma página automática com Pokémon em Coins. Consultas manuais não reiniciam esse relógio. A extensão não toma a sessão de outro aparelho.
+O Guia avisa quando a sessão é pausada, a aba está oculta, a conexão caiu, a coleta parou ou o RMT está em uso manual. **Sem leituras** indica pelo menos dois minutos sem uma página automática com Pokémon na moeda indicada. A coleta em uma moeda não atualiza o horário da outra. Consultas manuais não reiniciam esse relógio. A extensão não toma a sessão de outro aparelho.
 
 Quando precisa abrir o RMT, o sniper guarda os filtros disponíveis, incluindo busca, moeda, agrupamento, intervalos e ordenação. Ao terminar, tenta restaurá-los antes de fechar o mercado. Se você assumir o controle, outra janela bloquear a interface ou a sessão cair, confira os filtros no jogo. O sniper sinaliza a interrupção. A página da lista e a posição de rolagem podem mudar.
 
 ## Como comparar
 
-O ganho percentual é a diferença entre o poder PvP do candidato e o do titular, dividida pela soma do poder dos cinco Pokémon atuais. O sniper exige cobertura de 18 tipos no ataque e na defesa segundo a tabela do Guia. O candidato precisa caber no saldo, no limite em Coins e no nível do treinador. Entre ofertas elegíveis observadas juntas, o menor custo em Coins por ponto de poder ganho tem prioridade. Não há previsão de vitória. Alcance, posição e passivas podem alterar o resultado.
+O ganho percentual é a diferença entre o poder PvP do candidato e o do titular, dividida pela soma do poder dos cinco Pokémon atuais. O sniper exige cobertura de 18 tipos no ataque e na defesa segundo a tabela do Guia. O candidato precisa caber no saldo e no limite da moeda do anúncio e no nível do treinador. Entre ofertas elegíveis observadas juntas, o menor custo por ponto de poder ganho tem prioridade dentro de cada moeda. Não há previsão de vitória. Alcance, posição e passivas podem alterar o resultado.
 
-Cada nova leitura da Feira vale por até dois minutos. A primeira página em Coins ganha prioridade sem encurtar o intervalo do coletor. O catálogo antigo não dispara compras. A coleta pode perder anúncios curtos. O cálculo local usa os mesmos dados do [servidor MCP](../mcp/README.md). Fichas sem estimativa confiável ficam de fora.
+Cada nova leitura da Feira vale por até dois minutos. A primeira página das moedas monitoradas ganha prioridade sem encurtar o intervalo do coletor. O catálogo antigo não dispara compras. A coleta pode perder anúncios curtos. O cálculo local usa os mesmos dados do [servidor MCP](../mcp/README.md). Fichas sem estimativa confiável ficam de fora.
 
 A preparação começa quando faltam até 18 segundos para a liberação ou assim que uma oferta já liberada aparece. O sniper relê o PvP. Trocar os titulares desliga a autorização na conferência. O jogo precisa mostrar o anúncio exato, ficha compatível, poder confirmado e compra liberada. Um observador acompanha a liberação do botão Comprar pelo próprio jogo. Se o cartão for recriado, a Rotom confere a ficha outra vez. O relógio sozinho nunca libera uma compra. A extensão verifica novamente moeda, valor, vendedor e saldo no diálogo. Se não houver confirmação, a oportunidade pode passar. A troca de titular e a venda de Pokémon continuam manuais.
 
@@ -47,13 +49,13 @@ Para verificar a implementação, rode `node --test tests/sniper.test.js tests/u
 
 ## Velocidade de detecção
 
-Em **Velocidade de detecção**, a mediana e o P90 medem o tempo do início da consulta até a análise, incluindo a resposta e a gravação local. O P90 indica o tempo em que 90% das análises terminaram. A frequência de consulta aparece separada. As estatísticas da primeira página de Pokémon em Coins usam até 60 amostras da sessão. Cada combinação de anúncio, preço e liberação conta uma vez nas últimas mil oportunidades distintas. A antecedência usa a hora de liberação informada pelo jogo e o relógio do aparelho.
+Em **Velocidade de detecção**, a mediana e o P90 medem o tempo do início da consulta até a análise, incluindo a resposta e a gravação local. O P90 indica o tempo em que 90% das análises terminaram. A frequência de consulta aparece separada. As estatísticas da primeira página de Pokémon usam até 60 amostras por moeda na sessão. Cada combinação de anúncio, moeda, preço e liberação conta uma vez nas últimas mil oportunidades distintas. A antecedência usa a hora de liberação informada pelo jogo e o relógio do aparelho.
 
-Com uma compra autorizada, a primeira página volta após uma outra tarefa. Em modo de avisos, volta após duas. O intervalo mínimo de sete segundos por consulta, as pausas de conexão e a fila das demais páginas continuam valendo. Com o RMT aberto, a varredura automática aguarda para preservar os filtros. O sniper continua analisando as respostas das buscas manuais por Pokémon individuais em Coins. Uma página agrupada sem fichas ou uma vitrine parada não traz novos candidatos. Feche o RMT para permitir a conferência de uma oportunidade ainda válida. Na próxima consulta após a pausa, a primeira página em Coins tem prioridade e a fila anterior é preservada. Não há medição de velocidade de outra extensão nem garantia de vencer uma disputa.
+Com as duas moedas ligadas, o coletor alterna as primeiras páginas de Coins e Gemas entre as tarefas normais. Uma autorização dá preferência à moeda escolhida em duas de cada três consultas prioritárias. Com apenas Coins, o coletor intercala a primeira página após duas tarefas em modo de avisos ou uma quando há autorização. O intervalo mínimo de sete segundos por consulta, as pausas de conexão e a fila das demais páginas continuam valendo. Com o RMT aberto, a varredura automática aguarda para preservar os filtros. O sniper continua analisando as respostas das buscas manuais por Pokémon individuais nas moedas selecionadas. Uma página agrupada sem fichas ou uma vitrine parada não traz novos candidatos. Feche o RMT para permitir a conferência de uma oportunidade ainda válida. Na próxima consulta após a pausa, a próxima vitrine tem prioridade e a fila anterior é preservada. Não há medição de velocidade de outra extensão nem garantia de vencer uma disputa.
 
 
 ## Histórico de oportunidades
 
-Abra **Guia → Sniper de upgrades PvP → Histórico de oportunidades**. A Rotom guarda as últimas 20 oportunidades detectadas com a compra autorizada por treinador. Cada registro mostra a origem, a hora de detecção, a espécie, o anúncio, a vaga simulada, o preço e o desfecho. Uma ficha divergente, a troca de equipe, uma intervenção manual ou uma indisponibilidade podem impedir a tentativa. Um anúncio que nunca chegou à extensão fica fora do histórico.
+Abra **Guia → Sniper de upgrades PvP → Histórico de oportunidades**. A Rotom guarda as últimas 20 oportunidades detectadas com a compra autorizada por treinador. Cada registro mostra a origem, a hora de detecção, a espécie, o anúncio, a vaga simulada, o preço, a moeda e o desfecho. Uma ficha divergente, a troca de equipe, uma intervenção manual ou uma indisponibilidade podem impedir a tentativa. Um anúncio que nunca chegou à extensão fica fora do histórico.
 
 As durações locais separam a espera, a releitura do PvP, a busca, a ficha, a liberação, a gravação da autorização e a confirmação. A consulta e a análise aparecem quando o coletor fornece esses horários. A reação mede da detecção do botão habilitado ao clique. **Enviada** indica que a Rotom acionou a confirmação. Verifique o resultado do servidor em **RMT → Histórico de compras**. Nenhuma entrada do histórico pode iniciar uma nova compra.
