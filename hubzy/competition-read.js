@@ -21,12 +21,18 @@ globalThis.RotomCompetitionRead=(()=>{
     return C.event({text,labels},find,now);
   }
   function readEditor(find){
-    const heading=all(document,'h2,h3,[role="heading"]').find(el=>
-      visible(el)&&/^equipe (do |da )(showdown|campeonato|amador|mundial|pvp)/i.test(txt(el)));
+    // The ranked summary and its editor both say "Sua equipe de PvP".
+    // Only a visible editor has a board with individually labelled cells.
+    const board=all(document,'[aria-label="Arena do tabuleiro"],[aria-label^="Casa "]').find(visible);
+    if(!board)return null;
+    let root=board.parentElement,heading;
+    while(root&&root!==document.body){
+      heading=all(root,'h2,h3,[role="heading"]').find(el=>
+        visible(el)&&/^(?:sua )?equipe (?:do|da|de) (?:showdown|campeonato|amador|mundial|pvp)\b/i.test(txt(el)));
+      if(heading)break;
+      root=root.parentElement;
+    }
     if(!heading)return null;
-    let root=heading.parentElement;
-    while(root&&root!==document.body&&!root.querySelector('[aria-label^="Casa "], [aria-label="Arena do tabuleiro"]'))root=root.parentElement;
-    if(!root||root===document.body)return null;
     const text=txt(root).slice(0,800);
     const mode=RotomGuide.normalize(txt(heading)).match(/\b(showdown|amador|mundial|pvp)\b/)?.[1]||
       RotomGuide.normalize(text).match(/\b(showdown|amador|mundial)\b/)?.[1]||

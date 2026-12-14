@@ -149,6 +149,18 @@ const fixture=`<!doctype html><meta charset="utf-8">
     document.querySelector('#board').onclick=()=>{window.changedGame=true;};
   });
   await until('chrome.storage.local.get("'+key+'").then(v=>v["'+key+'"]?.showdown?.bench?.length===1)');
+  // The ranked board has a different title and uses unscaled ratings.
+  await page.evaluate(()=>{
+    const board=document.querySelector('#board');
+    board.innerHTML='<h2>SUA EQUIPE DE PVP</h2><div aria-label="Arena do tabuleiro"><button aria-label="Casa 11: Lucario"></button></div>'+
+      '<div draggable="true">2🏹 Lucario Nv 1.005 · Coleção ⚔ 14.283 FIGHTING STEEL P1 IV 140</div>'+
+      '<div draggable="true">🗡️ Gyarados Nv 407 · equipe ⚔ 4.784 P3 IV 130</div><button>Salvar equipe</button>';
+  });
+  await until('chrome.storage.local.get("'+key+'").then(v=>v["'+key+'"]?.pvp?.bench?.length===2)');
+  const boards=await stored();
+  assert.deepEqual(boards.pvp.cells,[{name:'Lucario',cell:11}]);
+  assert.equal(boards.pvp.bench[0].power,14283);
+  assert.equal(boards.showdown.bench[0].power,699);
   await page.evaluate(()=>document.querySelector('#board').remove());
   await run('ui("team").click()');
   await until('!!ui("cp-showdown")');
