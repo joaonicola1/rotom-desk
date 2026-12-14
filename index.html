@@ -194,6 +194,26 @@ globalThis.PiTools = (() => {
  '.KBLLLKWWKLLLBK.','.KBLLLGKGGGLLBK.','.KBLLGGMKLGLLBK.','.KBLGGLRRMKLLBK.',
  '.KBLLLKRRMKLLBK.','.KBLLLGKKGLLLBK.','.KBLLGLLLGGLLBK.','.KBLLLLLLLLLLBK.',
  '.KBAAAAKAAAAABK.','.KKKKKKYKKKKKKK.','....KKKYKKK.....','.......K........'];
+ sprites.dex=[
+ '...KKKKKKKKKK...', '..KHRRRRRRRRMK..', '..KRAAKYKGKRMK..', '..KBWWKRRRRRMK..',
+ '..KRRRRRRRRRMK..', '..KMMMMMMMMMMK..', '..KRKKKKKKKRMK..', '..KRKLAAABKRMK..',
+ '..KRKLAGABKRMK..', '..KRKABGGBKRMK..', '..KRKKKKKKKRMK..', '..KRRRRRRRRRMK..',
+ '..KRYKRKKKMRMK..', '..KRRRRRRRRRMK..', '..KMMMMMMMMMMK..', '...KKKKKKKKKK...'];
+ sprites.grass=[
+ '................','.............KK.','..KK........KGK.','..KGK..KK..KGGK.',
+ '...KGKKGGKKGGK..','K..KGGKGGKGGGK..','KGKKGGKGGGGGGKKK','KGGKGFKGGGGGKGGK',
+ '.KGGGGKGFGKGGGK.','..KGGGGGGKGGGKK.','KKKGGFGKGGGGKGK.','KGGKGGGKGKGGGKK.',
+ '.KGGKGGKGKGKGGK.','..KGGKKGGGGGKK..','...KKKKKKKKK....','................'];
+ sprites.radar=[
+ '......KKKK......','....KKVVVVKK....','...KVAALLAAVK...','..KVALNNNNLAVK..',
+ '.KVALNNABNNLAKK.','.KVANNNAKAKNAKK.','KVANNKKAALLAAAVK','KVLAAALAAYYAAALK',
+ 'KVLBBGLAYHYBBBLK','KVABBGGAYYABBAAK','.KVAABBABBBBAAK.','.KKVAABABBBAAVK.',
+ '..KKVAAALLAAVK..','...KKVVVVVVKK...','.....KKKKKK.....','................'];
+ sprites.gem=[
+ '................','................','....KKKKKKKK....','...KLAAAALLAK...',
+ '..KLAWALLAAABK..','.KLWALBAABLAABK.','KALLLBBBBBLLLABK','KBAAAALLLAAAABNK',
+ '.KBAAABLABAABNK.','..KBAABABBABNK..','...KBBAAABBNK...','....KBBABBNK....',
+ '.....KBBBNK.....','......KBNK......','.......KK.......','................'];
  const icon=(key,size=24)=>{
   const paths={};
   sprites[key].forEach((line,y)=>[...line].forEach((c,x)=>{
@@ -203,75 +223,120 @@ globalThis.PiTools = (() => {
  };
 
  const css=`
- :host{display:block;flex:1 1 0;min-width:0;font:13px/1.38 Tahoma,Verdana,"Segoe UI",sans-serif;color:var(--sobre-mad,#fff6ef);--ink:var(--mad-linha,#480e1e);--deep:var(--vao,#33202b);--slot:var(--vao2,#462b39);--trim:var(--mad-luz,#f1d3b7);--accent:var(--ouro-luz,#ffe9a3);--muted:var(--sobre-mad-dim,#f5cdb9);--edge:var(--vao-luz,#5c3948);--wood:var(--mad,#bd6951)}
+ :host{
+   display:block;flex:1 1 0;min-width:0;color-scheme:dark;
+   font:13px/1.43 Tahoma,Verdana,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;
+   --ink:#24141e;--deep:#33202b;--slot:#462b39;--raised:#58384a;--edge:#704558;
+   --text:#fff6ef;--muted:#f1cebf;--accent:#ffde8c;--positive:#97ecc0;--negative:#ffa397;
+   --outline:#461327;--wood:#bd6951;--trim:#ffc899;
+   --key:linear-gradient(#784353,#603346);--gold:linear-gradient(#ffe492,#ffbf54);
+   --violet:linear-gradient(#844090 0 30%,#9244a3 30% 81%,#bd60b0 81%);
+   color:var(--text)
+ }
  *,*::after,*::before{box-sizing:border-box}
- button,select,input{font:inherit;color:inherit}button,summary,select,input[type=checkbox]{cursor:pointer}
- button{border:0;padding:7px 10px;border-radius:6px;font-weight:700;background:linear-gradient(#844955,#633648);box-shadow:inset 0 0 0 2px var(--ink),inset 0 3px #e1a67d,0 2px var(--ink);text-shadow:0 1px 1px var(--ink)}
- button:hover:not(:disabled){filter:brightness(1.14)}button:active:not(:disabled){transform:translateY(1px)}button:disabled{opacity:.6;cursor:default}
- :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
- #toggle{height:40px;width:100%;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 4px;line-height:1.1;font-size:12px;background:linear-gradient(#593345,#37202d);box-shadow:inset 0 0 0 2px var(--ink),inset 0 -3px #743944,0 1px var(--trim)}
- svg{flex:none;filter:drop-shadow(0 2px 0 #260f18)}
- #toggle span{display:grid;min-width:0;text-align:left;gap:3px}
- #toggle small{font-size:10px;color:var(--accent);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- #toggle[aria-expanded=true],button.action,.tabs button[aria-pressed=true]{color:#442031;background:linear-gradient(#ffe599,#edaa41);box-shadow:inset 0 0 0 2px var(--ink),inset 0 4px #fff0bb,0 2px var(--ink);text-shadow:none}
- #toggle[aria-expanded=true] small{color:#652b33}#toggle.low small{color:#ffab9c}#toggle.warn small{color:#ffcd6e}
- :host-context(html.dir-min:not(.mobile)) #toggle span{display:none}
  [hidden],.hidden{display:none!important}
- .panel{pointer-events:auto;position:fixed;z-index:2147483500;width:min(414px,calc(100vw - 16px));max-height:calc(100dvh - 32px);display:flex;flex-direction:column;padding:10px 10px 12px;border-radius:9px;background:linear-gradient(var(--mad-esc,#914850) 0 10px,var(--wood) 10px calc(100% - 14px),var(--mad-quente,#df824c) calc(100% - 14px));box-shadow:inset 0 0 0 2px var(--ink),inset 0 0 0 4px var(--trim),inset 0 0 0 6px var(--wood),0 4px var(--mad-base,#722c3f),0 6px var(--ink),0 12px 25px #170b1866}
- .head{display:flex;align-items:center;gap:8px;min-height:36px;padding:1px 4px 7px;font-weight:bold;font-size:14px;letter-spacing:.6px;text-transform:uppercase;text-shadow:1px 2px var(--ink),-1px -1px var(--ink);color:white}
- .head small{font-size:10px;color:#fff3c5;letter-spacing:.3px}
- #close{margin-left:auto;font-size:19px;line-height:1;padding:3px 8px}
- .inside{background:var(--deep);border:2px solid var(--ink);border-radius:6px;box-shadow:inset 0 2px #1f141b,0 1px var(--trim);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--wood) var(--slot);padding:12px;min-height:0;overflow-wrap:anywhere}
+ button,select,input,textarea{font:inherit;color:inherit}
+ button,summary,select,input[type=checkbox]{cursor:pointer}
+ button{
+   min-width:0;padding:7px 10px;line-height:1.3;font-weight:700;border-radius:6px;
+   background:var(--key);border:1px solid #985d64;color:var(--text);overflow-wrap:anywhere;
+   box-shadow:inset 0 1px #ffdbad40,0 2px #210e1a
+ }
+ button:hover:not(:disabled){filter:brightness(1.13);border-color:var(--trim)}
+ button:active:not(:disabled){transform:translateY(1px);filter:brightness(.93)}
+ button:disabled{opacity:.64;cursor:default}
+ :focus-visible{outline:2px solid var(--positive);outline-offset:2px}
+ button.action,.tabs button[aria-pressed=true],#toggle[aria-expanded=true]{
+   color:#3d1c2d;background:var(--gold);border-color:#faae4e;text-shadow:none;box-shadow:inset 0 2px #ffefbd,0 2px #8f3b2d
+ }
+ button.action :is(small,b,strong),.tabs button[aria-pressed=true] :is(small,b,strong){color:inherit}
+ svg{flex:none}
+ #toggle{height:42px;width:100%;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 3px;
+   font-size:12px;line-height:1.15;background:linear-gradient(#543044,#361c30);border-color:var(--outline)}
+ #toggle svg{width:24px;height:24px;filter:drop-shadow(0 1px 0 #120d16)}
+ #toggle span{display:grid;min-width:0;text-align:left;gap:3px}
+ #toggle small{font-size:10px;color:var(--muted);font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #toggle.low small{color:var(--negative)}#toggle.warn small{color:var(--accent)}
+ #toggle[aria-expanded=true] small{color:#583225;text-shadow:none}
+ #toggle.has-hit{box-shadow:inset 0 -3px #53d8a5}
+ :host-context(html.dir-min:not(.mobile)) #toggle span{display:none}
+ @container (max-width:330px){#toggle svg{width:19px;height:19px}#toggle small{display:none}#toggle{gap:3px;font-size:11px}}
+ @container (max-width:266px){#toggle span{display:none}}
+ .panel{
+   position:fixed;z-index:2147483500;pointer-events:auto;display:flex;flex-direction:column;
+   width:min(414px,calc(100vw - 16px));max-height:calc(100dvh - 24px);
+   padding:3px 6px 7px;border:2px solid var(--outline);border-radius:10px;overflow:hidden;
+   background:linear-gradient(#db454f 0 47px,#87223b 47px 50px,var(--wood) 50px calc(100% - 8px),#e18750 calc(100% - 8px));
+   box-shadow:inset 0 0 0 2px var(--trim),0 3px #7d3143,0 5px var(--outline),0 14px 25px #170b185e
+ }
+ .head{display:flex;align-items:center;gap:9px;padding:4px 4px 7px;flex:none;min-height:45px;
+   font-size:15px;line-height:1.2;font-weight:800;letter-spacing:.3px;text-transform:uppercase;
+   text-shadow:0 2px #7d1834,-1px -1px #98263d}
+ .head small{font-size:11px;letter-spacing:0;color:#fff1c0;font-weight:700}
+ .head button{height:30px;flex:none;display:grid;place-items:center;width:30px;padding:0;font-size:19px;
+   line-height:1;border:2px solid #681831;background:linear-gradient(#853449,#562034);box-shadow:inset 0 1px #ff9777,0 2px #91263a}
+ .head #close{margin-left:auto;font-weight:bold;font-size:20px;border-radius:50%}
+ .head .lens{width:24px;height:24px;flex:none;margin:0 32px 0 4px;border:2px solid #322443;border-radius:50%;
+   background:radial-gradient(circle at 32% 25%,white 0 11%,#aefaff 12% 17%,transparent 20%),radial-gradient(circle at 54% 68%,#6bffff,#01baf6 40%,#07439e 68%);
+   box-shadow:0 0 0 2px #fff2dc,0 0 0 4px #8b1d38,0 3px 0 3px #791831}
+ .lens::after{content:"";display:block;position:relative;left:30px;width:7px;height:7px;border-radius:50%;
+   background:#ff7a7a;box-shadow:0 0 0 1px #711f34,10px 0 #ffdf56,10px 0 0 1px #711f34,20px 0 #79eb9d,20px 0 0 1px #711f34}
+ .panel>.tabs,.inside{background:var(--deep);border:2px solid #4c1829}
+ .panel>.tabs{border-radius:6px 6px 0 0;border-bottom:0}
+ .inside{border-radius:6px}
+ .panel>.tabs+.inside{border-top:0;border-radius:0 0 6px 6px}
+ .inside{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
+   scrollbar-color:#9d626b transparent;padding:12px 12px 16px;overflow-wrap:anywhere}
  p{margin:6px 0;color:var(--muted)}.small,small,.note,.top2000-source{font-size:12px;color:var(--muted)}
- h3{margin:14px 0 6px;color:var(--accent);font-size:12px;letter-spacing:.7px;text-transform:uppercase}h3:first-child{margin-top:0}
- b,strong,a,dd{color:var(--accent)}dl,.result-grid{display:grid;grid-template-columns:1fr auto;align-items:center;gap:7px 10px;margin:8px 0}dd{margin:0;text-align:right;font-weight:700}dt{color:var(--muted)}
- .pair,.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
- .pair>div,.box,.status,.position,details{background:var(--slot);border:1px solid var(--edge);border-radius:5px;padding:9px}
+ h3{display:flex;align-items:center;gap:8px;margin:17px 0 8px;color:var(--accent);font-size:12px;letter-spacing:.75px;text-transform:uppercase}
+ h3:first-child{margin-top:0}h3::after{content:"";flex:1;height:1px;background:var(--edge)}
+ b,strong,a,dd{color:var(--accent)}
+ dl,.result-grid{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px 10px;margin:8px 0}
+ dd{margin:0;text-align:right;font-weight:700}dt{color:var(--muted)}
+ .pair,.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .pair>div,.box,.status,.position,details{background:var(--slot);border:1px solid var(--edge);border-radius:9px;padding:10px}
  .pair b{font-size:18px;line-height:1.2;display:block;letter-spacing:-.4px;margin-top:3px}
- .pair small{display:block;font-size:12px} b,dd,.position{font-variant-numeric:tabular-nums}
- .good{color:var(--verde,#85e694)}.bad{color:var(--vm-rosa,#ffb4a0)}
- .row,.actions{display:flex;gap:7px;flex-wrap:wrap;margin:9px 0 4px}.row button,.actions button{flex:1 1 auto}
- details,.position,.box{margin-top:8px}summary{color:var(--accent);font-weight:bold}details[open]>summary{margin-bottom:8px}
- .tabs{display:flex;gap:4px;padding-bottom:9px}.tabs button{flex:1;padding:7px 2px;font-size:12px}
- .wide{grid-column:1/-1}.fields label,.checks label{font-size:12px;color:var(--muted)}label{display:block;margin:4px 0}
- input:not([type=checkbox]),select{width:100%;min-width:0;margin-top:3px;padding:6px 7px;background:#24161e;border:1px solid #935766;border-radius:4px;color:white}
- input[type=checkbox]{vertical-align:middle;width:16px;height:16px;accent-color:var(--ouro,#e2a93f);margin:0 5px 0 0}
- .checks{display:grid;grid-template-columns:1fr 1fr;gap:2px}.listing{display:grid;grid-template-columns:1fr auto;gap:5px 8px;padding:7px 0;border-top:1px solid var(--edge)}
+ .pair small{display:block} b,dd,.position{font-variant-numeric:tabular-nums}
+ .good{color:var(--positive)}.bad{color:var(--negative)}
+ .row,.actions{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0 5px}.row button,.actions button{flex:1 1 auto}
+ details,.position,.box{margin-top:9px}
+ summary{color:var(--text);font-weight:650}summary::marker{color:var(--accent)}
+ details[open]>summary{margin-bottom:9px}
+ .tabs{display:flex;gap:4px;padding-bottom:10px}
+ .tabs button{flex:1;padding:7px 3px;font-size:12px;min-height:32px}
+ .panel>.tabs{padding:10px 11px 4px;flex:none}
+ .wide{grid-column:1/-1}.fields label,.checks label{font-size:12px;color:var(--muted)}label{display:block;margin:5px 0}
+ input:not([type=checkbox]),select,textarea{
+   width:100%;min-width:0;margin:3px 0 0;padding:7px 8px;background:var(--ink);border:1px solid #9d6473;border-radius:7px;color:var(--text)
+ }
+ option{background:var(--slot);color:var(--text)}
+ ::placeholder{color:#d8b0ab}
+ input[type=checkbox]{vertical-align:middle;width:16px;height:16px;accent-color:var(--accent);margin:0 5px 0 0}
+ .checks{display:grid;grid-template-columns:1fr 1fr;gap:2px}.listing{display:grid;grid-template-columns:1fr auto;gap:5px 8px;padding:8px 0;border-top:1px solid var(--edge)}
  .result-grid span:nth-child(even){color:var(--accent);text-align:right}.wallet,.line{display:flex;justify-content:space-between;gap:10px;align-items:center;margin:6px 0}
  .top2000-window{display:grid;grid-template-columns:40px 1fr;gap:5px;margin:5px 0;font-size:12px}
- progress{display:block;width:100%;height:12px;accent-color:var(--verde,#6fd08a);margin:8px 0}
- progress::-webkit-progress-bar{background:var(--barra-vazia,#1e1219);border:2px solid #21121c;border-radius:6px;overflow:hidden}
- progress::-webkit-progress-value{background:linear-gradient(#b9f3ab,var(--verde,#6fd08a) 50%,#489656 50%)}
- @media(max-width:380px){.inside{padding:8px}.pair b{font-size:15px}.head small{display:none}.tabs button{font-size:11px}}
- .panel{background:linear-gradient(180deg,#ff8c70 0 6px,#db434a 6px 42px,#a7273e 42px 45px,#be3945 45px 100%);box-shadow:inset 0 0 0 2px #461429,inset 0 0 0 4px #ffad85,inset 0 -8px #92253c,0 4px #8c263d,0 6px #360e21,0 12px 22px #190e1977}
- .head{min-height:39px;padding:0 4px 10px;gap:7px;font-weight:900;letter-spacing:.75px;text-shadow:1px 2px #681c37,-1px -1px #941d39;font-style:italic}
- .head small{font-size:10px;text-shadow:0 1px #55172b;font-style:normal}
- .head::before{content:"";width:23px;height:23px;border-radius:50%;background:radial-gradient(circle at 33% 26%,white 0 10%,#adf8ff 12% 17%,transparent 20%),radial-gradient(circle at 50% 65%,#45f9ff 0 6%,#1ab8f1 36%,#1162b6 60%,#14255a 72%);border:2px solid #31405b;box-shadow:0 0 0 2px ivory,0 0 0 4px #77192e,0 3px 0 3px #80223b;flex:none}
- .lights{width:7px;height:7px;flex:none;margin:0 24px 11px 3px;border-radius:50%;background:#fe707c;box-shadow:inset 1px 1px #ffb6a7,0 0 0 1px #73182f,10px 0 #ffe963,10px 0 0 1px #73182f,20px 0 #73f392,20px 0 0 1px #73182f}
- #close{background:linear-gradient(#783449,#492237);border:1px solid #661834;box-shadow:inset 0 2px #aa5a61,0 2px #7a1c35;border-radius:50%;width:26px;height:26px;flex:none;padding:0}
- .inside{border:2px solid #391626;border-radius:7px 7px 7px 15px;box-shadow:0 0 0 2px #efc6ab,0 3px #61192a;background:radial-gradient(#ffffff06 .8px,transparent .9px) 0 0/5px 5px,var(--deep);margin:1px 2px}
- .tabs{padding:2px 0 10px}
- .tabs button{background:linear-gradient(#724254,#442236)}
- .tabs button[aria-pressed=true]::before{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:4px;vertical-align:-1px;background:radial-gradient(circle,#fff 0 12%,#29182a 14% 29%,transparent 31%),linear-gradient(#ef3e44 0 40%,#29182a 40% 60%,white 60%);border:1px solid #371821}
- .screen{position:relative;isolation:isolate;overflow:hidden;border-radius:6px 6px 6px 14px;border:2px solid #22152b;box-shadow:inset 0 0 0 2px #82b2a2,0 1px #825060;background:repeating-linear-gradient(0deg,#82c8a630 0 1px,transparent 1px 4px),linear-gradient(120deg,#d9f1bd,#a2ddc8);padding:9px 12px;color:#1a4142;margin-bottom:9px}
- .screen::before{content:"";position:absolute;z-index:-1;right:-15px;bottom:-27px;width:112px;height:112px;border:9px solid #31695a;opacity:.16;background:radial-gradient(circle,#31695a 0 10%,#cdf5d8 11% 19%,#31695a 20% 30%,transparent 31%),linear-gradient(transparent 0 44%,#31695a 44% 56%,transparent 56%);transform:rotate(-28deg);border-radius:50%}
- .screen .line{margin:0;font-size:12px;font-weight:bold}.screen b,.screen small,.screen .number,.screen strong,.screen .small{color:#1c4543;text-shadow:0 1px #e2fff6a6}
+ progress{display:block;width:100%;height:8px;accent-color:var(--positive);margin:8px 0}
+ progress::-webkit-progress-bar{background:var(--ink);border-radius:6px;overflow:hidden}
+ progress::-webkit-progress-value{background:var(--positive);border-radius:6px}
+ .screen{position:relative;isolation:isolate;overflow:hidden;border-radius:7px 7px 7px 13px;
+   background:repeating-linear-gradient(transparent 0 3px,#417d710b 3px 4px),linear-gradient(110deg,#dcf4bf,#a3e0ca);
+   box-shadow:inset 0 0 0 2px #76a693,0 0 0 2px #221521,0 3px #754354;padding:12px;color:#143c37;margin-bottom:11px}
+ .screen::before{content:"";position:absolute;z-index:-1;right:-8px;bottom:-28px;width:98px;height:98px;border:8px solid #31695a;opacity:.10;
+   background:radial-gradient(circle,#31695a 0 10%,#cdf5d8 11% 19%,#31695a 20% 30%,transparent 31%),linear-gradient(transparent 0 44%,#31695a 44% 56%,transparent 56%);transform:rotate(-28deg);border-radius:50%}
+ .screen .line{margin:0;font-size:12px;font-weight:bold}
+ .screen :is(b,small,.number,strong,.small,p,dt,dd,.note){color:inherit;text-shadow:none}
  .screen .number{display:flex;align-items:center;gap:8px;letter-spacing:-.4px;margin-top:3px;font-size:clamp(18px,4.8vw,23px);font-variant-numeric:tabular-nums}
- .screen svg{filter:none}.screen p{margin:1px 0 0}.screen.pair>div{padding:0;border:0;background:none;min-width:0}
+ .screen p{margin:2px 0 0}.screen.pair>div{padding:0;border:0;background:none;min-width:0}
  .screen.pair>div+div{border-left:1px solid #42745e6b;padding-left:12px}
- .screen.pair b{font-size:19px}.screen.pair .bad{color:#9c2437}
- .screen.pair svg{float:left;margin:4px 9px 0 0}
- .screen.pair small{font-weight:700;font-size:12px}
- h3{display:flex;align-items:center;gap:7px}h3::after{content:"";flex:1;height:4px;border-block:1px solid var(--edge)}
- .position{border-left:3px solid var(--ouro,#e2a93f)}
- .position:has(.bad){border-left-color:#eb687a}.position:has(.good){border-left-color:#7dc48e}
- #toggle svg{width:26px;height:26px;filter:drop-shadow(0 1px 0 #190913)}#toggle{padding:0 3px}
- #toggle[aria-expanded=true]{background:linear-gradient(#fff3bf,#f5b545)}
- @media(max-width:375px){.head{font-size:12px}.head small{display:none}.screen.pair svg{width:22px;height:22px;margin-right:5px}.tabs button[aria-pressed=true]::before{display:none}.tabs button{font-size:11px}.screen.pair>div+div{padding-left:6px}}
-
-
- @container (max-width:330px){#toggle svg{width:19px;height:19px}#toggle small{display:none}#toggle{gap:2px;font-size:11px}}
- @container (max-width:266px){#toggle span{display:none}}
+ .screen.pair b{font-size:19px}.screen.pair .bad{color:#8e2035}
+ .screen.pair svg{float:left;margin:4px 9px 0 0}.screen.pair small{font-weight:650}
+ .position{border-left:3px solid var(--accent)}
+ .position:has(.bad){border-left-color:var(--negative)}.position:has(.good){border-left-color:var(--positive)}
+ @media(max-width:380px){
+   .inside{padding:10px}.pair b{font-size:15px}.head small{display:none}
+   .panel>.tabs{padding:8px 7px 3px}.tabs button{font-size:11px}.head{font-size:13px}
+   .screen.pair svg{width:22px;height:22px;margin-right:5px}.screen.pair>div+div{padding-left:6px}
+ }
  `;
  const prefsKey='rotomDesk:views';
  const modules=new Map();
@@ -293,13 +358,14 @@ globalThis.PiTools = (() => {
   const toggle=root.querySelector('#toggle'),panel=root.querySelector('.panel'),close=root.querySelector('#close');
   toggle.innerHTML=icon(key)+'<span>'+title+'<small id="pi-mini">…</small></span>';
   toggle.title=caption;toggle.setAttribute('aria-label',caption);toggle.setAttribute('aria-controls',panel.id);
-  root.querySelector('.head').insertAdjacentHTML('afterbegin','<i class="lights" aria-hidden="true"></i>');
+  root.querySelector('.head').insertAdjacentHTML('afterbegin','<i class="lens" aria-hidden="true"></i>');
+  close.addEventListener('click',e=>{if(e.isTrusted)toggle.focus({preventScroll:true});});
   for(const node of root.querySelectorAll('[data-sprite]')) node.insertAdjacentHTML('afterbegin',icon(node.dataset.sprite,32));
   let bar=document.getElementById('pi-tools-dock');
   if(!bar){
    bar=document.createElement('div');bar.id='pi-tools-dock';bar.setAttribute('role','group');bar.setAttribute('aria-label','Rotom Desk');
    const style=document.createElement('style');style.textContent=`
-    #pi-tools-dock{display:flex;container-type:inline-size;gap:4px;flex:none;min-width:0;align-items:center;box-sizing:border-box;background:linear-gradient(#ff8971 0 7px,#dc4851 7px 48%,#531e32 48% 53%,#edd5bd 53%);border-radius:8px;padding:7px;box-shadow:inset 0 0 0 2px var(--mad-linha,#480e1e),inset 0 0 0 4px var(--mad-luz,#f1d3b7),0 3px var(--mad-base,#722c3f),0 5px var(--mad-linha,#480e1e)}
+    #pi-tools-dock{display:flex;container-type:inline-size;gap:4px;flex:none;min-width:0;align-items:center;box-sizing:border-box;border-radius:8px;padding:6px;background:linear-gradient(#e18b5c 0 7px,#bd6951 7px calc(100% - 7px),#e88c4d calc(100% - 7px));border:2px solid #480e1e;box-shadow:inset 0 0 0 2px #ffd3ab,0 2px #722c3f,0 4px #480e1e}
     #pi-tools-dock:not(:has(>div)){display:none}
     html.dir-min:not(.mobile) #pi-tools-dock{flex-direction:column}html.dir-min:not(.mobile) #pi-tools-dock>div{width:100%;flex:auto}
     body>#pi-tools-dock{position:fixed;right:8px;bottom:10px;width:min(390px,calc(100vw - 16px));z-index:10000}
@@ -314,7 +380,7 @@ globalThis.PiTools = (() => {
    skin.textContent=`
      #pi-tools-dock[data-rotom-desk] > div:not([data-rotom-tool]){display:none!important}
      #pi-tools-dock[data-rotom-desk]:has([data-rotom-status]){flex-wrap:wrap}
-     #pi-tools-dock[data-rotom-desk]{position:relative;background:linear-gradient(#ff8065 0 7px,#dc4851 7px 49%,#531e32 49% 53%,#edd5bd 53%)}
+     #pi-tools-dock[data-rotom-desk]{position:relative}
      body>#pi-tools-dock[data-rotom-desk]{position:fixed}
    `;
    bar.append(skin);
@@ -344,7 +410,7 @@ globalThis.PiTools = (() => {
   layout.observe(panel);
   window.addEventListener('resize',place,opts);
   document.addEventListener('scroll',place,{...opts,capture:true,passive:true});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&toggle.getAttribute('aria-expanded')==='true'){closeSelf();toggle.focus()}},opts);
+  document.addEventListener('keydown',e=>{if(!e.defaultPrevented&&e.key==='Escape'&&toggle.getAttribute('aria-expanded')==='true'){closeSelf();toggle.focus()}},opts);
   new MutationObserver((_,obs)=>{if(!host.isConnected){ac.abort();layout.disconnect();obs.disconnect();if(modules.get(key)?.host===host)modules.delete(key);applyViews()}}).observe(bar,{childList:true});
  }
  function openTool(key,tab){
@@ -1038,7 +1104,7 @@ const WeeklyPanel=(()=>{
       </style>
       <button class="pill" id="toggle" type="button" aria-expanded="false"></button>
       <section class="panel" id="card" hidden aria-label="Medição de bolas">
-        <div class="head">Rotom Desk <small>Bolas</small><button id="close" aria-label="Fechar">×</button></div>
+        <div class="head">Bolas <small>Rotom Desk</small><button id="close" aria-label="Fechar">×</button></div>
         <div class="inside">
           ${WeeklyPanel.markup}
           <div id="stock-panel">
@@ -1594,7 +1660,7 @@ if (typeof module !== 'undefined') module.exports = PvpMetrics;
     </style>
     <button id="toggle" type="button" aria-expanded="false"></button>
     <section id="ranking" class="panel" hidden aria-label="Top 2.000 PvP">
-      <div class="head">Rotom Desk <small>PvP mensal</small><button id="close" aria-label="Fechar">×</button></div>
+      <div class="head">PvP mensal <small>Rotom Desk</small><button id="close" aria-label="Fechar">×</button></div>
       <div class="inside">
         <div class="pair screen">
           <div data-sprite="pvp"><small>Seu PR mensal</small><b data-value="player">—</b><time id="you"></time></div>
@@ -1761,6 +1827,7 @@ if (typeof module !== 'undefined') module.exports = PvpMetrics;
       if (data.partidas.length && !rows.length) throw Error('Formato');
       const updated = mergeMatches(t.history,rows.filter(m=>m.at>=current.week),Date.now());
       await chrome.storage.local.set({[current.weekly]:updated});
+      if(globalThis.RotomArena)void RotomArena.record(chrome.storage.local,current.name,data.partidas,Date.now()).catch(()=>{});
       t.history = updated;
       t.error = t.limited = false;
     } catch { t.error = true; }
@@ -2411,8 +2478,11 @@ globalThis.__FeiraLabMarketProtocol = (() => {
 
   function matchesResponse(task, response) {
     if (!validTask(task) || !response || typeof response !== 'object') return false;
-    if (task.kind === 'pokemon-page') return response.aba === 'vitrine'
-      && Number(response.pagina) === Number(task.page);
+    if (task.kind === 'pokemon-page') {
+      const unit = currencyLabel(response.moeda ?? response.moedaId);
+      return response.aba === 'vitrine' && Number(response.pagina) === Number(task.page)
+        && (!['Coins', 'Gemas'].includes(unit) || unit === currencyLabel(task.currency));
+    }
     if (task.kind === 'items-catalog') return response.aba === 'itens' && response.resumo
       && typeof response.resumo === 'object' && !Array.isArray(response.resumo);
     if (task.kind === 'history-page') return response.aba === 'historicoGlobal'
@@ -2464,7 +2534,7 @@ globalThis.__FeiraLabMarketProtocol = (() => {
       : forcedKind === 'pokemon' ? 'pokemon'
         : row.tipo === 'pokemon' || row.ficha ? 'pokemon' : 'item';
     if (!id || price === null) return null;
-    const currency = currencyLabel(row.moeda ?? fallbackCurrency);
+    const currency = currencyLabel(row.moeda ?? row.moedaId ?? fallbackCurrency);
     const out = {
       listingId: id, kind, currency, price,
       quantity: positive(row.qtd ?? row.quantidade) ?? 1,
@@ -2473,7 +2543,9 @@ globalThis.__FeiraLabMarketProtocol = (() => {
       observedState: text(row.estado, 20) ?? (kind === 'pokemon' ? 'aberto' : 'desconhecido'),
       stateExplicit: typeof row.estado === 'string' && Boolean(row.estado.trim()),
     };
+    if (row.meu === true || row.proprio === true) out.own = true;
     if (kind === 'pokemon') {
+      if (row.leilao || row.ficha?.leilao) out.auction = true;
       const ficha = row.ficha && typeof row.ficha === 'object' ? row.ficha : {};
       const ivs = safeIVs(ficha.ivs);
       const directIv = integer(ficha.iv ?? ficha.ivTotal);
@@ -2886,7 +2958,7 @@ const AutoSim = (() => {
     candidates: {}, attempted: {}, comparables: {}, itemComparables: {}, itemCooldowns: {}, positions: {},
     itemsEnabled: true, ledger: [], rejections: {}, realizedProfit: 0, options: { ...cfg } });
 
-  function createEngine({ Core, model, sales, storage, getStoneSales = async () => new Map(), options = {}, strategy = null, tape = null } = {}) {
+  function createEngine({ Core, model, sales, storage, salesIndex, compact = false, getStoneSales = async () => new Map(), options = {}, strategy = null, tape = null } = {}) {
     if (!Core || !model || !Array.isArray(sales) || !storage?.get || !storage?.set)
       throw new TypeError('createEngine exige Core, model, sales e storage get/set.');
     let cfg = cleanOptions(options), state = freshState(cfg), loaded = false, dirty = false, queue = Promise.resolve();
@@ -2895,7 +2967,9 @@ const AutoSim = (() => {
     let ledgerIds = new Set();
     let stoneSales = new Map();
     const stoneChecks = new Map();
-    const index = Core.buildIndex(sales);
+    // All five virtual wallets use the same read-only price model.
+    const index = salesIndex ?? Core.buildIndex(sales);
+    let nextWake = 0;
     const serial = fn => { const result = queue.then(fn); queue = result.catch(() => {}); return result; };
     const save = async () => { if (!dirty) return; state.options = { ...cfg }; state.updatedAt = Date.now();
       const copy={...state,comparables:{},itemComparables:{}};
@@ -3106,21 +3180,31 @@ const AutoSim = (() => {
         candidates: Object.keys(state.candidates).length, realizedProfit: state.realizedProfit,
         projectedProfit: positions.filter(p => ['inventory','expired-inventory'].includes(p.status)).reduce((sum,p) => sum + p.projectedNet, 0),
         itemsEnabled: state.itemsEnabled, rejections: { ...state.rejections },
-        positions: structuredClone(positions.slice(-50)), ledger: structuredClone(state.ledger.slice(-200)),
+        positions: structuredClone(positions.slice(compact ? -8 : -50)),
+        ledger: compact ? [] : structuredClone(state.ledger.slice(-200)),
         ledgerCount: state.ledger.length, options: { ...cfg }, updatedAt: state.updatedAt };
     }
     function tickInner(now) {
+      // An incoming page or sale always runs immediately. Between events the
+      // background timer only needs to resolve a draw, expiry or checkpoint.
+      nextWake = now + 60000;
+      if (strategy && state.startedAt && !state.week)
+        nextWake = Math.min(nextWake, state.startedAt + 7 * DAY);
       if(strategy && state.startedAt && !state.week && now>=state.startedAt+7*DAY) {
         state.week=Trials.summary(state,state.startedAt+7*DAY);
         dirty=true;
       }
       if (!state.enabled) return;
-      for (const [id, seen] of Object.entries(state.comparables)) if (now - seen.lastSeenAt > 15 * 60000) { delete state.comparables[id]; dirty = true; }
+      for (const [id, seen] of Object.entries(state.comparables)) {
+        const expires = seen.lastSeenAt + 15 * 60000 + 1;
+        if (now >= expires) delete state.comparables[id];
+        else nextWake = Math.min(nextWake, expires);
+      }
       if (Object.keys(state.attempted).length > 20000) {
         state.attempted = Object.fromEntries(Object.entries(state.attempted).sort((a,b) => b[1].at-a[1].at).slice(0,16000)); dirty = true;
       }
       for (const [id,c] of Object.entries(state.candidates)) {
-        if (now < c.drawAt) continue;
+        if (now < c.drawAt) { nextWake = Math.min(nextWake, c.drawAt); continue; }
         state.reserved = Math.max(0, state.reserved - c.reserve); delete state.candidates[id];
         if (c.kind === 'item') {
           if (Stones.isStone(c.itemName) && !c.proof?.pass) {
@@ -3172,7 +3256,10 @@ const AutoSim = (() => {
       }
       for (const p of Object.values(state.positions)) {
         if (!['inventory','expired-inventory'].includes(p.status)) continue;
-        if (p.kind !== 'item' && p.status === 'inventory' && now >= p.boughtAt + p.paidDays * DAY) {
+        if (p.kind !== 'item' && p.status === 'inventory') {
+          const expires = p.boughtAt + p.paidDays * DAY;
+          if (now < expires) { nextWake = Math.min(nextWake, expires); continue; }
+          if (!Number.isFinite(expires)) continue;
           p.status = 'expired-inventory'; p.expiredAt = p.boughtAt + p.paidDays * DAY; dirty = true;
           record('inventory-expired', { positionId: p.id, listingId: p.listingId,
             remainingInventory: true }, p.expiredAt);
@@ -3319,8 +3406,15 @@ const AutoSim = (() => {
         await hydrate();
         return Stones.replay(state.ledger,Object.values(state.positions),await getStoneSales(),cfg.roiTarget);
       }),
-      tick: (now = Date.now()) => serial(async () => { await hydrate(); tickInner(now); await save(); return snapshot(); }),
-      setEnabled: value => serial(async () => { await hydrate(); state.enabled = Boolean(value); dirty = true; await save(); return snapshot(); }),
+      tick: (now = Date.now(), idle = false) => serial(async () => {
+        await hydrate();
+        if (idle && !dirty && now < nextWake) return null;
+        tickInner(now);
+        if (idle && !dirty) return null;
+        await save();
+        return snapshot();
+      }),
+      setEnabled: value => serial(async () => { await hydrate(); state.enabled = Boolean(value); nextWake = 0; dirty = true; await save(); return snapshot(); }),
       setItemsEnabled: value => serial(async () => {
         await hydrate(); state.itemsEnabled = Boolean(value);
         if (!state.itemsEnabled) for (const [id,c] of Object.entries(state.candidates)) if (c.kind === 'item') {
@@ -3358,7 +3452,28 @@ globalThis.__FeiraLabMarketScheduler = (() => {
     return { kind: 'pokemon-page', currency, page: resumePage };
   }
   function afterItems() { return firstPokemonPage(); }
-  return { firstPokemonPage, afterPokemonPages, continuePokemonPages, afterItems };
+  // Insert at most one fresh page between regular tasks. A one-shot order
+  // gets two of every three probes, while both feeds keep advancing.
+  function sniperRotation() {
+    let turns = 0, next = 0, lastMode;
+    const front = t => t?.kind === 'pokemon-page' && t.page === 0;
+    return (previous, task, radar) => {
+      if (!radar?.priority?.() || !task) { turns = next = 0; return task; }
+      const armed = radar.armed?.(), dual = radar.gems?.();
+      const first = armed && dual && radar.orderCurrency?.() === 'Gemas' ? 'orb' : 'gold';
+      const other = first === 'gold' ? 'orb' : 'gold';
+      const rotation = !dual ? [first] : armed ? [first, first, other] : [first, other];
+      const mode = rotation.join();
+      if (mode !== lastMode) { lastMode = mode; turns = next = 0; }
+      if (front(previous) && previous.currency === rotation[next]) {
+        next = (next + 1) % rotation.length;
+        turns = 0;
+      } else turns++;
+      if (front(task) || previous?.probe || previous && turns < (armed || dual ? 1 : 2)) return task;
+      return { kind: 'pokemon-page', currency: rotation[next], page: 0, probe: true, resumeTask: task };
+    };
+  }
+  return { sniperRotation, firstPokemonPage, afterPokemonPages, continuePokemonPages, afterItems };
 })();
 
 if (typeof module !== 'undefined') module.exports = globalThis.__FeiraLabMarketScheduler;
@@ -3383,12 +3498,26 @@ if (typeof module !== 'undefined') module.exports = globalThis.__FeiraLabMarketS
   const KEEP_MS = 7 * 86400000;
   const MAX_BYTES = 50 * 1024 * 1024;
   const api = chrome.storage.local;
-  const get = keys => new Promise(resolve => api.get(keys, resolve));
-  const set = data => new Promise((resolve, reject) => api.set(data, () => {
-    const e = chrome.runtime.lastError; e ? reject(Error(e.message)) : resolve();
-  }));
-  const remove = keys => new Promise(resolve => api.remove(keys, resolve));
-  const bytesInUse = () => new Promise(resolve => api.getBytesInUse(null, value => resolve(Number(value) || 0)));
+  const cache = globalThis.RotomMarketCache?.create();
+  // A missing callback must not leave the queue waiting indefinitely. A late
+  // callback can settle only its own promise, never a later market request.
+  function local(method, arg) {
+    return new Promise((resolve, reject) => {
+      const deadline = setTimeout(() => reject(Error('Tempo esgotado ao acessar o cache.')), 30000);
+      try {
+        api[method](arg, value => {
+          clearTimeout(deadline);
+          const error = chrome.runtime.lastError;
+          if (error) reject(Error(error.message));
+          else resolve(value);
+        });
+      } catch (error) { clearTimeout(deadline); reject(error); }
+    });
+  }
+  const get = keys => local('get', keys);
+  const set = data => local('set', data);
+  const remove = keys => local('remove', keys);
+  const bytesInUse = async () => Number(await local('getBytesInUse', null)) || 0;
   const emit = (name, payload) => window.dispatchEvent(new CustomEvent(`feira-lab:collector-${name}`, { detail: payload }));
   const post = (name, payload) => window.dispatchEvent(new CustomEvent(`feira-lab:${name}`, { detail: JSON.stringify(payload) }));
   const stats = {
@@ -3401,10 +3530,11 @@ if (typeof module !== 'undefined') module.exports = globalThis.__FeiraLabMarketS
     lastSuccessAt: null, enabled: false, typeCursor: 0, started: { pokemon: false, item: false },
     recheckNext: { pokemon: false, item: false } };
   let task = null, timer = 0, failures = 0, busy = false, apiReady = false, itemQueue = [], idsSet = new Set();
-  let enabled = false, modalWasOpen = false;
+  let enabled = false, modalWasOpen = false, saving = false, revision = 0;
 
-  let initialLoad = null;
-  let responsesSincePrune = 0, lastPruneAt = 0;
+  const rotateSniper = Scheduler.sniperRotation();
+  let initialLoad = null, initialized = false, requestedAt = null;
+  let responsesSincePrune = 0, lastPruneAt = 0, nextExpiryAt = 0;
 
   function publish() { stats.history = historySummary(); emit('status', { ...stats }); }
   function updatePageStats() {
@@ -3424,7 +3554,16 @@ if (typeof module !== 'undefined') module.exports = globalThis.__FeiraLabMarketS
   }
   function setState(state, detail = '') { stats.state = state; stats.detail = detail; publish(); }
   function schedule(delay = MIN_MS) {
-    clearTimeout(timer); timer = setTimeout(runNext, Math.max(MIN_MS, delay));
+    // While waiting for the bridge the timer belongs to the request deadline.
+    if (!initialized || !enabled || busy) return;
+    clearTimeout(timer);
+    const current = revision;
+    timer = setTimeout(() => runNext().catch(error => {
+      if (current !== revision || !enabled || busy) return;
+      stats.errors++;
+      setState('pausada: gravação', error.message);
+      schedule(30000);
+    }), Math.max(MIN_MS, delay));
   }
   function taskKey(t) { return t.kind === 'pokemon-page' ? `${t.currency}:${t.page}` : t.kind === 'item-page' ? `item:${t.itemId}:${t.currency}` : t.kind === 'history-page' ? `history:${t.currency}:${t.type}:${t.page}:${t.seq}` : t.kind; }
   function taskLabel(t) { return t.kind === 'pokemon-page' ? `Pokémon ${t.currency}, página ${t.page + 1}` : t.kind === 'history-page' ? `Vendas ${t.type} · ${Protocol.currencyLabel(t.currency)}, página ${t.page + 1}` : t.kind === 'items-catalog' ? 'Catálogo de itens' : `Item ${t.itemId} ${t.currency}`; }
@@ -3462,7 +3601,9 @@ if (typeof module !== 'undefined') module.exports = globalThis.__FeiraLabMarketS
     if (data.temMais == null) next.gaps++;
     await set({ ...batch, [HISTORY_INDEX_KEY]: next });
     history = next;
-    emit('sales',{rows:Object.values(batch),observedAt:now});
+    const addedRows = Object.values(batch);
+    cache?.append(addedRows.map(row => Protocol.normalizeSale(row)));
+    emit('sales',{rows:addedRows,observedAt:now});
     stats.history = historySummary(); publish();
     if (history.pagesRead % 20 === 0) await pruneSales();
   }
@@ -3497,6 +3638,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.__FeiraLabMarketS
     }
     if (expired.length) await remove(expired.map(id => HISTORY_RECORD_PREFIX + id));
     if (expired.length) {
+      cache?.invalidate();
       history.ids = keep; await countSales(); history.bytes = keptBytes;
       await set({ [HISTORY_INDEX_KEY]: history }); publish();
     }
@@ -3606,37 +3748,48 @@ if (typeof module !== 'undefined') module.exports = globalThis.__FeiraLabMarketS
       index.cursor = task;
       await saveIndex();
     }
+    initialized = true;
     if (enabled) { setState('aguardando conexão'); schedule(MIN_MS); }
   }
 
   async function pruneIndex() {
-    const cutoff = Date.now() - KEEP_MS;
-    const keys = index.ids.map(id => RECORD_PREFIX + id);
-    const expiredIds = new Set();
-    for (let at = 0; at < keys.length; at += 250) {
-      const got = await get(keys.slice(at, at + 250));
-      const expired = [];
-      const normalizedRecords = {};
-      for (const [key, value] of Object.entries(got)) if (!value
-        || (Number.isFinite(Number(value.lastSeenAt)) && Number(value.lastSeenAt) > 0 && Number(value.lastSeenAt) < cutoff)) {
-        expired.push(key); expiredIds.add(key.slice(RECORD_PREFIX.length));
-      } else {
+    const now = Date.now(), cutoff = now - KEEP_MS;
+    // Sightings can only extend a record's lifetime. New rows live a full week.
+    // Avoid rereading the catalog every 50 pages when nothing can have expired.
+    if (now < nextExpiryAt) {
+      lastPruneAt = now; responsesSincePrune = 0;
+      return;
+    }
+    let earliest = now + KEEP_MS;
+    const expiredIds = new Set(), species = {};
+    for (let at = 0; at < index.ids.length; at += 1000) {
+      const keys = index.ids.slice(at, at + 1000).map(id => RECORD_PREFIX + id);
+      const got = await get(keys);
+      const expired = [], normalizedRecords = {};
+      for (const [key, value] of Object.entries(got)) {
+        const seen = Number(value?.lastSeenAt);
+        if (!value || (seen > 0 && seen < cutoff)) {
+          expired.push(key); expiredIds.add(key.slice(RECORD_PREFIX.length));
+          continue;
+        }
+        if (seen > 0) earliest = Math.min(earliest, seen + KEEP_MS);
         const normalized = Protocol.normalizeStoredItemRecord(value);
+        if (!initialized) cache?.put(key.slice(RECORD_PREFIX.length), normalized, now);
         if (normalized !== value) normalizedRecords[key] = normalized;
+        if (normalized?.kind === 'pokemon') {
+          const name = normalized.pokemon?.species || normalized.species
+            || (normalized.pokemon?.speciesId ? `#${normalized.pokemon.speciesId}` : null);
+          if (name) species[name] = true;
+        }
       }
       if (expired.length) await remove(expired);
       if (Object.keys(normalizedRecords).length) await set(normalizedRecords);
     }
-    if (expiredIds.size) index.ids = index.ids.filter(id => !expiredIds.has(String(id)));
-    const species = {};
-    const remainKeys = index.ids.map(id => RECORD_PREFIX + id);
-    for (let at = 0; at < remainKeys.length; at += 250) {
-      const got = await get(remainKeys.slice(at, at + 250));
-      for (const value of Object.values(got)) if (value?.kind === 'pokemon') {
-        const key = value.pokemon?.species || value.species || (value.pokemon?.speciesId ? `#${value.pokemon.speciesId}` : null);
-        if (key) species[key] = true;
-      }
+    if (expiredIds.size) {
+      index.ids = index.ids.filter(id => !expiredIds.has(String(id)));
+      for (const id of expiredIds) cache?.put(id, null, now);
     }
+    nextExpiryAt = earliest;
     index.species = species; idsSet = new Set(index.ids.map(String));
     stats.ids = index.ids.length; stats.species = Object.keys(species).length;
     lastPruneAt = Date.now(); responsesSincePrune = 0;
@@ -3709,7 +3862,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.__FeiraLabMarketS
       return failedTask.resumeTask || firstTask();
     }
     if (failedTask.warmup) return stepWarmup(failedTask, null, true);
-    if (failedTask.kind === 'item-page' && failedTask.resumeTask) return failedTask.resumeTask;
+    if ((failedTask.kind === 'item-page' || failedTask.probe) && failedTask.resumeTask) return failedTask.resumeTask;
     if (failedTask.kind === 'pokemon-page' && failedTask.currency === 'orb') {
       // Defer the remainder of this currency segment until a later cycle so it cannot starve Coins.
       return { kind: 'items-catalog' };
@@ -3790,6 +3943,10 @@ if (typeof module !== 'undefined') module.exports = globalThis.__FeiraLabMarketS
   async function storeRows(data, taskInfo) {
     const now = Date.now(), batch = {};
     const lines = (data.lines || []).filter(line => /^\d{1,24}$/.test(String(line.listingId || '')));
+    if (taskInfo.kind==='item-page' && taskInfo.currency==='orb' && globalThis.RotomGems) {
+      // Empty pages also supersede old quotes. Keep the observations for history.
+      (index.gemReads ||= {})[taskInfo.itemId] = now;
+    }
     const existing = await get(lines.map(line => RECORD_PREFIX + String(line.listingId)));
     for (const line of lines) {
       const id = String(line.listingId || '');
@@ -3801,48 +3958,62 @@ if (typeof module !== 'undefined') module.exports = globalThis.__FeiraLabMarketS
       if (rec.lastPrice !== undefined && recPrice !== rec.lastPrice && rec.priceChanges.length < 100) rec.priceChanges.push({ at: now, from: rec.lastPrice, to: recPrice });
       Object.assign(rec, line, { lastPrice: recPrice, lastSeenAt: now, seenCount: rec.seenCount + 1, source: 'consulta pública de mercado', lastTask: taskKey(taskInfo) });
       batch[key] = rec;
-      if (!idsSet.has(id)) { index.ids.push(id); idsSet.add(id); }
-      if (line.kind === 'pokemon') {
-        const speciesKey = line.pokemon?.species || (line.pokemon?.speciesId ? `#${line.pokemon.speciesId}` : null);
-        if (speciesKey) index.species[speciesKey] = true;
-      }
     }
     if (Object.keys(batch).length) {
       const bytes = new Blob([JSON.stringify(batch)]).size;
       if (bytes > MAX_BYTES || await bytesInUse() + bytes > MAX_BYTES) throw Error('Armazenamento local ultrapassou o limite de segurança de 50 MB; exporte o CSV e limpe dados antigos para retomar.');
       await set(batch);
     }
+    for (const line of Object.values(batch)) {
+      const id = String(line.listingId);
+      if (!idsSet.has(id)) { index.ids.push(id); idsSet.add(id); }
+      if (line.kind === 'pokemon') {
+        const speciesKey = line.pokemon?.species || (line.pokemon?.speciesId ? `#${line.pokemon.speciesId}` : null);
+        if (speciesKey) index.species[speciesKey] = true;
+      }
+    }
     await saveIndex();
     stats.ids = index.ids.length; stats.species = Object.keys(index.species).length;
+    for (const row of Object.values(batch)) cache?.put(String(row.listingId), row, now);
     stats.lastSuccessAt = now; index.lastSuccessAt = now;
     stats.pages = Object.values(index.pages).reduce((sum, p) => sum + (p.completed || 0), 0);
     responsesSincePrune++;
-    if (responsesSincePrune >= 50 || now - lastPruneAt >= 6 * 60 * 60 * 1000) await pruneIndex();
   }
 
   async function runNext() {
     if (!enabled || busy) return;
+    if (saving) { schedule(); return; }
     if (task?.kind === 'history-page' && !history.enabled) {
       restoreHistoryCursor(task); await set({ [HISTORY_INDEX_KEY]: history });
       task = task.resumeTask || firstTask(); index.cursor = task; await saveIndex(); schedule(MIN_MS); return;
     }
+    if (visibleMarketOpen()) modalWasOpen = true;
     if (task?.kind === 'history-page' && visibleHistoryUI()) {
       restoreHistoryCursor(task); await set({ [HISTORY_INDEX_KEY]: history });
       task = task.resumeTask || firstTask(); index.cursor = task; await saveIndex();
       setState('histórico pausado: tabela aberta', 'A leitura automática de vendas espera a Tabela de preços/Comunidade fechar.');
       schedule(MIN_MS); return;
     }
-    if (visibleMarketOpen()) { modalWasOpen = true; setState('pausada: vitrine aberta', 'A coleta global espera o fechamento do Mercado para evitar atualizar a interface.'); schedule(5000); return; }
-    if (modalWasOpen) { modalWasOpen = false; setState('retomando ciclo'); }
+    if (visibleMarketOpen()) {
+      setState('pausada: vitrine aberta', globalThis.RotomRadar?.priority?.()
+        ? 'O sniper analisa as páginas consultadas. A varredura volta ao fechar o RMT.'
+        : 'A coleta global espera o fechamento do Mercado para evitar atualizar a interface.');
+      schedule(5000); return;
+    }
+    if (modalWasOpen) {
+      modalWasOpen = false;
+      task = rotateSniper(null, task, globalThis.RotomRadar);
+      setState('retomando ciclo');
+    }
     if (!apiReady) { setState('aguardando conexão do jogo'); schedule(10000); return; }
     if (!task) task = firstTask();
     busy = true; stats.current = taskLabel(task); setState('consultando');
-    post('global-task', task);
+    requestedAt = performance.now();
     clearTimeout(timer);
     timer = setTimeout(() => {
       if (!busy) return;
       busy = false; failures += 1; stats.errors += 1;
-      if (!(task.kind === 'pokemon-page' && task.currency === 'gold') && failures >= 2) {
+      if ((task.probe || task.kind !== 'pokemon-page' || task.currency !== 'gold') && failures >= 2) {
         const failedTask = task;
         task = skipFailedTask(failedTask);
         index.cursor = task;
@@ -3855,21 +4026,31 @@ if (typeof module !== 'undefined') module.exports = globalThis.__FeiraLabMarketS
       const backoff = Math.min(MAX_BACKOFF, Math.max(15000, MIN_MS * (2 ** Math.min(failures, 5))));
       setState('sem resposta; backoff', `Sem resposta de ${taskLabel(task)}; nova tentativa em ${Math.round(backoff / 1000)} s.`); schedule(backoff);
     }, 27000);
+    // dispatchEvent can synchronously signal a cooldown or a connection error.
+    // Its handler must have the last word about the next wake-up.
+    post('global-task', task);
   }
 
   window.addEventListener('feira-lab:bridge-status', event => {
     let value; try { value = JSON.parse(event.detail); } catch { return; }
     if (value.state === 'ready') { apiReady = true; if (enabled && !busy) schedule(MIN_MS); }
-    if (['disconnected', 'error'].includes(value.state)) { apiReady = false; busy = false; clearTimeout(timer); if (enabled) { failures++; setState('pausada: conexão', 'Socket do jogo desconectado/erro; aguardando reconexão.'); schedule(15000); } }
-    if (value.state === 'rate-limited' && enabled) { busy = false; schedule(value.retryInMs || MIN_MS); }
+    if (['disconnected', 'error'].includes(value.state)) { revision++; apiReady = false; busy = false; clearTimeout(timer); if (enabled) { failures++; setState('pausada: conexão', 'Socket do jogo desconectado/erro; aguardando reconexão.'); schedule(15000); } }
+    if (value.state === 'rate-limited' && enabled && busy) {
+      busy = false;
+      const delay = Number.isFinite(value.retryInMs) ? Math.max(MIN_MS, value.retryInMs) : MIN_MS;
+      setState('aguardando intervalo', `Nova consulta em ${Math.ceil(delay / 1000)} s.`);
+      schedule(delay);
+    }
   });
   window.addEventListener('feira-lab:market-timeout', () => { /* The single-flight timeout above applies backoff. */ });
   window.addEventListener('feira-lab:market-result', async event => {
     let result; try { result = JSON.parse(event.detail); } catch { return; }
     if (!enabled || !busy || !task || taskKey(result.task) !== taskKey(task)) return;
-    clearTimeout(timer); busy = false; failures = 0;
+    clearTimeout(timer); busy = false; saving = true;
+    const current = revision;
     try {
       const data = result.data;
+      const timing = { page: task.page, requestedAt, receivedAt: performance.now() };
       if (task.kind === 'history-page' && !history.enabled) {
         restoreHistoryCursor(task); await set({ [HISTORY_INDEX_KEY]: history });
         task = task.resumeTask || firstTask(); index.cursor = task; await saveIndex();
@@ -3879,11 +4060,21 @@ if (typeof module !== 'undefined') module.exports = globalThis.__FeiraLabMarketS
           data.type!==task.type || data.currency!==Protocol.currencyLabel(task.currency)))throw Error('Página de vendas divergente.');
       if (data.kind === 'history-page') await storeSales(data);
       else await storeRows(data, task);
+      // A response being saved when the user pauses must not reach the sniper.
+      if (current !== revision || !enabled) return;
       if (data.kind === 'pokemon-page' || data.kind === 'item-page')
-        globalThis.RotomRadar?.observe(data.lines || []);
+        globalThis.RotomRadar?.observe(data.lines || [], { ...timing, itemId: data.itemId, currency: data.currency });
       if ((data.kind === 'pokemon-page' || data.kind === 'item-page') && data.currency === 'Coins')
         emit('observations', { rows: data.lines || [], observedAt: Date.now(), task: taskKey(task) });
       const previous = task; task = nextTask(previous, data);
+      const radar = globalThis.RotomRadar;
+      // Use the same rate-limited queue. Keep the next regular task intact.
+      if (!previous.probe && !previous.gemReview && !previous.warmup && !task?.gemReview && !radar?.armed?.()) {
+        const itemId = radar?.itemTask?.(index.itemIds);
+        if (itemId && index.itemIds.includes(itemId))
+          task = { kind: 'item-page', itemId, currency: 'orb', gemReview: true, resumeTask: task };
+      }
+      task = rotateSniper(previous, task, radar);
       if (previous.kind === 'history-page') await set({ [HISTORY_INDEX_KEY]: history });
       if (previous.kind !== 'history-page' && history.enabled && ++history.turns >= 7) {
         history.turns = 0;
@@ -3892,9 +4083,14 @@ if (typeof module !== 'undefined') module.exports = globalThis.__FeiraLabMarketS
       }
       index.cursor = task;
       await saveIndex();
+      if (current !== revision || !enabled) return;
+      if (responsesSincePrune >= 50 || Date.now() - lastPruneAt >= 6 * 60 * 60 * 1000) await pruneIndex();
+      if (current !== revision || !enabled) return;
+      failures = 0;
       setState(`ativa · ${taskLabel(task)}`, `${stats.ids} anúncios únicos · ${stats.species} espécies · ${stats.pages} páginas percorridas; nenhum sumiço conta como venda.`);
       schedule(MIN_MS);
     } catch (error) {
+      if (current !== revision || !enabled) return;
       stats.errors++;
       const message = String(error?.message || 'Falha de gravação');
       if (task?.kind === 'history-page') {
@@ -3920,30 +4116,46 @@ if (typeof module !== 'undefined') module.exports = globalThis.__FeiraLabMarketS
         const backoff = Math.min(MAX_BACKOFF, 30000 * (2 ** Math.min(failures++, 4)));
         setState('pausada: gravação', message); schedule(backoff);
       }
+    } finally {
+      saving = false;
     }
   });
 
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'local' || !changes['feiraLab:config']) return;
+    if (area !== 'local') return;
+    if (cache && initialized) {
+      for (const key of Object.keys(changes)) {
+        if (key.startsWith(RECORD_PREFIX)) {
+          const id = key.slice(RECORD_PREFIX.length);
+          if (idsSet.has(id)) cache.put(id, Protocol.normalizeStoredItemRecord(changes[key].newValue), Date.now());
+        } else if (key.startsWith(HISTORY_RECORD_PREFIX) && changes[key].oldValue) {
+          cache.invalidate();
+        }
+      }
+    }
+    if (!changes['feiraLab:config']) return;
     if (changes['feiraLab:config'].newValue?.enabled === false) {
-      enabled = false; stats.enabled = false; busy = false; clearTimeout(timer);
+      revision++; enabled = false; stats.enabled = false; busy = false; clearTimeout(timer);
       setState('desligada pelo controle da extensão');
     } else {
+      const current = revision;
       void get(PREF_KEY).then(saved => {
+        if (current !== revision) return;
         enabled = saved[PREF_KEY] === true; stats.enabled = enabled;
-        if (enabled) { setState('retomando coleta'); schedule(MIN_MS); }
+        if (enabled && !busy && !saving) { setState('retomando coleta'); schedule(MIN_MS); }
         publish();
-      });
+      }).catch(() => { if (current === revision) { stats.errors++; publish(); } });
     }
   });
 
   async function toggle(value) {
     if (initialLoad) await initialLoad;
     enabled = Boolean(value); stats.enabled = enabled;
+    if (!enabled) { revision++; clearTimeout(timer); busy = false; }
     try { await set({ [PREF_KEY]: enabled, [OLD_PREF_KEY]: false }); }
     catch { enabled = false; stats.enabled = false; setState('pausada: armazenamento local'); return; }
     if (enabled) { task ||= firstTask(); setState('ligada; aguardando leitura'); schedule(MIN_MS); }
-    else { clearTimeout(timer); busy = false; setState('desligada'); }
+    else setState('desligada');
   }
   async function toggleHistory(value) {
     if (initialLoad) await initialLoad;
@@ -3968,16 +4180,27 @@ if (typeof module !== 'undefined') module.exports = globalThis.__FeiraLabMarketS
     }
     return rows;
   }
+  async function recentRows() {
+    await initialLoad;
+    if (!initialized) throw Error('Catálogo ainda indisponível.');
+    return cache.listings(exportRows);
+  }
   async function exportHistoryRows() {
-    if (initialLoad) await initialLoad;
-    const rows = [];
-    for (let at = 0; at < history.ids.length; at += 250) {
-      const got = await get(history.ids.slice(at, at + 250).map(id => HISTORY_RECORD_PREFIX + id));
+    await initialLoad;
+    return cache ? cache.sales(readHistory) : readHistory();
+  }
+  async function readHistory() {
+    const rows = [], ids = history.ids;
+    for (let at = 0; at < ids.length; at += 250) {
+      const got = await get(ids.slice(at, at + 250).map(id => HISTORY_RECORD_PREFIX + id));
       for (const row of Object.values(got)) if (row && ['Coins','Gemas'].includes(row.currency) && ['pokemon','item'].includes(row.kind)) rows.push(Protocol.normalizeSale(row));
     }
-    return rows.sort((a,b) => a.at - b.at);
+    return cache ? rows : rows.sort((a,b) => a.at - b.at);
   }
-  globalThis.__FeiraLabGlobalCollector = { toggle, toggleHistory, status: () => ({ ...stats, history: historySummary() }), exportRows, exportHistoryRows, pause: reason => { setState('pausada', reason); clearTimeout(timer); busy = false; } };
+  globalThis.__FeiraLabGlobalCollector = { toggle, toggleHistory, status: () => ({ ...stats, history: historySummary() }), exportRows, exportHistoryRows, pause: reason => { revision++; setState('pausada', reason); clearTimeout(timer); busy = false; } };
+  if (cache) Object.assign(globalThis.__FeiraLabGlobalCollector, {
+    recentRows, metrics: cache.metrics, itemNames: cache.itemNames, gemReads: () => ({ ...index.gemReads })
+  });
   initialLoad = load().catch(() => { stats.errors++; setState('pausada: armazenamento'); });
 })();
 
@@ -3987,6 +4210,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.__FeiraLabMarketS
 
 globalThis.RotomGuide = (() => {
   const types = 'Normal Fogo Água Planta Elétrico Gelo Lutador Veneno Terra Voador Psíquico Inseto Rocha Fantasma Dragão Sombrio Aço Fada'.split(' ');
+  const ivStats = ['hp', 'atk', 'def', 'spatk', 'spdef', 'speed'];
+  function validIVs(p) {
+    return ivStats.every(k => {
+      const v = p?.individualIVs?.[k];
+      return Number.isInteger(v) && v >= 1 && v <= 32;
+    }) && ivStats.reduce((s, k) => s + p.individualIVs[k], 0) === p.ivTotal;
+  }
   const normalize = s => String(s ?? '').trim().normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
   function matchup(p, q, matrix) {
     return Math.max(...p.moves.map(t => q.types.reduce((m,k) => m * matrix[t][k],1)));
@@ -4091,7 +4321,7 @@ globalThis.RotomGuide = (() => {
     if(/stone|pedra/.test(text))return 'Pedras';
     if(/boss.?token|token.*boss/.test(text))return 'Boss Tokens';
     if(/casa|house/.test(text))return 'Casas';
-    if(/bike|bicicleta/.test(text))return 'Bicicletas';
+    if(/bike|bicycle|bicicleta/.test(text))return 'Bicicletas';
     if(/mystic.?ticket/.test(text))return 'Mystic Ticket';
     return 'Outros';
   }
@@ -4157,7 +4387,7 @@ globalThis.RotomGuide = (() => {
       : gross*15/100;
     return {after:Math.floor(gross-fee),pension:pokemon?100000*days:0};
   }
-  return {types,normalize,matchup,range,coverage,squad,duel,label,matches,watch,prices,net,ceilings,traits,hasFilter,catalog};
+  return {types,ivStats,validIVs,normalize,matchup,range,coverage,squad,duel,label,matches,watch,prices,net,ceilings,traits,hasFilter,catalog};
 })();
 if (typeof module !== 'undefined') module.exports=globalThis.RotomGuide;
 
@@ -4479,7 +4709,7 @@ globalThis.RotomValuation=(()=>{
         source:'CSV',unitPrice:p.price,quantity:1,pokemon:{...p,ivTotal:p.iv}}));
     return [...sales,...older];
   }
-  function evaluate(query,sales,offers,now=Date.now()){
+  function evaluate(query,sales,offers,now=Date.now(),{examplesLimit=8,offersLimit=4}={}){
     const q=features(query),name=G.normalize(q.name),mon=q.kind==='pokemon';
     const basic=mon&&(fields.some(k=>!known(q[k]))||!!q.zMove&&!q.tmElemental);
     const matches=r=>name&&r.kind===q.kind&&G.normalize(G.label(r))===name;
@@ -4519,8 +4749,9 @@ globalThis.RotomValuation=(()=>{
         .sort((a,b)=>(a.lastPrice??a.price)-(b.lastPrice??b.price));
       const count=rows.length,distinct=minutes.size,last=rows[0]?.row.at??null;
       const result={currency,count,distinct,last,archive:rows.filter(x=>x.row.source==='CSV').length,first:rows.at(-1)?.row.at??null,
-        examples:rows.slice(0,8).map(x=>x.row),offers:listings.slice(0,4),competition:listings.length,
+        examples:rows.slice(0,examplesLimit).map(x=>x.row),offers:listings.slice(0,offersLimit),competition:listings.length,
         countDay:rows.filter(r=>now-r.row.at<=DAY).length,
+        volumeDay:rows.reduce((n,x)=>n+(now-x.row.at<=DAY?(x.row.quantity||1):0),0),
         volume:rows.reduce((n,x)=>n+(x.row.quantity||1),0),basic,unknown:rows.some(r=>r.unknown),
         confidence:'insuficiente',prices:null,trend:null,observedMedian:null,nearby:[]};
       if(count<5||distinct<3||now-last>3*DAY){
@@ -4575,13 +4806,17 @@ if(typeof module!=='undefined')module.exports=globalThis.RotomValuation;
 globalThis.RotomSeller=(()=>{
   const V=globalThis.RotomValuation;
   const names={hp:'HP',atk:'Atk',def:'Def',spatk:'Sp. Atk',spdef:'Sp. Def',speed:'Vel.'};
-  function visibleStats(name){
+  function pokemonCard(name){
     // Stay inside one Pokémon's card, even when the name has extra wrappers.
     let card=name;
     while(card.parentElement && !card.parentElement.matches('#time,#depot-guardados') &&
           card.parentElement.querySelectorAll('.pl-nome').length===1){
       card=card.parentElement;
     }
+    return card;
+  }
+  function visibleStats(name){
+    const card=pokemonCard(name);
     const keys={P:'power',IV:'ivTotal',Q:'quality',N:'note'},values={};
     for(const badge of card.querySelectorAll('*')){
       if(name.contains(badge)||badge.contains(name))continue;
@@ -4592,17 +4827,21 @@ globalThis.RotomSeller=(()=>{
     }
     return values;
   }
+  function pokemon(el,byName){
+    const copy=el.cloneNode(true),level=Number(copy.querySelector('.pl-lv')?.textContent.replace(/\D/g,''))||null;
+    const shiny=/✨|^\s*shiny\b/i.test(el.textContent);
+    const aoe=!!copy.querySelector('.tm-selo.aoe');
+    copy.querySelectorAll('.pl-lv,.pl-colecao-marca,.tm-selo,.pk-medalha-top,img,svg,small,sup,i,[aria-hidden=true]').forEach(n=>n.remove());
+    const name=copy.textContent.replace(/^\s*(?:✨\s*)?(?:shiny\s+)?/i,'').trim();
+    if(name)return {name:byName.get(RotomGuide.normalize(name))||name,level,shiny,aoe,kind:'pokemon',...visibleStats(el)};
+  }
   function owned(dex){
     const list=[],byName=new Map(dex.map(p=>[RotomGuide.normalize(p.name),p.name]));
     for(const [source,selector] of [['Equipe','#time .pl-nome'],['Depósito','#centro-depot-modal:not(.hidden) #depot-guardados .pl-nome']]){
       for(const el of document.querySelectorAll(selector)){
         if(!el.getClientRects().length)continue;
-        const copy=el.cloneNode(true),level=Number(copy.querySelector('.pl-lv')?.textContent.replace(/\D/g,''))||null;
-        const shiny=/✨|^\s*shiny\b/i.test(el.textContent);
-        const aoe=!!copy.querySelector('.tm-selo.aoe');
-        copy.querySelectorAll('.pl-lv,.pl-colecao-marca,.tm-selo,.pk-medalha-top,img,svg,small,sup,i,[aria-hidden=true]').forEach(n=>n.remove());
-        const name=copy.textContent.replace(/^\s*(?:✨\s*)?(?:shiny\s+)?/i,'').trim();
-        if(name)list.push({name:byName.get(RotomGuide.normalize(name))||name,level,shiny,aoe,source,kind:'pokemon',...visibleStats(el)});
+        const item=pokemon(el,byName);
+        if(item)list.push({...item,source});
       }
     }
     for(const el of document.querySelectorAll('#bolsa-corpo .bolsa-card')){
@@ -4862,7 +5101,7 @@ globalThis.RotomSeller=(()=>{
     refresh();
     return {addItems};
   }
-  return {mount,owned,supplement};
+  return {mount,owned,supplement,pokemon,pokemonCard};
 })();
 
 </script>
@@ -4892,6 +5131,9 @@ globalThis.RotomSeller=(()=>{
     inventory:autoSnapshot.inventory,bids:autoSnapshot.candidates
   });
   let lastAutoRenderKey = '';
+  const lightweight = !!GlobalCollector?.recentRows;
+  const painting = () => !lightweight || (panel && !document.hidden && !panel.classList.contains('hidden'));
+  const showingTrials = () => painting() && !shadowRoot?.querySelector('[data-page="trial"]')?.hidden;
   let state = { virtualCoins: STARTING_WALLET, sightings: {}, positions: [], events: [] };
   let host = null;
   let shadowRoot = null;
@@ -5039,14 +5281,14 @@ globalThis.RotomSeller=(()=>{
         #trial-lead{font-size:16px}
         #trial-stats{font-size:12px}
         #trial-note{min-height:18px}
-        @media(max-width:420px){.tabs{display:grid;grid-template-columns:repeat(3,1fr)}}
+        @media(max-width:420px){.tabs{display:grid;grid-template-columns:repeat(6,1fr)}.tabs button{grid-column:span 2}.tabs button:nth-child(n+4){grid-column:span 3}}
         #auto-positions:empty::before{content:"Aguardando carteira…"}
         .status:empty{display:none}.history small{display:block}.wallet{background:var(--slot);padding:8px;border-radius:5px}
         .number{display:block;color:var(--accent);font-weight:bold;font-size:22px}
       </style>
       <button id="toggle" type="button" aria-expanded="false"></button>
       <section class="panel hidden" id="panel" aria-label="Rotom Desk, simulador de revenda">
-        <div class="head">Rotom Desk <small>Feira virtual</small><button id="close" aria-label="Recolher">×</button></div>
+        <div class="head">Feira virtual <small>Rotom Desk</small><button id="close" aria-label="Recolher">×</button></div>
         <div class="tabs" role="group" aria-label="Seções">
           <button data-tab="auto" aria-pressed="true">Carteira</button>
           <button data-tab="trial" aria-pressed="false">Teste</button>
@@ -5164,6 +5406,7 @@ globalThis.RotomSeller=(()=>{
         for(const button of shadow.querySelectorAll('[data-tab]'))button.setAttribute('aria-pressed',String(button===tab));
         for(const page of shadow.querySelectorAll('[data-page]'))page.hidden=page.dataset.page!==tab.dataset.tab;
         shadow.querySelector('.inside').scrollTop=0;
+        if (tab.dataset.tab==='trial') renderTrials();
       });
     }
     for(const id of ['trial-select','trial-period']) shadow.getElementById(id).addEventListener('change',renderTrials);
@@ -5192,6 +5435,7 @@ globalThis.RotomSeller=(()=>{
       panel.classList.toggle('hidden');
       badge.setAttribute('aria-expanded', String(!panel.classList.contains('hidden')));
       if (!panel.classList.contains('hidden')) {
+        refreshPanels();
         watchMarketRoot();
         void loadArtifacts().then(() => {
           scanMarket(); evaluateManual(); render();
@@ -5517,7 +5761,15 @@ globalThis.RotomSeller=(()=>{
     }
   }
 
+  function refreshPanels() {
+    if (!lightweight || !painting()) return;
+    lastAutoRenderKey = '';
+    renderGlobalStatus();
+    renderAutoStatus();
+  }
+
   function renderGlobalStatus() {
+    if (!painting()) return;
     const node = shadowRoot?.querySelector('#global-status');
     if (!node) return;
     const s = globalCollectorStatus || {};
@@ -5563,15 +5815,18 @@ globalThis.RotomSeller=(()=>{
   function renderAutoStatus() {
     const node = shadowRoot?.querySelector('#auto-sim-status');
     if (!node || !autoSnapshot) return;
+    const a=autoSnapshot;
+    const mini = shadowRoot.getElementById('pi-mini');
+    const label = a.enabled?(a.candidates?a.candidates+' disputa(s)':a.inventory+' pos.'):'Pausa';
+    if (mini && mini.textContent!==label) mini.textContent=label;
+    if (!painting()) return;
     const renderKey = JSON.stringify([autoSnapshot.enabled, autoSnapshot.itemsEnabled, autoSnapshot.wallet,
       autoSnapshot.reserved, autoSnapshot.candidates, autoSnapshot.itemCandidates, autoSnapshot.inventory,
       autoSnapshot.itemInventory, autoSnapshot.realizedProfit, autoSnapshot.projectedProfit,
       autoSnapshot.options, autoSnapshot.draws, autoSnapshot.positions.map(p => [p.id,p.status,p.resalePrice,p.partial,p.ahead])]);
     if (renderKey === lastAutoRenderKey) return;
     lastAutoRenderKey = renderKey;
-    const a=autoSnapshot;
     const show=(id,value)=>{const el=shadowRoot.querySelector('#'+id);if(el)el.textContent=value;return el};
-    show('pi-mini',a.enabled?(a.candidates?a.candidates+' disputa(s)':a.inventory+' pos.'):'Pausa');
     renderTrials();
     show('auto-mode',(a.enabled?'Ativa':'Pausada')+' · '+Math.round(a.options.roiTarget*100)+'% mín.');
     show('auto-balance',money(a.wallet));
@@ -5903,6 +6158,7 @@ globalThis.RotomSeller=(()=>{
     return '';
   }
   function renderTrials() {
+    if (lightweight && !showingTrials()) return;
     const $=id=>shadowRoot?.getElementById(id);
     if (!$('trial-rank') || !trialRows.length) return;
     const status=location.hostname==='pokeidle.io' ? trialError || trialStatus() : 'Demonstração local · resultados fictícios.';
@@ -5949,7 +6205,7 @@ globalThis.RotomSeller=(()=>{
     }
   }
   function updateTrialRows(values){
-    if(values.length===4)trialRows=values;
+    if(values.length===4)trialRows=values.map((row,i)=>row??trialRows[i]);
     renderTrials();
   }
   function failTrial(){
@@ -6012,12 +6268,12 @@ globalThis.RotomSeller=(()=>{
     config = { enabled: savedCfg['feiraLab:config']?.enabled !== false };
     await loadState();
     await loadArtifacts();
-    autoEngine = AutoSim.createEngine({ Core, model, sales, getStoneSales, storage: {
+    autoEngine = AutoSim.createEngine({ Core, model, sales, salesIndex:index, compact:lightweight, getStoneSales, storage: {
       get: key => storageGet(key), set: value => storageSet(value),
     } });
     autoSnapshot = await autoEngine.load();
     const {participants,itemUnits}=autoSnapshot.options;
-    trialEngines=Trials.strategies.map(strategy=>AutoSim.createEngine({Core,model,sales,strategy,tape,getStoneSales,
+    trialEngines=Trials.strategies.map(strategy=>AutoSim.createEngine({Core,model,sales,salesIndex:index,strategy,tape,getStoneSales,
       options:{participants,itemUnits},storage:{get:storageGet,set:storageSet}}));
     await runTrials('load');
     await runTrials('setEnabled',autoSnapshot.enabled);
@@ -6042,8 +6298,10 @@ globalThis.RotomSeller=(()=>{
     setInterval(() => {
       if (!autoEngine) return;
       const now=Date.now();
-      if(autoSnapshot.enabled)void runTrials('tick',now);
-      void autoEngine.tick(now).then(snapshot => { autoSnapshot = snapshot; renderAutoStatus(); })
+      if(autoSnapshot.enabled)void runTrials('tick',now,lightweight && !showingTrials());
+      void autoEngine.tick(now,lightweight && !painting()).then(snapshot => {
+        if (snapshot) { autoSnapshot = snapshot; renderAutoStatus(); }
+      })
         .catch(() => {});
     }, 1000);
     setInterval(() => {
@@ -6056,6 +6314,7 @@ globalThis.RotomSeller=(()=>{
     }, 5000);
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && !panel?.classList.contains('hidden')) {
+        refreshPanels();
         watchMarketRoot(); attachListObserver(); scheduleScan(0);
       } else {
         observer?.disconnect(); watchedList = null;
@@ -6118,9 +6377,31 @@ globalThis.RotomUpgrades=(()=>{
   function lineup(team,find){
     return team.map(p=>({...p,dex:find(p.name)}));
   }
+  // The public feed has no listing ID. A later match is evidence, never a receipt.
+  function signature(row,price){
+    const p=row.pokemon;
+    if(row.kind!=='pokemon'||!G.validIVs(p)||!G.normalize(p.species)||typeof p.shiny!=='boolean'||
+      ![p.level,p.power,p.note,p.quality,price].every(n=>Number.isFinite(n)&&n>0))return null;
+    return JSON.stringify([row.currency,G.normalize(p.species),price,p.level,p.power,p.quality,p.note,
+      p.shiny,p.refinement,p.zMove,p.tmElemental,p.aoeTm??p.tmAoe,...G.ivStats.map(k=>p.individualIVs[k])]);
+  }
+  function indexSales(rows,now,windowMs=TTL,latest=new Map()){
+    for(const row of rows){
+      if(!Number.isSafeInteger(row?.at)||row.at<=0||row.at>now||now-row.at>=windowMs||row.auction)continue;
+      const key=signature(row,row.unitPrice);
+      if(key&&row.at>(latest.get(key)??0))latest.set(key,row.at);
+    }
+    return latest;
+  }
+  function laterSale(row,sales){
+    if(!sales?.size)return null;
+    const at=sales.get(signature(row,row.lastPrice??row.price));
+    return at>row.lastSeenAt?at:null;
+  }
   // Recalculate at most once per species and outgoing slot in this pass.
-  function scan({rows,team,level,balance,find,matrix,settings,now=Date.now()}){
+  function scan({rows,team,level,balance,find,matrix,settings,sales,now=Date.now(),windowMs=TTL,perListing=false}){
     const empty=warning=>({warning,results:[],read:0,eligible:0});
+    if(!between(windowMs,1,7*24*TTL))return empty('Janela de observação inválida.');
     if(!valid(settings))return empty('Revise os filtros de pesquisa.');
     if(!between(level,1,9999999))return empty('Aguardando o nível do treinador.');
     if(!between(balance,0,Number.MAX_SAFE_INTEGER))return empty('Aguardando saldo em Coins.');
@@ -6132,13 +6413,13 @@ globalThis.RotomUpgrades=(()=>{
     const current=G.coverage(team.map(x=>x.dex),matrix);
     const cache=new Map(), latest=new Map();
     for(const row of rows){
-      if(!row?.listingId||row.currency!=='Coins'||row.kind!=='pokemon'||
-        !Number.isFinite(row.lastSeenAt)||row.lastSeenAt>now||now-row.lastSeenAt>=TTL)continue;
+      if(!row?.listingId||row.currency!=='Coins'||row.kind!=='pokemon'||row.own||row.auction||
+        !Number.isFinite(row.lastSeenAt)||row.lastSeenAt>now||now-row.lastSeenAt>=windowMs)continue;
       const prev=latest.get(String(row.listingId));
       if(!prev||prev.lastSeenAt<=row.lastSeenAt)latest.set(String(row.listingId),row);
     }
-    let eligible=0;
-    const bySpecies=new Map();
+    let eligible=0,hidden=0;
+    const best=new Map();
     for(const row of latest.values()){
       const p=row.pokemon, price=row.lastPrice??row.price;
       if(!p?.species||!between(price,1,Math.min(balance,settings.limit))||
@@ -6148,6 +6429,7 @@ globalThis.RotomUpgrades=(()=>{
          row.retainedUntil>now||row.own===true||row.auction===true)continue;
       const candidate=find(p.species);
       if(!candidate||team.some(t=>t.dex===candidate))continue;
+      if(laterSale(row,sales)){hidden++;continue;}
       eligible++;
       const name=candidate.name;
       if(!cache.has(name)){
@@ -6165,23 +6447,25 @@ globalThis.RotomUpgrades=(()=>{
         const levels=p.level-change.out.level;
         if(change.gain<0||levels<0||(!change.gain&&levels<100))continue;
         const item={...change,levels,name,p,price,left:balance-price,at:row.lastSeenAt,listingId:String(row.listingId)};
-        const prev=bySpecies.get(name);
-        if(!prev||compare(item,prev)<0)bySpecies.set(name,item);
+        const key=perListing?item.listingId:name;
+        const prev=best.get(key);
+        if(!prev||compare(item,prev)<0)best.set(key,item);
       }
     }
-    return {results:[...bySpecies.values()].sort(compare),current,eligible,read:latest.size,slots};
+    return {results:[...best.values()].sort(compare),current,eligible,hidden,read:latest.size,slots};
   }
   function compare(a,b){
     return b.gain-a.gain||a.minus.length+a.unsafe.length-b.minus.length-b.unsafe.length||
       a.price-b.price||b.p.note-a.p.note||b.levels-a.levels||b.at-a.at||a.name.localeCompare(b.name);
   }
-  function report(p,sales,now=Date.now()){
+  function report(p,sales,now=Date.now(),currency='Coins'){
+    if(!['Coins','Gemas'].includes(currency))return {error:true};
     const name=p.species||p.name;
     if(!name||![p.level,p.power,p.note,p.ivTotal,p.quality].every(n=>Number.isFinite(n)&&n>0))
       return {count:0,incomplete:true};
-    const r=V.evaluate({...p,kind:'pokemon',name},sales,[],now).Coins;
+    const r=V.evaluate({...p,kind:'pokemon',name},sales,[],now)[currency];
     const reference=r.prices?.[1]??null;
-    const net=reference?V.proceeds({price:reference,currency:'Coins',kind:'pokemon',days:1}).liquid:null;
+    const net=reference?V.proceeds({price:reference,currency,kind:'pokemon',days:1}).liquid:null;
     return {count:r.count,reference,net,last:r.last,confidence:r.confidence,example:r.examples[0]?.unitPrice};
   }
   // The native export uses semicolons and local dates rounded to the minute.
@@ -6209,7 +6493,7 @@ globalThis.RotomUpgrades=(()=>{
     }
     return list;
   }
-  return {parseCsv,TTL,defaults,valid,key,lineup,defaultSlots,scan,report};
+  return {parseCsv,TTL,defaults,valid,key,lineup,defaultSlots,indexSales,laterSale,scan,report};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.RotomUpgrades;
 
@@ -6232,11 +6516,18 @@ globalThis.RotomUpgradePanel=(()=>{
       document.querySelector('#tr-nick')?.parentElement?.innerText.match(/\bNv\.?\s*([\d.]+)/i)?.[1];
     return value?integer(value):null;
   }
-  function create({db,data,find,fmt,esc,time,readListings,collector,onBadge}){
+  function create({db,data,find,fmt,esc,time,readListings,collector,onBadge,profile,monitor,openSniper}){
     let nick='',settings={...U.defaults},generation=0,pending=false,ready=false,error='';
-    let host,team=[],level,balance,result={results:[]},fingerprint='',hydrated=false,lastScan=0;
-    let archive=null,savedSales=[],lastHistory=-1,salesRead=false,salesError=false;
+    let host,team=[],level,balance,gems,result={results:[]},fingerprint='',hydrated=false,lastScan=0;
+    let archive=null,lastHistory=-1,salesRead=false,salesError=false;
+    const bySpecies=new Map();
+    const board=globalThis.RotomUpgradeBoard?.create({fmt,esc,time,find,matrix:data.matrix,openSniper,report});
+    const tracking=()=>settings.enabled||!!profile?.();
     const recent=new Map();
+    let sales=new Map(),seedError='',retryAt=0;
+    function resetMarket(){
+      recent.clear();sales=new Map();hydrated=false;seedError='';retryAt=0;
+    }
     const visible=()=>host?.isConnected&&!host.closest('.hidden')&&!host.closest('[hidden]');
     const el=id=>host?.querySelector('#up-'+id);
     const status=()=>collector?.status()||{};
@@ -6249,16 +6540,18 @@ globalThis.RotomUpgradePanel=(()=>{
       team=U.lineup(RotomSeller.owned(data.dex).filter(x=>x.source==='Equipe'),find);
       level=trainerLevel();
       balance=integer(read('#tr-gold'));
+      if(board)gems=integer(read('#tr-gemas'));
     };
-    function ingest(rows,stamp){
+    const supported=r=>r?.kind==='pokemon'&&(r.currency==='Coins'||board&&r.currency==='Gemas');
+    function ingest(rows,stamp,manual=false){
       const now=Date.now();
       for(const row of rows){
-        if(row.kind!=='pokemon'||row.currency!=='Coins'||!row.listingId)continue;
+        if(!supported(row)||!row.listingId)continue;
         const key=String(row.listingId),seen=stamp??row.lastSeenAt;
         if(!Number.isFinite(seen)||seen>now||now-seen>=U.TTL||recent.get(key)?.lastSeenAt>seen)continue;
-        recent.set(key,{listingId:key,kind:'pokemon',currency:'Coins',pokemon:row.pokemon,
+        recent.set(key,{listingId:key,kind:'pokemon',currency:row.currency,pokemon:row.pokemon,
           observedState:row.observedState,retainedUntil:row.retainedUntil,lastSeenAt:seen,
-          price:row.lastPrice??row.price,own:row.own,auction:row.auction});
+          price:row.lastPrice??row.price,quantity:row.quantity,own:row.own,auction:row.auction,manual});
       }
     }
     function scan(){
@@ -6266,23 +6559,30 @@ globalThis.RotomUpgradePanel=(()=>{
       snapshot();
       const now=Date.now();
       for(const [id,row] of recent)if(now-row.lastSeenAt>=U.TTL)recent.delete(id);
-      result=U.scan({rows:settings.enabled?recent.values():[],settings,team,level,balance,find,matrix:data.matrix,now});
+      for(const [key,at] of sales)if(now-at>=U.TTL)sales.delete(key);
+      result=U.scan({rows:settings.enabled?recent.values():[],sales,settings,team,level,balance,find,matrix:data.matrix,now});
+      if(board&&visible())board.scan(recent.values(),sales,profile(),{now,nick,level,balance,gems});
       lastScan=now;
       signal();
     }
     async function seed(){
-      if(!settings.enabled||hydrated||!ready)return;
-      const n=generation;
-      hydrated=true;
-      try{
-        const rows=await readListings();
-        if(n===generation&&settings.enabled&&account()===nick){ingest(rows);scan();}
-      }catch{
-        if(n===generation)showError('Catálogo indisponível. Aguardando novas leituras.');
-      }
+      if(!tracking()||hydrated||!ready)return;
+      const index=sales;
+      hydrated=true;retryAt=0;
+      // Reconcile the cache before publishing old listings. Keep any newer
+      // sales received through storage.onChanged while the reads were pending.
+      const [offers,history]=await Promise.allSettled([readListings(),collector.exportHistoryRows()]);
+      if(index!==sales||account()!==nick)return;
+      if(!tracking()){hydrated=false;return;}
+      if(history.status==='fulfilled')U.indexSales(history.value,Date.now(),U.TTL,sales);
+      if(offers.status==='fulfilled')ingest(offers.value);
+      seedError=history.status==='rejected'?'Histórico indisponível. Algumas ofertas podem já ter saído.':
+        offers.status==='rejected'?'Catálogo indisponível. Aguardando novas leituras.':'';
+      if(seedError)retryAt=Date.now()+30000;
+      scan();
     }
     async function history(){
-      if(!visible()||!settings.enabled||!result.results.length||salesRead)return;
+      if(!visible()||!ready||!tracking()||(!result.results.length&&!board?.hasRows())||salesRead)return;
       const csv=archive,n=generation,s=status().history?.pages??0;
       if(lastHistory===s)return;
       salesRead=true;
@@ -6293,7 +6593,14 @@ globalThis.RotomUpgradePanel=(()=>{
         const list=await RotomSeller.supplement(merged);
         if(n!==generation)return;
         if(csv!==archive)return;
-        savedSales=list;lastHistory=s;salesError=false;
+        bySpecies.clear();
+        const historyRows=board?list.concat(rows.filter(r=>r.kind==='pokemon'&&r.currency==='Gemas')):list;
+        for(const row of historyRows){
+          const name=G.normalize(G.label(row));
+          if(!bySpecies.has(name))bySpecies.set(name,[]);
+          bySpecies.get(name).push(row);
+        }
+        lastHistory=s;salesError=false;
       }catch{if(n===generation)salesError=true;}
       finally{if(n===generation){salesRead=false;fingerprint='';if(visible())draw();}}
     }
@@ -6301,8 +6608,8 @@ globalThis.RotomUpgradePanel=(()=>{
       const name=account();
       if(name===nick&&ready)return;
       const n=++generation;
-      nick=name;ready=false;settings={...U.defaults};pending=false;team=[];recent.clear();
-      result={results:[]};lastHistory=-1;hydrated=false;salesRead=false;salesError=false;savedSales=[];archive=null;balance=level=null;error='';
+      nick=name;ready=false;settings={...U.defaults};pending=false;team=[];resetMarket();
+      result={results:[]};lastHistory=-1;salesRead=false;salesError=false;bySpecies.clear();board?.reset();archive=null;gems=balance=level=null;error='';
       if(host?.isConnected)mount(host);
       onBadge();
       if(!name)return;
@@ -6315,17 +6622,27 @@ globalThis.RotomUpgradePanel=(()=>{
         ready=true;scan();void seed();
       }catch{if(n===generation)showError('Falha ao ler as preferências.');}
     }
-    function observe(rows){
-      if(!active()||!rows.some(r=>r.currency==='Coins'&&r.kind==='pokemon'))return;
-      ingest(rows,Date.now());scan();
+    function observe(rows,manual=false){
+      if(!ready||!nick||account()!==nick||!tracking()||!status().enabled||
+        !rows.some(supported))return;
+      ingest(rows,Date.now(),manual);scan();
       if(visible())void history();
     }
     function changed(changes){
-      if(!nick||!ready||account()!==nick||pending)return;
+      if(!nick||!ready||account()!==nick)return;
+      if(tracking()){
+        const batch=[];
+        for(const [key,change] of Object.entries(changes)){
+          const row=change.newValue;
+          if(key.startsWith('feira-lab:history:v1:sale:')&&supported(row))batch.push(row);
+        }
+        if(batch.length){U.indexSales(batch,Date.now(),U.TTL,sales);scan();}
+      }
+      if(pending)return;
       const change=changes[U.key(nick)];
       if(change){
         settings=U.valid(change.newValue||{})?change.newValue:{...U.defaults};
-        if(!settings.enabled){recent.clear();hydrated=false;}
+        if(!tracking())resetMarket();
         if(host?.isConnected)mount(host);
         scan();void seed();
       }
@@ -6334,6 +6651,9 @@ globalThis.RotomUpgradePanel=(()=>{
     function tick(){
       if(nick!==account()||!ready&&account()&&!error){void sync();return;}
       if(!ready)return;
+      if(retryAt&&Date.now()>=retryAt)hydrated=false;
+      if(!hydrated&&tracking())void seed();
+      if(hydrated&&!tracking())resetMarket();
       if((visible()||settings.enabled)&&Date.now()-lastScan>=(visible()?4500:20000))scan();
       if(visible()){draw();void history();}
     }
@@ -6367,7 +6687,7 @@ globalThis.RotomUpgradePanel=(()=>{
         await db.set({[U.key(name)]:next});
         if(n!==generation||name!==account())return;
         settings=next;
-        if(!next.enabled){recent.clear();hydrated=false;}
+        if(!tracking())resetMarket();
         fingerprint='';
         if(host?.isConnected)mount(host);
         scan();void seed();
@@ -6389,10 +6709,15 @@ globalThis.RotomUpgradePanel=(()=>{
         draw();void history();
       }catch{if(n===generation)showError('Confira o CSV do jogo. Use a tabela de Pokémon em Coins dos últimos 14 dias.');}
     }
+    function report(p,currency='Coins'){
+      if(salesError)return {error:true};
+      if(lastHistory<0)return null;
+      return U.report(p,bySpecies.get(G.normalize(p.species||p.name))||[],Date.now(),currency);
+    }
     function valuation(p,sell){
-      if(salesError)return 'Histórico indisponível.';
-      if(lastHistory<0)return 'Consultando vendas locais…';
-      const v=U.report(p,savedSales);
+      const v=report(p);
+      if(!v)return 'Consultando vendas locais…';
+      if(v.error)return 'Histórico indisponível.';
       if(v.incomplete)return 'Ficha parcial. Sem estimativa.';
       const date=v.last?' · última em '+time(v.last):'';
       if(!v.reference)return v.count?`${v.count===1?'1 comparável':v.count+' comparáveis'}${date}. Exemplo de ${fmt(v.example)} Coins. Amostra pequena.`:'Nenhuma venda comparável.';
@@ -6408,6 +6733,7 @@ globalThis.RotomUpgradePanel=(()=>{
         <div class="up-swap">Sai ${esc(out.name)} · +${fmt(r.levels)} níveis</div>
         <div class="up-row"><span>Ataque <b>${result.current.attack.length} → ${after.attack.length}</b></span>
         <span>Defesa <b>${result.current.safe.length} → ${after.safe.length}</b></span></div>
+        ${board?.farm(r,team)??''}
         <small>Restam ${fmt(r.left)} Coins · ${age?'há '+age+' min':'agora'}</small>
         <details><summary>Tipos e valor de revenda</summary>
         ${types('Ganha ataque',r.plus)}${types('Ganha defesa',r.safe)}${types('Perde ataque',r.minus)}${types('Perde defesa',r.unsafe)}
@@ -6427,8 +6753,9 @@ globalThis.RotomUpgradePanel=(()=>{
       put('name',nick&&ready?nick+(level?' · Nv. '+fmt(level):''):'Aguardando treinador');
       put('status',pending?'Salvando…':ok?'Ligado':running?'Coleta pausada':'Desligado');
       el('status').classList.toggle('up-live',!!ok);
-      put('wallet',Number.isSafeInteger(balance)&&ready?fmt(balance)+' Coins disponíveis':'Aguardando saldo');
-      put('warn',error||result.warning||'');
+      const wallet=Number.isSafeInteger(balance)&&ready?fmt(balance)+' Coins disponíveis':'Aguardando saldo';
+      put('wallet',board&&profile()?.gemLimit&&Number.isSafeInteger(gems)?wallet+' · '+fmt(gems)+' Gemas':wallet);
+      put('warn',error||result.warning||seedError);
       put('start',ok?'Desligar radar':running?'Retomar radar e coleta':'Ativar radar e coleta');
       el('start').disabled=!ready||pending||(!running&&!!result.warning);
       el('start').classList.toggle('action',!ok);
@@ -6444,15 +6771,18 @@ globalThis.RotomUpgradePanel=(()=>{
         editSlots();el('slots').dataset.roster=roster;
       }
       const list=el('list');
+      board?.draw(result.results.length,monitor()||seedError);
       if(!running){put('stats','');list.replaceChildren();return;}
       const state=st.state?.startsWith('ativa')||st.state==='consultando'
         ?'Lendo mercado':st.state||'aguardando conexão';
       put('stats',(st.enabled?state:'Retome a coleta para receber ofertas')+
         ' · '+(result.read===1?'1 ficha':fmt(result.read||0)+' fichas')+' em Coins na última hora'+
-        (st.history?.enabled?' · '+fmt(st.history.pokemonCount||0)+' vendas locais':' · histórico pausado'));
+        (st.history?.enabled?' · '+fmt(st.history.pokemonCount||0)+' vendas locais':' · histórico pausado')+
+        (result.hidden===1?' · 1 anúncio oculto por venda compatível':
+          result.hidden?' · '+fmt(result.hidden)+' anúncios ocultos por vendas compatíveis':''));
       const shown=result.results.slice(0,8);
       const sig=JSON.stringify([shown.map(r=>[r.listingId,r.price,r.left,r.at,r.p,r.out.name,r.out.level,r.after]),lastHistory,salesError,
-        Math.floor(Date.now()/60000),result.warning,!!ok]);
+        Math.floor(Date.now()/60000),result.warning,!!result.read,!!ok]);
       if(sig===fingerprint)return;
       fingerprint=sig;
       const expanded=new Set([...list.querySelectorAll('details[open]')].map(d=>d.parentElement.dataset.upId));
@@ -6480,9 +6810,11 @@ globalThis.RotomUpgradePanel=(()=>{
         #up-slots label{display:flex;gap:6px;align-items:center;cursor:pointer}
         #up-stats{color:#edc9b8;margin-bottom:6px}
       </style>
-      <div class="up-top"><div class="up-row"><strong>Radar de upgrades</strong><b id="up-status"></b></div>
+      <div class="up-top"><div class="up-row"><strong>Radar de upgrades</strong><span>${board?'Farm · ':''}<b id="up-status"></b></span></div>
       <small id="up-name"></small><small id="up-wallet"></small>
-      <button id="up-start"></button><button id="up-stop" hidden>Desligar radar</button><small id="up-help"></small></div>
+      </div>${board?.html??''}
+      <div id="up-farm">
+      <button id="up-start"></button><button id="up-stop" hidden>Desligar radar</button><small id="up-help"></small>
       <small id="up-warn" role="status"></small>
       <details id="up-form"><summary>Filtros e vagas <small id="up-summary"></small></summary>
       <div class="fields">${[['limit','Até (Coins)',1,Number.MAX_SAFE_INTEGER],['minLevel','Nível mínimo',1,9999999],
@@ -6500,7 +6832,10 @@ globalThis.RotomUpgradePanel=(()=>{
       <small>Usa os cinco da equipe visível. Por padrão compara os dois de contato de menor nível, ou os dois mais baixos quando faltam atacantes de contato. Confira se a formação de PvP é a mesma.</small>
       <small>Oferta em Coins dentro do saldo, nível do treinador e filtros. Só entram espécies novas, de nível igual ou maior, que ampliam a cobertura de tipos ou mantêm a soma e ganham pelo menos 100 níveis. A ordem prioriza cobertura, menos perdas e menor preço. Até oito espécies.</small>
       <small>Ataque e defesa contam tipos com vantagem e resistência entre os 18. O PvP comprime níveis. A diferença de nível não prevê dano ou vitórias.</small>
-      <small>Vendas de 14 dias, incluindo arquivo local. Sem amostra suficiente, não há estimativa. A revenda desconta 15% e um dia de pensão. Anúncios vistos há menos de uma hora podem já ter saído.</small></details>`;
+      <small>O radar oculta anúncios da última hora quando encontra uma venda posterior com o mesmo preço, ficha e seis IVs. Uma nova leitura do anúncio permite que ele volte. O histórico pode atrasar. Confira a disponibilidade no RMT.</small>
+      <small>Vendas de 14 dias, incluindo arquivo local. Sem amostra suficiente, não há estimativa. A revenda desconta 15% e um dia de pensão.</small>
+      ${board?.guidance??''}</details></div>`;
+      board?.mount(host,draw);
       el('csv').onchange=async e=>{const input=e.target;await importCsv(input.files[0]);input.value='';};
       el('forget').onclick=async()=>{
         const n=generation;
@@ -6508,18 +6843,19 @@ globalThis.RotomUpgradePanel=(()=>{
         try{
           await db.remove(U.key(nick)+':csv');
           if(n!==generation)return;
-          archive=null;lastHistory=-1;savedSales=[];fingerprint='';draw();void history();
+          archive=null;lastHistory=-1;bySpecies.clear();fingerprint='';draw();void history();
         }catch{showError('Não foi possível remover a tabela.');}
       };
       el('stop').onclick=()=>save({...settings,enabled:false},false);
       el('start').onclick=()=>active()?save({...settings,enabled:false},false):
         save(el('form').open?readForm():{...settings,enabled:true,slots:choices()},true);
       el('apply').onclick=()=>save(readForm(),!active());
-      draw();void history();
+      if(ready&&board)scan();else draw();
+      void history();
     }
     void sync();
     setInterval(tick,5000);
-    return {observe,changed,mount,label,refresh:tick};
+    return {observe,changed,mount,label,refresh:tick,select:key=>board?.select(key)};
   }
   return {create};
 })();
@@ -6582,6 +6918,11 @@ globalThis.RotomMarketRadar=(()=>{
       #rule-editor[open]>summary{margin-bottom:10px}
       #market-radar .tabs{flex-wrap:wrap}
       #market-radar .tabs button{flex:1 1 auto;font-size:11px;padding:7px 4px}
+      @media(max-width:380px){
+        #market-radar>.tabs:first-of-type{display:grid;grid-template-columns:repeat(6,1fr)}
+        #market-radar>.tabs:first-of-type button{grid-column:span 3;padding-inline:1px}
+        #market-radar>.tabs:first-of-type:has(#show-upgrades) button:nth-child(-n+3){grid-column:span 2}
+      }
       #market-radar .fields{align-items:end}
       #market-radar .line>*{min-width:0}
       #market-radar .box .buttons button{font-size:11px;padding:6px}
@@ -6930,6 +7271,259 @@ if(typeof module!=='undefined')module.exports=globalThis.RotomMarketRadar;
 <script>
 'use strict';
 
+// Only navigation preferences belong here. Never persist a query, a trainer or
+// a form payload. The same directory supplies search results and page titles.
+globalThis.RotomDirectory=(()=>{
+  const preference='rotomDesk:favorites';
+  const groups=[
+    ['Visão geral','guia',[
+      ['central','Central de comando','Central','hoje ganhos automações alertas'],
+      ['account','Minha conta','Conta','saldo dados mcp ia'],
+      ['strategy','Relatório diário','Relatório','dia receita investimentos'],
+      ['farm','Farm inteligente','Farm','hunt xp caçar rendimento']
+    ]],
+    ['Time e PvP','pvp',[
+      ['team','Montar time','Time','equipe pokédex posicionamento cobertura'],
+      ['collection','Gestor de coleção','Coleção','depot depósito manter vender'],
+      ['matches','Partidas PvP','Partidas','winrate vitórias derrotas formação dano'],
+      ['events','Torneios','Torneios','showdown campeonato inscrições'],
+      ['arena','Evolução e competição','Evolução','simulador refino evoluir'],
+      ['pvp','PvP mensal','PvP mensal','ranking top 2000 pr']
+    ]],
+    ['Mercado','feira',[
+      ['price','Consultar preços','Preços','avaliar valor pedras'],
+      ['radar','Radar de mercado','Radar','rmt alertas catálogo'],
+      ['upgrades','Radar de upgrades','Upgrades','ofertas melhorar farm pvp descartadas'],
+      ['gems','Radar de itens em Gemas','Itens','bicicleta bike rmt'],
+      ['trade','Meu mercado','Mercado','rmt revenda'],
+      ['ads','Meus anúncios','Anúncios','concorrência reajuste'],
+      ['sales','Histórico de vendas','Vendas','lucro taxas pensão'],
+      ['assets','Economia e patrimônio','Patrimônio','carteira saldo bens']
+    ]],
+    ['Automações','dex',[
+      ['buy','Compras e reposição','Compras','loja estoque ultra ball revive potion rmt'],
+      ['sniper','Sniper de upgrades PvP','Sniper','compra alertas coins gemas'],
+      ['fair','Feira real em Coins','Feira real','compras pedidos revenda carteira'],
+      ['bolas','Top Catch','Top Catch','bolas captura piloto']
+    ]],
+    ['Simulações','coin',[
+      ['feira','Feira virtual','Feira virtual','coleta coins simular'],
+      ['coins','Simular em Coins','Simular Coins','feira revenda carteira'],
+      ['economy','Feira em Gemas','Simular Gemas','revenda simular carteira']
+    ]]
+  ];
+  const titles=new Map(groups.flatMap(([, ,links])=>links.map(([id,title])=>[id,title])));
+  const normalize=s=>RotomGuide.normalize(s).replace(/[^a-z0-9]+/g,' ').trim();
+  // A small route scene at the right edge of the trainer card. The text has
+  // its own opaque space and can grow beyond one line at large font sizes.
+  const tree=`<path fill="#205349" d="M5 0h4v2h2v3h2v4h1v4h-2v2H9v3H5v-3H2v-2H0V9h1V5h2V2h2Z"/>
+    <path fill="#418953" d="M5 1h4v2h2v3h1v4h1v2h-3v2H4v-2H1v-2h1V6h1V4h2Z"/>
+    <path fill="#80bc4d" d="M5 1h4v2h1v2h1v3H8v2H4V8H2V6h1V4h2Z"/>
+    <path fill="#cae85e" d="M5 2h3v2H5v2H3V4h2Z"/><path fill="#cb7546" d="M6 14h2v3H6Z"/>`;
+  const scene=`<svg class="route" viewBox="0 0 62 34" aria-hidden="true" shape-rendering="crispEdges">
+    <path fill="#82d2ee" d="M0 0h62v34H0z"/>
+    <path fill="#b3ebf9" d="M0 9h62v12H0z"/>
+    <path fill="#fcffec" d="M6 11h5V9h4V6h7v2h3v3h4v2H6ZM37 6h4V4h3V2h5v2h2v2h3v2H37Z"/>
+    <path fill="#74bab2" d="M0 16h10v-2h3v-2h4v-2h3v-2h6v2h3v3h4v2h8v-3h4v-2h3V8h4V6h7v3h3v16H0Z"/>
+    <path fill="#459e87" d="M0 19h18v-2h8v-2h4v-2h4v-2h7v2h3v2h5v2h13v8H0Z"/>
+    <path fill="#3c8752" d="M0 18h18v-2h4v2h3v2h2v-1h4v-2h4v1h4v2h23v5H0Z"/>
+    <path fill="#90cd5a" d="M0 21h62v13H0Z"/><path fill="#c8e878" d="M0 22h62v3H0Z"/>
+    <path fill="#f6d380" d="M30 21h4v2h3v2h3v3h-7v3h-5v3H13v-3h9v-3h8v-2h4v-2h-4Z"/>
+    <g transform="translate(14 8)">${tree}</g><g transform="translate(41 8)">${tree}</g>
+    <g transform="translate(48 2) scale(1.4)">${tree}</g>
+    <path fill="#479550" d="M18 26h2v2h-2zm-3-1h2v2h-2zm23 6h3v2h-3zm4-2h2v2h-2zm16-1h3v2h-3zm-3 1h2v2h-2z"/>
+    <path fill="#fff3a3" d="M19 25h2v1h-2zm21 4h2v1h-2zm17 2h2v1h-2z"/>
+    <path fill="#639749" d="M43 29h12v2H43z"/>
+    <g transform="translate(42 16) scale(.9)">${PiTools.icon('bolas',16)}</g>
+  </svg>`;
+  const sprites={
+    central:'dex',account:'dex',strategy:'guia',farm:'grass',sniper:'radar',upgrades:'radar',
+    price:'coin',assets:'coin',gems:'gem',economy:'gem',radar:'radar',bolas:'ultra',buy:'feira',
+    team:'bolas',collection:'guia',fair:'feira',ads:'guia',sales:'coin'
+  };
+  const css=`
+    #trainer{background:#e6f7cb;padding:10px 12px;min-height:82px;display:grid;align-content:center;margin-bottom:12px}
+    #trainer::before{display:none}
+    #trainer .route{position:absolute;height:100%;right:0;top:0;z-index:-1;mask-image:linear-gradient(90deg,transparent,#000 46%)}
+    #trainer>div{width:calc(100% - 114px)}
+    #trainer::after{content:"";position:absolute;inset:0;z-index:-1;
+      background:linear-gradient(90deg,#e6f7cb calc(100% - 122px),transparent calc(100% - 82px));
+      box-shadow:inset 0 0 0 2px #446f655c;border-radius:inherit}
+    @media(max-width:380px){
+      #trainer>div{width:calc(100% - 86px)}
+      #trainer::after{background:linear-gradient(90deg,#e6f7cb calc(100% - 96px),transparent calc(100% - 54px))}
+    }
+    #trainer-name{font-size:20px;line-height:1.22;font-weight:780;letter-spacing:-.4px}
+    #trainer-level{font-size:10px;letter-spacing:1px;font-weight:750}
+    #trainer-tip{display:block;margin-top:3px}
+    #finder{position:relative;display:flex;align-items:center}
+    #finder svg{position:absolute;left:12px;color:var(--muted);pointer-events:none}
+    #finder input{margin:0;padding:9px 32px 9px 38px;border-color:#90606a;background:var(--ink);border-radius:6px}
+    #find-clear{position:absolute;right:4px;background:transparent;border:0;box-shadow:none;font-size:20px;padding:2px 7px}
+    #finder input::-webkit-search-cancel-button{display:none}
+    #pin-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+    #pin-list button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:7px 2px 9px;
+      font-size:12px;line-height:1.3;background:var(--violet);border:2px solid #531737;
+      color:white;text-shadow:0 2px #531749;box-shadow:inset 0 2px #ffdebb,0 0 0 1px #d49074,0 3px #1f101c}
+    #pin-list button svg{filter:drop-shadow(0 2px #411f4f)}
+    #pin-list button:hover{border-color:var(--accent)}
+    #pin-list button:first-child:last-child{grid-column:1/-1;flex-direction:row;justify-content:center;gap:9px}
+    #pins h3{margin-top:14px}#pins h3 span{font-size:11px;letter-spacing:0;text-transform:none;color:var(--muted);font-weight:500}
+    #directory-status:empty{display:none}
+    #directory-status{color:var(--muted);font-size:12px;margin:8px 1px}
+    #directory section{margin-top:17px}
+    .tool-list{background:var(--slot);border:1px solid var(--edge);border-radius:7px;box-shadow:0 2px #24131e}
+    .tool-row{display:flex;flex-wrap:wrap;align-items:center;gap:3px;padding-right:6px}
+    .tool-row+.tool-row{border-top:1px solid var(--edge)}
+    .tool-row button{background:transparent;border:0;box-shadow:none}
+    .tool-row button:hover{background:#ffffff0b}
+    .tool-link{flex:1;text-align:left;padding:10px 12px;line-height:1.35}
+    .tool-link small{display:block;font-size:12px;color:var(--muted);font-weight:450;margin-top:2px}
+    .tool-link[data-live] small{color:var(--positive);font-weight:600}
+    .pin{flex:none;display:grid;place-items:center;color:#cc9e94;width:34px;height:34px;padding:0}
+    .pin[aria-pressed=true]{color:var(--accent)}
+    .pin[aria-pressed=true] svg{fill:currentColor}
+    #replace-pin{flex:0 0 100%;padding:4px 8px 12px 12px;display:flex;flex-wrap:wrap;gap:5px}
+    #replace-pin small{width:100%;margin-bottom:2px}
+    #replace-pin button{background:var(--key);font-size:12px;padding:7px}
+    #go-central{color:var(--positive)}
+    #rd-perf{margin-top:16px}#rd-perf p{font-size:12px}
+  `;
+  function create({$,db,enabled,saved,go}){
+    const sections=groups.map(([group,icon,links])=>[group,icon,links.filter(([id])=>enabled[id])])
+      .filter(([, ,links])=>links.length);
+    const entries=new Map();
+    for(const [group,icon,links] of sections)for(const [id,title,short,aliases] of links)
+      entries.set(id,{icon:sprites[id]||icon,title,short,index:normalize([group,title,short,aliases].join(' '))});
+    const initial=enabled.central?['central','farm','sniper']:['team','price','radar'];
+    let pins=[...new Set(Array.isArray(saved)?saved:initial)].filter(id=>entries.has(id)).slice(0,3);
+    let query='',scroll=0;
+    function remember(){
+      if(!$('tool-search'))return;
+      query=$('tool-search').value;
+      scroll=$('view').parentElement.scrollTop;
+    }
+    function mount(metrics,back){
+      $('view').innerHTML=`
+        <div class="screen" id="trainer">${scene}<div>
+          <small id="trainer-level"></small><div id="trainer-name"></div><small id="trainer-tip"></small>
+        </div></div>
+        <div id="finder">
+          <svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="8" r="6"/><path d="M13 13l5 5"/></svg>
+          <input id="tool-search" type="search" autocomplete="off" aria-label="Buscar ferramentas" placeholder="Buscar ferramentas…" maxlength="80">
+          <button id="find-clear" aria-label="Limpar busca" hidden>×</button>
+        </div>
+        <p id="directory-status" role="status"></p>
+        <section id="pins"><h3>Favoritos <span>Escolha até 3</span></h3><div id="pin-list"></div></section>
+        <nav id="directory" aria-label="Ferramentas"></nav>
+        ${metrics?'<details id="rd-perf"><summary>Desempenho da Rotom</summary><p id="rd-cache"></p><p id="rd-reads"></p><p id="rd-memory"></p></details>':''}`;
+      const input=$('tool-search'),status=$('directory-status');
+      function filter(){
+        $('replace-pin')?.remove();
+        const searching=!!input.value.trim();
+        const words=normalize(input.value).split(' ');
+        $('find-clear').hidden=!input.value;
+        $('pins').hidden=searching||!pins.length;
+        $('trainer').hidden=searching;
+        if($('rd-perf'))$('rd-perf').hidden=searching;
+        let count=0;
+        for(const section of $('directory').children){
+          let visible=false;
+          for(const row of section.lastElementChild.children){
+            row.hidden=!words.every(word=>entries.get(row.dataset.id).index.includes(word));
+            if(!row.hidden){visible=true;count++;}
+          }
+          section.hidden=!visible;
+        }
+        status.textContent=!searching?'':!count?'Nenhum resultado. Tente outra palavra.':
+          count===1?'1 ferramenta encontrada':count+' ferramentas encontradas';
+      }
+      function drawPins(){
+        $('pin-list').replaceChildren();
+        for(const id of pins){
+          const {title,short,icon}=entries.get(id);
+          const b=document.createElement('button');
+          b.id='favorite-'+id;b.innerHTML=PiTools.icon(icon,28)+short;b.title=title;
+          b.onclick=()=>go(id);
+          $('pin-list').append(b);
+        }
+        for(const [id,{title}] of entries){
+          const pin=$('pin-'+id),active=pins.includes(id);
+          pin.setAttribute('aria-pressed',String(active));
+          pin.setAttribute('aria-label','Favorito · '+title);
+          pin.title=active?'Remover dos favoritos':'Adicionar aos favoritos';
+        }
+        filter();
+      }
+      function chooseSlot(id){
+        $('replace-pin')?.remove();
+        const picker=document.createElement('div'),pin=$('pin-'+id);
+        picker.id='replace-pin';
+        picker.innerHTML='<small>Qual favorito quer substituir por '+entries.get(id).short+'?</small>';
+        const close=()=>{picker.remove();pin.focus({preventScroll:true});};
+        for(const [i,key] of pins.entries()){
+          const button=document.createElement('button');
+          button.textContent=entries.get(key).short;
+          button.onclick=()=>{close();void savePins(pins.map((k,j)=>j===i?id:k));};
+          picker.append(button);
+        }
+        const cancel=document.createElement('button');
+        cancel.textContent='Cancelar';cancel.onclick=close;
+        picker.append(cancel);
+        picker.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();close();}};
+        pin.parentElement.append(picker);
+        picker.querySelector('button').focus({preventScroll:true});
+        picker.scrollIntoView({block:'nearest'});
+      }
+      function togglePin(id){
+        if(pins.includes(id))return savePins(pins.filter(k=>k!==id));
+        if(pins.length===3)return chooseSlot(id);
+        return savePins([...pins,id]);
+      }
+      async function savePins(next){
+        pins=next;
+        drawPins();
+        try{await db.set({[preference]:pins});}
+        catch{status.textContent='Não foi possível salvar os favoritos neste perfil.';}
+      }
+      for(const [group,icon,links] of sections){
+        const section=document.createElement('section');
+        section.innerHTML='<h3>'+PiTools.icon(icon,18)+group+'</h3><div class="tool-list"></div>';
+        for(const [id,title] of links){
+          const row=document.createElement('div');
+          row.className='tool-row';row.dataset.id=id;
+          row.innerHTML=`<button class="tool-link" id="go-${id}">${title}<small id="info-${id}"></small></button>
+            <button class="pin" id="pin-${id}"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 2 3.1 6.3 7 1-5 5 .9 7-6-3.4-6 3.4.9-7-5-5 7-1Z"/></svg></button>`;
+          row.firstElementChild.onclick=()=>go(id);
+          row.lastElementChild.onclick=()=>togglePin(id);
+          section.lastElementChild.append(row);
+        }
+        $('directory').append(section);
+      }
+      const clear=()=>{input.value='';filter();input.focus();};
+      input.oninput=filter;$('find-clear').onclick=clear;
+      input.onkeydown=e=>{
+        if(e.isComposing)return;
+        if(e.key==='Escape'&&input.value){e.preventDefault();e.stopPropagation();clear();}
+        if(e.key==='Enter'&&input.value.trim()){
+          const found=$('directory').querySelectorAll('.tool-row:not([hidden]) .tool-link');
+          if(found.length===1)found[0].click();else found[0]?.focus();
+        }
+      };
+      input.value=back?query:'';
+      drawPins();
+      return back?scroll:0;
+    }
+    return {mount,remember};
+  }
+  const category=key=>groups.find(([, ,links])=>links.some(([id])=>id===key))?.[0];
+  return {css,create,preference,category,title:key=>titles.get(key)};
+})();
+
+</script>
+<script>
+'use strict';
+
 (async () => {
   const G = globalThis.RotomGuide;
   const db = chrome.storage.local;
@@ -6943,45 +7537,57 @@ if(typeof module!=='undefined')module.exports=globalThis.RotomMarketRadar;
     .replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;");
   const factor = x => '×' + x.toLocaleString('pt-BR',{maximumFractionDigits:2});
   const time = t => new Date(t).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
-  const saved = await db.get([PLAN,RULES,LOG,PAUSED]);
+  const D=RotomDirectory;
+  const saved = await db.get([PLAN,RULES,LOG,PAUSED,D.preference]);
+  const trail=[];
+  let directory;
   let plan = saved[PLAN] || {pool:[],rivals:[]};
   let rules = saved[RULES] || [], log = saved[LOG] || {seen:[],hits:[]};
-  let radar, upgrades, paused=!!saved[PAUSED];
+  let radar, upgrades, sniper, gems, account, competition, collection, strategy, economy, arena, central, fair, paused=!!saved[PAUSED];
   let data, names, tab = standalone?'team':'home', timer;
   const save = () => db.set({[PLAN]:plan}).catch(()=>notice('Não foi possível salvar este plano.'));
   const buyer=!standalone&&globalThis.RotomBuyerPanel;
+  const farm=!standalone&&globalThis.RotomFarmPanel?.create({db,esc,fmt,time,
+    history:()=>globalThis.__FeiraLabGlobalCollector.exportHistoryRows()});
   const buttons = {...(standalone?{}:{home:'Início'}),team:'Time',price:'Preços',radar:'Radar',...(buyer?{buy:'Compras'}:{})};
   root.innerHTML = `
   <style>${PiTools.css}
-    .standalone{position:static;width:100%;max-height:none}
+    .standalone{position:static;width:100%;max-height:none;overflow:visible;background:var(--wood);padding-top:7px}
     .standalone .inside{overflow:visible}
-    .inside{padding:12px}
-    input:not([type=checkbox]),select,textarea{width:100%;min-width:0;color:#fff1d6;font:inherit;background:#241720;border:1px solid #936057;border-radius:5px;padding:7px;margin:3px 0}
+    ${standalone?'':D.css}
+    .standalone .head{display:none}
+    .standalone #guide-nav{position:sticky;top:0;z-index:5;background:var(--deep);border-radius:6px 6px 0 0}
+    .standalone #guide-nav button{font-size:14px;padding:10px}
+    #guide-nav button{min-width:0;padding-inline:2px}
+    #guide-nav:has(#buy){display:grid;grid-template-columns:1fr .9fr 1.05fr 1fr 1.35fr}
+    #guide-nav button:hover:not([aria-pressed=true]){background:var(--raised);color:var(--text)}
+    #guide-nav #buy.live{box-shadow:inset 0 -3px #44c99a}
+    .head:has(#guide-back:not([hidden])) .lens{display:none}
+    #guide-title{min-width:0;font-size:14px;overflow-wrap:anywhere}
+    @media(max-width:380px){#guide-title{font-size:12px}}
+    #guide-title:focus{outline:none}
+    #guide-nav #radar.has-hit{box-shadow:inset 0 -3px #58dcac}
+    #guide:not(:has(#home[aria-pressed=true])) #toast{display:none}
+    #toast{width:100%;margin:0 0 10px;background:#183d37;border-color:#477f6d;color:#b3f4da;text-align:left}
+    #message:not(:empty){color:var(--accent);margin:0 0 9px}
+    #message:empty{display:none}
     textarea{resize:vertical;min-height:52px}
     .fields{margin:6px 0;align-items:end}
-    .line{display:flex;align-items:center;justify-content:space-between;gap:7px;border-bottom:1px solid #633748;padding:8px 1px}
+    .line{display:flex;align-items:center;justify-content:space-between;gap:7px;border-bottom:1px solid var(--edge);padding:8px 1px}
     .line small{display:block}.line button{flex:none}
-    #message{color:var(--accent);margin:4px 0}#message:empty{display:none}
     .result{border-left:3px solid #87d7af;background:#432b38;padding:8px;margin:6px 0}
     .chart{display:flex;gap:3px;align-items:end;height:74px;padding:8px;background:#281822;border-radius:6px}
     .chart i{background:#90d9bb;flex:1;min-height:2px;border-radius:3px 3px 0 0}
     .chart i.empty{background:#714655}
-    #toast{position:fixed;bottom:15px;left:12px;z-index:2147483560;max-width:min(330px,90vw);text-align:left;padding:12px;background:#463046;border:2px solid #ffdb87}
     .board{display:grid;gap:3px;margin:6px 0}.board div{display:flex;gap:6px;padding:5px 7px;background:#4b303e;border-radius:4px}
-    .board span{min-width:74px;color:#efbe99}
-    details{margin:8px 0}summary{font-weight:bold;color:#ffe2a3}
-    label{display:block;font-size:12px;color:#f4d7c5}
-    .tabs button{font-size:12px;padding:6px 2px}
-    #guide-nav:has(#buy){display:grid;grid-template-columns:1fr .92fr 1.05fr 1fr 1.27fr}
-    #guide-nav:has(#buy) button{min-width:0;padding-inline:1px}
-    #guide-nav:has(#buy) button::before{display:none}
-    #guide-nav #buy:not([aria-pressed=true]){color:#ffdb87}
+    .board span{min-width:74px}
+    details{margin:8px 0}
+    label{font-size:12px;color:var(--muted)}
     .shortcuts{display:grid;gap:6px}
     .shortcut{display:grid;grid-template-columns:30px 1fr 12px;align-items:center;gap:9px;text-align:left;padding:8px 10px}
-    .shortcut b{font-size:21px;color:var(--accent)}.shortcut small{display:block;font-size:11px;line-height:1.4;font-weight:500;color:#f0cebe;margin-top:2px}
+    .shortcut b{font-size:21px;color:var(--accent)}.shortcut small{display:block;font-size:12px;line-height:1.4;font-weight:500;color:var(--muted);margin-top:2px}
     .market-search label{display:flex;align-items:center;justify-content:space-between}
     .market-search select{width:60%}
-    #trainer .number{margin:1px 0 3px}
     .intro{margin:3px 0 10px;color:var(--muted);font-size:12px}
     .types{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0}
     .types span{border:1px solid #895865;border-radius:4px;background:#452639;color:#ffdaad;padding:3px 7px}
@@ -6995,11 +7601,12 @@ if(typeof module!=='undefined')module.exports=globalThis.RotomMarketRadar;
     .buttons button{flex:auto}
   </style>
   <button type="button" id="toggle" aria-expanded="false" ${standalone?'hidden':''}></button>
-  <button id="toast" role="status" hidden></button>
   <section id="guide" aria-label="Guia do treinador" class="panel ${standalone?'standalone':'hidden'}">
-    <div class="head">Guia <small>PokéIdle</small><button id="close" aria-label="Fechar" ${standalone?'hidden':''}>×</button></div>
+    <div class="head"><button id="guide-back" aria-label="Voltar" title="Voltar" hidden>←</button>
+      <span id="guide-title" role="heading" aria-level="2" tabindex="-1">Guia do treinador</span><button id="close" aria-label="Fechar" ${standalone?'hidden':''}>×</button></div>
+    <nav class="tabs" id="guide-nav" aria-label="Guia">${Object.entries(buttons).map(([k,v])=>`<button id="${k}">${v}</button>`).join('')}</nav>
     <div class="inside">
-      <div class="tabs" id="guide-nav">${Object.entries(buttons).map(([k,v])=>`<button id="${k}">${v}</button>`).join('')}</div>
+      <button id="toast" aria-live="polite" hidden></button>
       <div id="message" role="status"></div>
       <div id="view">Carregando o guia…</div>
     </div>
@@ -7010,33 +7617,89 @@ if(typeof module!=='undefined')module.exports=globalThis.RotomMarketRadar;
     $('guide').classList.toggle('hidden',!on);
     $('toggle').setAttribute('aria-expanded',String(on));
     if(on && data) render();
+    // These views are recreated on open. Detach their timers and large query
+    // results immediately, leaving collection, alerts and purchases independent.
+    if(!on && buyer && ['central','arena','events','matches','strategy','trade','sales','assets','ads','coins','economy'].includes(tab))
+      $('view').replaceChildren();
   }
   $('toggle').onclick=()=>setOpen(!open());
   $('close').onclick=()=>setOpen(false);
-  $('toast').onclick=()=>{
+  function clearHit(){
     $('toast').hidden=true;
-    tab='radar';
-    if(!open()) $('toggle').click(); else render();
+    $('toggle').classList.remove('has-hit');
+    clearTimeout(timer);
+    badge();
+  }
+  $('toast').onclick=()=>{
+    clearHit();
+    if(!open())$('toggle').click();
+    go('radar');
     radar?.show('events');
   };
   function badge() {
     const n=rules.filter(r=>!r.paused).length;
     if(!standalone){
-      const activity=buyer?.label(),upgrade=upgrades?.label();
-      $('pi-mini').textContent=upgrade&&/^\d+ op/.test(upgrade)?upgrade:activity||upgrade||(paused?'Radar pausado':n?n+(n===1?' alerta':' alertas'):'Início');
-      $('toggle').title=(activity?'Guia · '+activity+' · Abra Compras para parar':'Rotom Desk · Guia do treinador')+
-        (upgrade?' · Upgrades · '+upgrade:'');
+      const activity=buyer?.label(),upgrade=upgrades?.label(),watch=sniper?.label();
+      const opportunity=!paused&&gems?.highlight(),cheaper=!paused&&economy?.highlight();
+      if(buyer)$('buy').classList.toggle('live',buyer.active());
+      const hit=!$('toast').hidden;
+      $('radar').classList.toggle('has-hit',hit);
+      $('radar').title=hit?$('toast').textContent:'Radar de mercado';
+      $('pi-mini').textContent=hit?'Novo alerta':sniper?.highlight()||cheaper||opportunity|| (upgrade&&/^\d+ op/.test(upgrade)?upgrade:activity||upgrade||(paused?'Radar pausado':n?n+(n===1?' alerta':' alertas'):'Início'));
+      $('toggle').title=hit?$('toast').textContent:(activity?'Guia · '+activity+' · Abra Compras para parar':'Rotom Desk · Guia do treinador')+
+        (upgrade?' · Upgrades · '+upgrade:'')+(watch?' · Sniper PvP · '+watch:'')+(opportunity?' · Itens · '+opportunity:'')+
+        (cheaper?' · Meu mercado · '+cheaper:'')+(fair?.active()?' · Feira real · '+fair.summary():'');
     }
   }
   if(!standalone) PiTools.mount(host,root,'guia','Guia','Rotom Desk · Guia do treinador');
   if(buyer)buyer.onStatus(badge);
   badge();
-  for(const key of Object.keys(buttons)) $(key).onclick=()=>{tab=key;render();};
+  for(const key of Object.keys(buttons))$(key).onclick=()=>{
+    if(key==='radar'&&!$('toast').hidden)$('toast').click();
+    else go(key);
+  };
+  $('guide-back').onclick=()=>{
+    const last=trail.pop()||{key:'home'};
+    tab=last.key;
+    render(undefined,true);
+    if(last.pane)radar?.show(last.pane);
+    if(tab==='home'&&$(last.focus))$(last.focus).focus({preventScroll:true});
+    else $('guide-title').focus({preventScroll:true});
+  };
+  function go(key,seed){
+    if(!data)return;
+    if(['bolas','feira','pvp'].includes(key)){
+      if(!PiTools.openTool(key,key==='bolas'?'weekly-tab':null)){
+        notice('Ative esse painel nos ajustes da Rotom para abrir o atalho.');
+        $('message').scrollIntoView({block:'nearest'});
+      }
+      return;
+    }
+    const next=key==='upgrades'?'radar':key;
+    if(!standalone&&next!==tab&&next!=='home'){
+      if(tab==='home')directory.remember();
+      const pane=tab==='radar'&&root.querySelector('#market-radar button[id^="show-"][aria-pressed=true]')?.id.slice(5);
+      trail.push({key:tab,pane,focus:root.activeElement?.id});
+      if(trail.length>12)trail.shift();
+    }
+    if(next==='home')trail.length=0;
+    tab=next;render(seed);
+    if(key==='upgrades')radar.show('upgrades');
+    if(!standalone)$('guide-title').focus({preventScroll:true});
+  }
 
   // Only the isolated collector passes validated, public listing rows here.
   if (!standalone) globalThis.RotomRadar = {
-    observe(rows) {
+    priority:()=>sniper?.active()===true,
+    armed:()=>sniper?.armed()===true,
+    gems:()=>sniper?.gems()===true,
+    orderCurrency:()=>sniper?.orderCurrency(),
+    itemTask:ids=>gems?.next(ids,Date.now()),
+    observe(rows,timing) {
+      try{fair?.observe(rows,timing);}catch{notice('Falha ao conferir a Feira real.');}
+      try{sniper?.observe(rows,timing);}catch{notice('Não foi possível analisar o PvP.');}
       try{upgrades?.observe(rows);}catch{notice('Não foi possível comparar a equipe.');}
+      if(timing?.itemId)try{gems?.observe(rows,timing);}catch{notice('Não foi possível analisar os itens.');}
       if(paused||!rules.length) return;
       const {alerts,seen}=G.watch(rows,rules,log.seen);
       if(!alerts.length) return;
@@ -7048,12 +7711,14 @@ if(typeof module!=='undefined')module.exports=globalThis.RotomMarketRadar;
         (alerts.length>1?' e mais '+(alerts.length-1):'')+' · Ver radar';
       $('toast').hidden=false;
       clearTimeout(timer);
-      timer=setTimeout(()=>$('toast').hidden=true,10000);
+      $('toggle').classList.add('has-hit');badge();
+      timer=setTimeout(clearHit,15000);
     }
   };
   chrome.storage.onChanged.addListener((changes,area)=>{
     if(area!=='local') return;
     upgrades?.changed(changes);
+    gems?.storage(changes);
     if(changes[PAUSED]) { paused=!!changes[PAUSED].newValue;badge(); }
     if(changes[RULES]) { rules=changes[RULES].newValue||[]; badge(); }
     if(changes[LOG]) log=changes[LOG].newValue||{seen:[],hits:[]};
@@ -7078,24 +7743,68 @@ if(typeof module!=='undefined')module.exports=globalThis.RotomMarketRadar;
     return;
   }
   const find=name=>names.get(G.normalize(name));
+  // Only short-window consumers can use this view. History, price lookups,
+  // the 24 h catalog, and exports still have the full set of listings.
+  const collector=globalThis.__FeiraLabGlobalCollector;
+  const recentListings=()=>collector?.recentRows?.()??readListings();
+  const recentMarket=()=>Promise.all([recentListings(),collector.exportHistoryRows()]);
+  if(buyer&&globalThis.RotomGemsPanel)gems=RotomGemsPanel.create({db,esc,fmt,readListings:recentListings,badge,
+    collector:globalThis.__FeiraLabGlobalCollector,rules:()=>paused?[]:rules});
   if(!standalone&&globalThis.__FeiraLabGlobalCollector&&globalThis.RotomUpgradePanel){
-    upgrades=RotomUpgradePanel.create({db,data,find,fmt,esc,time,readListings,
+    upgrades=RotomUpgradePanel.create({db,data,find,fmt,esc,time,readListings:recentListings,
+      profile:()=>sniper?.profile(),monitor:()=>sniper?.warning(),openSniper:()=>go('sniper'),
       collector:globalThis.__FeiraLabGlobalCollector,onBadge:badge});
   }
-  const selection=key=>plan[key].map(find).filter(Boolean);
-  function openBuyer(seed){
-    tab='buy';render(seed);
+  if(buyer&&globalThis.RotomAccountPanel)account=RotomAccountPanel.create({db,esc,fmt,time,dex:data.dex});
+  if(buyer&&globalThis.RotomEconomyPanel)economy=RotomEconomyPanel.create({
+    db,fmt,esc,time,readMarket:recentMarket,badge,collector,go
+  });
+  if(economy&&globalThis.RotomFairPanel)fair=RotomFairPanel.create({
+    db,readMarket:recentMarket,find,collector,badge,paused:()=>paused,go,esc,time
+  });
+  if(economy&&globalThis.RotomArenaPanel)arena=RotomArenaPanel.create({db,economy,find,matrix:data.matrix,esc,fmt,time,go});
+  if(arena&&globalThis.RotomCentral)central=RotomCentral.create({
+    arena,db,go,time,esc,fair,paused:()=>paused,collector:globalThis.__FeiraLabGlobalCollector
+  });
+  if(buyer&&globalThis.RotomStrategyPanel)strategy=RotomStrategyPanel.create({db,esc,fmt,find,matrix:data.matrix,readMarket:recentMarket});
+  if(buyer&&globalThis.RotomCollectionPanel)collection=RotomCollectionPanel.create({db,esc,fmt,time,dex:data.dex});
+  if(buyer&&globalThis.RotomCompetitionPanel)competition=RotomCompetitionPanel.create({
+    db,find,matrix:data.matrix,fmt,esc,time,readMarket:recentMarket,openSniper:()=>go('sniper')
+  });
+  if(buyer&&globalThis.RotomSniper){
+    sniper=RotomSniper.create({db,find,matrix:data.matrix,fmt,esc,onBadge:badge,
+      onTeam:team=>account?.recordTeam(team),onManual:rows=>upgrades?.observe(rows,true),
+      openMatches:arena?()=>go('matches'):null,
+      openUpgrades:()=>{go('upgrades');upgrades.select('excluded');},
+      collector:globalThis.__FeiraLabGlobalCollector});
   }
-  function render(seed){
+  const selection=key=>plan[key].map(find).filter(Boolean);
+  if(!standalone)directory=D.create({$,db,go,saved:saved[D.preference],enabled:{
+    team:true,price:true,radar:true,bolas:true,feira:true,pvp:true,
+    buy:buyer,central,account,strategy,farm,collection,arena,matches:arena,events:arena,
+    upgrades,sniper,gems,trade:globalThis.RotomTrade,economy,assets:economy,ads:economy,sales:economy,coins:economy,fair
+  }});
+  const openBuyer=seed=>go('buy',seed);
+  function render(seed,returning=false){
     if(!data) return;
+    $('guide-back').hidden=standalone||tab==='home';
+    const section=['assets','sales','ads','coins','economy'].includes(tab)?'Mercado':D.category(tab);
+    $('guide-title').textContent=tab==='home'?'Guia do treinador':buttons[tab]?D.title(tab):'Guia · '+section;
+    $('guide-back').title='Voltar para '+(D.title(trail.at(-1)?.key)||'Início');
+    $('guide-back').setAttribute('aria-label',$('guide-back').title);
     notice('');
     for(const key of Object.keys(buttons)) $(key).setAttribute('aria-pressed',String(key===tab));
     radar=null;
     $('view').replaceChildren();
     root.querySelector('.inside').scrollTop=0;
-    if(tab==='home')homeView();
+    if(tab==='home'){
+      const scroll=directory.mount(collector?.metrics,returning);
+      if($('rd-perf'))$('rd-perf').ontoggle=refreshHome;
+      refreshHome();
+      root.querySelector('.inside').scrollTop=scroll;
+    }
     if(tab==='team'){
-      roster();teamView();
+      roster();teamView();competition?.mount($('view'));
       if($('add-rivals'))$('add-rivals').onclick=()=>{$('roster').open=true;$('rivals').click();$('lookup').focus();};
     }
     if(tab==='radar') radar=RotomMarketRadar.mount({
@@ -7105,56 +7814,75 @@ if(typeof module!=='undefined')module.exports=globalThis.RotomMarketRadar;
     });
     if(tab==='buy')buyer.mount($('view'),{
       state:()=>({rules,paused}),marketPicker,fmt,esc,seed,isPokemon:name=>!!find(name),
-      openRadar:k=>{tab='radar';render();radar.show(k);}
+      openRadar:k=>{go('radar');radar.show(k);}
     });
     if(tab==='price') priceView();
-  }
-  function homeView(){
-    const links=[
-      ['team','guia','Montar time'],['price','coin','Consultar preços'],['radar','feira','Radar de mercado'],
-      ['bolas','ultra','Top Catch'],['feira','feira','Feira virtual'],['pvp','pvp','PvP mensal']
-    ];
-    if(buyer)links.splice(2,0,['buy','coin','Compras e reposição']);
-    if(upgrades)links.splice(1,0,['upgrades','pvp','Radar de upgrades']);
-    $('view').innerHTML=`<div class="screen" id="trainer">
-      <small id="trainer-level"></small><div class="number" id="trainer-name"></div>
-      <small id="trainer-tip"></small></div>
-      <h3>Planejar</h3><div class="shortcuts"></div>
-      <h3>Acompanhar</h3><div class="shortcuts"></div>`;
-    const groups=root.querySelectorAll('.shortcuts');
-    for(const [i,[key,sprite,label]] of links.entries()){
-      const b=document.createElement('button');
-      b.className='shortcut';b.type='button';b.id='go-'+key;
-      b.innerHTML=PiTools.icon(sprite,28)+'<span>'+label+'<small id="info-'+key+'"></small></span><b aria-hidden="true">›</b>';
-      b.onclick=()=>{
-        if(key==='upgrades'){tab='radar';render();radar.show('upgrades');return;}
-        if(buttons[key])return $(key).click();
-        if(!PiTools.openTool(key,key==='bolas'?'weekly-tab':null))
-          notice('Ative esse painel nos ajustes da Rotom para abrir o atalho.');
-      };
-      groups[buttons[key]||key==='upgrades'?0:1].append(b);
-    }
-    refreshHome();
+    if(tab==='account')account.mount($('view'));
+    if(tab==='fair')fair.mount($('view'));
+    if(tab==='coins')economy.mount($('view'),'Coins');
+    if(tab==='central')central.mount($('view'));
+    if(['economy','assets','sales','ads'].includes(tab))economy.mount($('view'),tab==='economy'?'Gemas':tab);
+    if(['arena','events','matches'].includes(tab))arena.mount($('view'),tab==='arena'?'sim':tab);
+    if(tab==='strategy')strategy.mount($('view'));
+    if(tab==='collection')collection.mount($('view'));
+    if(tab==='sniper')sniper.mount($('view'));
+    if(tab==='farm')farm.mount($('view'));
+    if(tab==='gems')gems.mount($('view'));
+    if(tab==='trade')RotomTrade.mount($('view'),{db,esc,fmt,readMarket:recentMarket});
   }
   function refreshHome(){
-    if(tab!=='home'||!open()||!$('trainer'))return;
+    if(tab!=='home'||!open()||!$('trainer')||document.hidden)return;
     const nick=document.querySelector('#tr-nick')?.textContent.trim();
     const level=Number(document.querySelector('#tr-level')?.textContent.replace(/\D/g,''))||0;
     const weekly=globalThis.RotomWeeklySummary?.(nick);
     const market=globalThis.RotomMarketSummary?.();
     const pvp=globalThis.RotomPvpSummary?.(nick);
     const set=(id,text)=>{if($(id).textContent!==text)$(id).textContent=text;};
+    if($('rd-perf')?.open){
+      const m=collector.metrics();
+      set('rd-cache',m.overflow?'Catálogo grande. Consultando o histórico completo.':
+        'Últimas 2 h · '+fmt(m.offers)+' anúncios em memória');
+      set('rd-reads',fmt(m.reads)+' consultas nesta sessão · '+(m.history===null?'carregando vendas':
+        fmt(m.history)+' vendas em memória')+' · cargas do histórico '+fmt(m.loads));
+      set('rd-memory',m.heapMiB==null?'O navegador não informou a memória JavaScript.':
+        'JavaScript da aba · ≈ '+fmt(m.heapMiB)+' MiB · pico observado '+fmt(m.peakMiB)+' MiB. Inclui o jogo e as extensões.');
+    }
     set('trainer-level',level?'TREINADOR · NV. '+fmt(level):'GUIA DO TREINADOR');
     set('trainer-name',nick&&nick!=='—'?nick:'PokéIdle');
-    set('trainer-tip',!plan.pool.length?'Comece adicionando a equipe que aparece no jogo.':
-      weekly?.active?'Piloto em andamento. Acompanhe os lançamentos em Bolas.':
-      !rules.length?'Consulte um preço e crie um alerta para a próxima oferta.':
-      'Confira o time salvo e os resultados dos seus painéis.');
-    set('info-team',plan.pool.length?plan.pool.length+' no elenco · '+plan.rivals.length+' rivais':'Importar equipe ou buscar na Pokédex');
+    const active=[buyer?.label(),fair?.active()?'Feira real':'',sniper?.armed()?'Compra PvP':'',weekly?.active?'Piloto':''].filter(Boolean);
+    set('trainer-tip',active.length?'Em uso · '+active.join(' · '):
+      paused?'Radar de mercado pausado':competition?.summary()||(plan.pool.length?plan.pool.length+' no elenco · '+plan.rivals.length+' rivais':'Adicione sua equipe em Montar time.'));
+    for(const [id,on] of [['buy',buyer?.active()],['sniper',sniper?.armed()],['fair',fair?.active()],['bolas',weekly?.active]])
+      $('go-'+id)?.toggleAttribute('data-live',!!on);
+    set('info-team',competition?(competition.summary()||'PvP, torneios e elenco livre'):
+      plan.pool.length?plan.pool.length+' no elenco · '+plan.rivals.length+' rivais':'Importar equipe ou buscar na Pokédex');
     set('info-price','Avaliar venda em Coins e Gemas');
+    if(economy){
+      set('info-economy',economy.summary());
+      set('info-sales','Receita, taxas e lucro líquido');
+      set('info-ads','Concorrência e ajustes de preço');
+      set('info-coins','Carteira simulada para revenda');
+      set('info-assets',economy.highlight()||'Bens, anúncios e vendas reais');
+    }
+    if(fair)set('info-fair',fair.summary());
+    if(central)set('info-central','Ganhos do dia, decisões e alertas');
+    if(arena){
+      set('info-arena','Simular evolução e refino');
+      set('info-matches','Vitórias, derrotas e dano por equipe');
+      set('info-events','Formações e reservas por modalidade');
+    }
+    if(strategy)set('info-strategy','Farm, PvP, sniper e investimentos');
+    if(account)set('info-account','Patrimônio e desempenho no PvP');
+    if(collection)set('info-collection',collection.summary());
+    if(farm)set('info-farm',farm.summary());
+    if(gems)set('info-gems',gems.summary());
+    if(sniper)set('info-sniper',sniper.label()||'Comparar o poder no tabuleiro');
+    if($('info-trade'))set('info-trade','Anúncios, vendas e oportunidades de revenda');
     if(upgrades)set('info-upgrades',upgrades.label()||'Comparar ofertas com a equipe atual');
     if(buyer)set('info-buy',buyer.active()?buyer.label()+' · Ver andamento ou parar':'Reposição contínua ou compra no RMT');
-    set('info-radar',paused?'Avisos pausados':rules.length?rules.filter(r=>!r.paused).length+' alertas ativos':'Shiny, P5, nota e catálogo por moeda');
+    const watching=rules.filter(r=>!r.paused).length;
+    set('info-radar',paused?'Avisos pausados':!rules.length?'Shiny, P5, nota e catálogo por moeda':
+      watching===1?'1 alerta ativo':watching+' alertas ativos');
     set('info-bolas',(weekly?.score!=null?weekly.score+' / '+(weekly.goal??'—')+' espécies':'Simular rota')+
       (weekly?.stock!=null?' · '+fmt(weekly.stock)+' Ultra':'')+(weekly?.practice?' · treino':''));
     set('info-feira',market?(market.enabled?'':'Pausada · ')+'Resultado '+fmt(market.profit)+' Coins · '+market.inventory+' em estoque':'Abrir carteira simulada');
@@ -7273,7 +8001,8 @@ if(typeof module!=='undefined')module.exports=globalThis.RotomMarketRadar;
     <label><input id="shiny" type="checkbox"> Somente shiny</label></details>`;
   }
   function marketPicker(input=$('name')){
-    const items=['Leaf Stone','Water Stone','Fire Stone','Earth Stone','Enigma Stone'];
+    const items=['Leaf Stone','Water Stone','Fire Stone','Earth Stone','Enigma Stone',
+      'Common Bicycle','Uncommon Bicycle','Rare Bicycle','Mythic Bicycle','Legendary Bicycle','Bicycle Fragment'];
     const picker=RotomPicker.mount(input,data.dex,{items});
     const key='feira-lab:history:v1:index';
     db.get(key).then(records=>{

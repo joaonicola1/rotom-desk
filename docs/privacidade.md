@@ -1,6 +1,6 @@
 # Privacidade
 
-Versão 1.7.0 · 13 de dezembro de 2026
+Versão 1.8.0 · 14 de dezembro de 2026
 
 Rotom Desk é um painel independente para analisar sua progressão no PokéIdle. A extensão atua em `https://pokeidle.io/app*`. O código e a avaliação de preços rodam no dispositivo, sem servidor do desenvolvedor, anúncios ou telemetria.
 
@@ -8,7 +8,7 @@ O Radar de upgrades guarda filtros e espécies escolhidas por treinador. Lê o s
 
 ## Dados usados pelo painel
 
-- O painel lê dados do jogo visíveis na página, como apelido, ranking, partidas, saldos de bolas e anúncios. O apelido separa as medições de PvP e estoque por treinador no perfil local. A medição de bolas guarda os totais da sessão e até 60 registros de consumo, um por minuto, além da janela e duração escolhidas. A busca do Guia identifica localmente as espécies na equipe e na página visível do depósito. O Guia salva os elencos, medições e alertas que você cria. O Radar guarda até 30 avisos, as últimas 100 alterações de regras, até 200 identificadores de anúncios marcados e as preferências de reposição. Saldo e estoque informados na simulação de reposição não são salvos pelo Radar.
+- O painel lê dados do jogo visíveis na página, como apelido, ranking, partidas, saldos de bolas e anúncios. O apelido separa as medições de PvP e estoque por treinador no perfil local. A medição de bolas guarda os totais da sessão e até 60 registros de consumo, um por minuto, além da janela e duração escolhidas. A busca do Guia identifica localmente as espécies na equipe e na página visível do depósito. O Guia salva os elencos, medições e alertas que você cria. O perfil local guarda até três atalhos favoritos. A busca de ferramentas fica na memória da página. O Radar guarda até 30 avisos, as últimas 100 alterações de regras, até 200 identificadores de anúncios marcados e as preferências de reposição. Saldo e estoque informados na simulação de reposição não são salvos pelo Radar.
 
 - O Top Catch é opcional. Após iniciar a simulação, a extensão consulta sua lista semanal e o ranking de capturas pela conexão do jogo a cada minuto, mesmo com o painel recolhido. Usa nível, área, espécie, abates e bloqueios de combate para sugerir uma rota. Salva por treinador a meta, o modo de treino, os limites, consumo observado, médias de abate e último ponto confirmado. A lista e o corte ficam em memória. Pause para interromper as consultas e use Nova sessão para apagar a medição. A simulação não lança bolas nem muda de hunt.
 

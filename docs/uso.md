@@ -16,7 +16,7 @@ Conheça o [monitor de desempenho da versão 3.2](#desempenho-no-hubzy-32) e a [
 1. Extraia o ZIP em uma pasta permanente. No Hubzy, abra **Extensões** e selecione a opção de carregar uma extensão local.
 2. Escolha a pasta que contém o arquivo `manifest.json`. O pacote com compras e piloto é gerado por `python3 scripts/build_hubzy.py`. Extraia o ZIP de sufixo `Hubzy`. A pasta [extension](../extension/) corresponde à edição comum.
 3. Ative a extensão na sessão usada para o PokéIdle e recarregue a página do jogo. A barra aparece acima de **Automações**.
-4. Abra uma ferramenta por vez. **Esc** recolhe o painel aberto. No ícone da extensão, escolha quais atalhos ficam visíveis e configure o aviso de Ultra Balls.
+4. Abra uma ferramenta por vez. **Esc** recolhe o painel aberto. No ícone da extensão, escolha quais atalhos ficam visíveis e configure os avisos de Ultra Ball e Beast Ball.
 
 Para atualizar uma instalação local, substitua os arquivos na mesma pasta. No Hubzy, abra **Extensões**, localize **Rotom Desk** e clique em **Recarregar**. Confira a versão ali. Recarregar só o jogo pode manter a lista de scripts da versão anterior.
 
@@ -32,9 +32,14 @@ As quatro simulações e a carteira virtual usam o mesmo índice de preços. Fec
 
 ## Guia
 
-Em **Início**, escolha uma tarefa. A parte de cima reúne time, preços e radar. A de baixo resume Top Catch, Feira virtual e PvP. Abrir o Guia não inicia coletas nem lança bolas. Em uma aba separada, o Guia começa por **Time**.
+No Hubzy 3.3 e no Chrome 1.8, abra **Guia → Início** para encontrar as ferramentas por tarefa. O Hubzy reúne Visão geral, Time e PvP, Mercado, Automações e Simulações. A edição Chrome mostra as ferramentas disponíveis nessa versão. Em uma aba separada, o Guia começa por **Time**.
 
-<img src="img/inicio.png" width="360" alt="Tela inicial do Guia com seis atalhos">
+- Busque por nome ou assunto, como “pedras”, “vitórias” ou “depot”. A busca aceita palavras sem acentos. Com um único resultado, Enter abre a ferramenta. A seta no cabeçalho volta à busca anterior.
+- Marque a estrela para fixar um atalho. Se os três lugares estiverem ocupados, escolha qual substituir. Os favoritos ficam neste perfil do navegador. No Hubzy, a seleção inicial é Central, Farm e Sniper.
+- Confira as operações em uso no cartão do treinador. Para ver as condições e parar uma operação, abra a ferramenta correspondente. Abrir o Guia não inicia compras nem lança bolas. Fechar o painel mantém as autorizações já configuradas.
+- **Feira virtual** e as duas simulações usam carteiras fictícias. **Feira real em Coins**, **Compras e reposição** e as autorizações do **Sniper** podem gastar saldo do jogo no Hubzy. Os alertas de estoque do popup servem apenas para avisar.
+
+<img src="img/inicio.png" width="360" alt="Guia com busca, favoritos e ferramentas por tarefa">
 
 **Meu elenco** permite escolher até 12 espécies e 5 rivais. Busque por nome ou tipo e use as setas e Enter ou clique no resultado. Uma espécie marcada aparece acima da busca. Clique no × para removê-la. Alterne entre **Meu elenco** e **Rivais** e clique em **Salvar e ver time** ao terminar.
 
@@ -53,7 +58,7 @@ Abra **Guia → Radar**. Os avisos usam as ofertas recebidas enquanto o jogo est
 - **Alertas** aceita até 30 regras. Escolha o nome exato de um item ou espécie, ou **Qualquer Pokémon** com pelo menos um filtro. Para monitorar shiny ou P5, crie duas regras. Para exigir shiny e P5 no mesmo Pokémon, marque as duas opções em uma regra. Em **Filtros de Pokémon**, excluir Outland descarta também as ofertas sem origem confirmada.
 - Informe o teto por unidade em Coins, Gemas ou ambos. Uma moeda em branco fica de fora da regra. Quando várias regras ativas se aplicam, vale o menor teto nessa moeda. A quantidade máxima limita a simulação de cada oferta. Criar ou testar um alerta não autoriza uma compra. Use **Testar** para conferir quantas ofertas do catálogo passariam e quanto custaria o melhor lote em cada moeda. Isso funciona até com uma regra pausada e não altera os avisos.
 - **Catálogo** mostra os anúncios vistos nas últimas 24 horas, agrupados por nome e ordenados pela última leitura. Toque no nome para comparar as ofertas por moeda, marcar um anúncio ou preparar uma regra com os menores preços. **Marcados por mim** reúne favoritos locais. Toque em **Atualizar** para reler os dados locais. A disponibilidade pode ter mudado.
-- **Atividade** guarda os últimos 30 avisos e 100 alterações de regras. O aviso no jogo dura dez segundos. Toque nele para abrir a lista. Em **Alertas**, use **Pausar avisos** para suspender tudo ou **Pausar** para uma única regra.
+- **Atividade** guarda os últimos 30 avisos e 100 alterações de regras. A barra e o botão Radar destacam um novo aviso durante 15 segundos. Abra o aviso no Início ou toque no Radar destacado para ver a lista. Em **Alertas**, use **Pausar avisos** para suspender tudo ou **Pausar** para uma única regra.
 - **Simular** calcula o custo da reposição em Coins. Informe saldo e reserva, marque os itens e confira preços e estoques. Se o estoque ficar abaixo do mínimo, o cálculo tenta completar a meta na ordem de bolas, poções e revives. O painel salva as metas e a reserva. Preencha à mão os estoques que não estiverem visíveis.
 
 <img src="img/radar-catalogo.png" width="340" alt="Catálogo de demonstração da Leaf Stone com ofertas em Coins e Gemas e totais por lote">
@@ -110,6 +115,10 @@ No **Guia → Início → Evolução e competição**, selecione o exemplar, a e
 Informe os gastos com pedra e demais custos da evolução em Coins. Confira os seis IVs, distribuídos inicialmente pela média do IV total. Preencha o refino atual e o adicional por atributo. O custo usa a [regra do PokéIdle](https://pokeidle.io/shared/refino-stats.mjs) de 500 vezes a diferença dos cubos dos níveis de cada atributo. A projeção preserva nível, potência, brilho e qualidade e desconsidera extras como Z-Move. O comparativo procura no catálogo recente a oferta aberta mais barata da espécie que atinge o poder projetado, cabe no saldo e respeita o nível do treinador. Confira a ficha no jogo antes de tomar uma decisão.
 
 **Partidas** usa as consultas já feitas pelo painel de PvP. Agrupa por quinteto de espécies e mostra vitórias, derrotas, saldo de PR, adversários e tipos de golpe com maior dano recebido nas derrotas. Não há garantia de cobertura de todas as partidas. Sem quintetos confirmados, aparecem as estimativas diárias baseadas na leitura do tabuleiro.
+
+**Guia → Início → Partidas PvP** exibe o desempenho individual do último quinteto com dados completos da consulta mais recente. Abra **PvP → Partidas recentes** para carregar os dados do Tracker. Em seguida, volte a Partidas PvP e use **Atualizar**. Cada barra indica a participação no dano total causado pelo time. Confira também o dano recebido, os abates e em quantas lutas cada integrante sobreviveu. A amostra individual fica disponível na memória da aba por até uma hora. Ela pode ser menor que o histórico de sete dias.
+
+Quando o editor do PvP exibiu as mesmas cinco espécies nas últimas 24 horas, **Casas na última leitura** mostra as posições com data e hora. O histórico agrupa as partidas por espécies, independentemente das casas. Uma mudança de posição não cria um novo placar.
 
 Em **Torneios**, confira a formação e os reservas em cada modalidade que você abriu. O Guia prioriza uma troca sem compra e só mostra uma oferta se o ganho de poder superar o da troca. Considera as regras de cada modalidade e filtra trocas que reduzam cobertura ou o número de atacantes à distância. Os limites do sniper, quando disponíveis, servem para a pesquisa. O painel não faz pedidos, alterações ou inscrições.
 
