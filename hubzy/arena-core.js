@@ -32,7 +32,40 @@ globalThis.RotomArena=(()=>{
     }
     return [...matches.values()].sort((a,b)=>b.at-a.at).slice(0,1500);
   }
+  // The detailed breakdown belongs to the current Trainer's most recent
+  // Tracker response. Never add it to the history, the MCP or the order model.
+  let sample;
+  function summarize(raw,now){
+    const seen=new Set(),groups=new Map();
+    for(const m of list(raw).slice(-1500)){
+      const at=typeof m?.em==='string'?Date.parse(m.em):m?.em;
+      const team=list(m?.eu?.pks);
+      if(!fresh(at,now,7*day)||seen.has(at)||typeof m.venci!=='boolean'||!Number.isSafeInteger(m.delta)||
+        team.length!==5||team.some(p=>!text(p?.nome)||!nat(p.dano)||!nat(p.recebido)||!nat(p.abates)||
+          ![true,false,0,1].includes(p.caiu)))continue;
+      const names=team.map(p=>text(p.nome)).sort();
+      if(new Set(names).size!==5)continue;
+      seen.add(at);
+      const k=JSON.stringify(names);
+      if(!groups.has(k))groups.set(k,{last:at,first:at,players:names.map(name=>({name,damage:0,taken:0,kos:0,alive:0})),count:0});
+      const g=groups.get(k);
+      g.count++;g.last=Math.max(at,g.last);g.first=Math.min(at,g.first);
+      for(const p of team){
+        const row=g.players[names.indexOf(text(p.nome))];
+        row.damage+=p.dano;row.taken+=p.recebido;row.kos+=p.abates;
+        if(!p.caiu)row.alive++;
+      }
+    }
+    return [...groups.values()].sort((a,b)=>b.last-a.last)[0];
+  }
+  function recent(nick,now){
+    if(!nick||sample?.nick!==nick||!fresh(sample.at,now,60*minute)||!fresh(sample.first,now,7*day))return null;
+    const {players,count,at}=sample;
+    return {players,count,at};
+  }
   async function record(db,nick,raw,now){
+    const detail=summarize(raw,now);
+    sample=detail?{nick,at:now,...detail}:null;
     const k=key(nick);
     const old=(await db.get(k))[k],next=history(old,raw,now);
     if(JSON.stringify(old)!==JSON.stringify(next))await db.set({[k]:next});
@@ -158,6 +191,6 @@ globalThis.RotomArena=(()=>{
     }
     return {paths,simulate,projects,compare,advice};
   }
-  return {key,replacement,history,performance,record,cost,distribute,stats,engine};
+  return {key,replacement,history,performance,record,recent,cost,distribute,stats,engine};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.RotomArena;

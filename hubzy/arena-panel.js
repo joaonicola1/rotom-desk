@@ -34,18 +34,44 @@ globalThis.RotomArenaPanel=(()=>{
         txt('Ofertas abertas há menos de 15 min, limitadas ao saldo e aos tetos disponíveis. O poder não prevê o vencedor.')+
         '<button id="ar-team">Abrir Montar time</button>';
     }
+    function members(x){
+      const sample=A.recent(trainer(),Date.now());
+      if(!sample)return txt('Abra PvP mensal → Partidas e atualize esta tela. O detalhamento exige uma leitura completa na última hora.');
+      const {players,count,at}=sample;
+      const board=x.data[T.key(trainer())]?.pvp;
+      const cells=board?.cells;
+      const aligned=board?.benchAt<=x.now&&x.now-board.benchAt<86400000&&Array.isArray(cells)&&cells.length===5&&
+        new Set(cells.map(c=>c.cell)).size===5&&players.every(p=>cells.some(c=>c.name===p.name));
+      const total=players.reduce((sum,p)=>sum+p.damage,0);
+      return txt('Último quinteto com dados completos · '+count+(count===1?' partida':' partidas')+' · consulta de '+time(at))+
+        '<article>'+[...players].sort((a,b)=>b.damage-a.damage).map(p=>{
+          const share=total?100*p.damage/total:null;
+          return `<div class="ar-member">
+            ${pair(p.name,share===null?'Sem dano':ratio(Math.round(share*10)/10)+'% do dano')}
+            ${total?`<progress max="${total}" value="${p.damage}" aria-label="Dano de ${esc(p.name)}"></progress>`:''}
+            ${txt(fmt(p.taken)+' de dano recebido · '+p.kos+' '+(p.kos===1?'abate':'abates')+' · sobreviveu '+p.alive+'/'+count)}
+          </div>`;
+        }).join('')+'</article>'+
+        (aligned?'<details><summary>Casas na última leitura</summary>'+
+          txt(time(board.benchAt)+' · Posições do editor. As partidas agrupam as espécies em qualquer posição.')+
+          [...cells].sort((a,b)=>a.cell-b.cell).map(c=>pair('Casa '+fmt(c.cell),c.name)).join('')+'</details>':'');
+    }
     function matches(x){
       const h=x.matches,teams=x.view.teams;
+      const count=(n,label)=>fmt(n)+' '+label+(n===1?'':'s');
       const formations=h.formations.length?h.formations:teams.formations;
-      return pair('PvP observado · 7 dias',fmt(h.matches)+' partidas')+
-        txt('O Tracker mostra uma janela parcial. Abra as partidas do PvP mensal ou ative o monitoramento para ampliar o histórico.')+
-        '<h3>Formações</h3>'+txt(h.formations.length?'Mesmas cinco espécies, sem distinguir posição ou exemplar.':
-          'Sem equipes confirmadas pelo Tracker. Estimativas de hoje pelos intervalos entre leituras do time.')+
-        formations.map(f=>`<article>${pair(f.wins+' V · '+f.losses+' D',ratio(f.rate)+'% · '+change(f.pr)+' PR')}
+      const rate=(wins,total)=>total?ratio(Math.round(1000*wins/total)/10)+'%':'—';
+      return `<article class="ar-main">${pair('PvP observado · 7 dias',rate(h.matches-h.losses,h.matches))}
+        ${txt(count(h.matches-h.losses,'vitória')+' · '+count(h.losses,'derrota')+' · '+count(h.matches,'partida'))}</article>`+
+        txt('Amostra parcial do Tracker. Abra as partidas no PvP mensal para atualizar o histórico.')+
+        '<h3>Formações</h3>'+txt(h.formations.length?'Mesmas cinco espécies, em qualquer posição e com qualquer exemplar.':
+          'Nenhum quinteto confirmado. As estimativas de hoje usam as leituras do time.')+
+        formations.map(f=>`<article>${pair(f.wins+' V · '+f.losses+' D',rate(f.wins,f.wins+f.losses)+' · '+change(f.pr)+' PR')}
           ${txt(f.team.map(p=>p.name||p).join(' · '))}</article>`).join('')+
+        '<h3>Desempenho individual</h3>'+members(x)+
         '<h3>Adversários nas derrotas</h3>'+txt('Seu retrospecto contra cada rival.')+
         (h.opponents.slice(0,10).map(o=>pair(o.name,o.wins+' V · '+o.losses+' D')).join('')||txt('Sem adversários observados.'))+
-        '<h3>Dano recebido nas derrotas</h3>'+txt(h.known+' de '+h.losses+' derrotas com golpes conhecidos. O tipo do dano é um indício. Não identifica sozinho a causa da derrota.')+
+        '<h3>Dano recebido nas derrotas</h3>'+txt(h.known+' de '+h.losses+' derrotas com golpes conhecidos. O tipo do golpe sozinho não explica o resultado.')+
         h.damage.map(d=>pair(d.name,fmt(d.damage)+' · '+d.count+' partidas')).join('');
     }
     function simulator(x,body,$){
@@ -122,6 +148,8 @@ globalThis.RotomArenaPanel=(()=>{
         #arena article{padding:9px;border-radius:8px;background:#432b38;border:1px solid #845461;margin:6px 0}
         #arena .ar-line{display:flex;justify-content:space-between;align-items:center;gap:5px;font-size:13px;margin:5px 0}
         #arena strong{color:#ffda88;text-align:right}
+        #arena .ar-member+.ar-member{border-top:1px solid var(--edge);margin-top:9px;padding-top:4px}
+        #arena progress{margin:5px 0;height:7px}
         #arena .ar-main{background:#203d3a;border-color:#4b7d75}
         #arena .ar-main strong{color:#aaf5d6}
         #arena summary{font-size:13px;cursor:pointer}

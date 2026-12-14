@@ -69,3 +69,21 @@ test('each event uses its own bench, expiry and lock',()=>{
   assert.equal(results[0].swap.delta,1190);assert.match(results[1].reason,/travou/);
   assert.ok(!results[2].available);assert.ok(!results[2].swap);
 });
+
+test('latest complete quintet is per trainer, ephemeral, deduplicated and independent of row order',async()=>{
+  const data={},db={get:async()=>data,set:async d=>Object.assign(data,d)};
+  const pks=names.map((nome,i)=>({nome,dano:i*10,recebido:9,abates:1,caiu:i===2,id:'SECRET'}));
+  const m={em:now-4,venci:true,delta:2,eu:{pks}};
+  const incomplete=pks.map((p,i)=>i? p:{...p,caiu:null});
+  await A.record(db,'A',[m,m,{...m,em:now-3,eu:{pks:[...pks].reverse()}},
+    {...m,em:now-2,eu:{pks:incomplete}},{...m,em:now-1,eu:{pks:Array(5).fill(pks[0])}}],now);
+  const info=A.recent('A',now);
+  assert.equal(info.count,2);
+  assert.deepEqual(info.players.find(p=>p.name===names[2]),{name:names[2],damage:40,taken:18,kos:2,alive:0});
+  assert.equal(info.players.find(p=>p.name===names[1]).alive,2);
+  assert.doesNotMatch(JSON.stringify(data),/alive|taken|kos|SECRET/);
+  assert.equal(A.recent('B',now),null);
+  assert.equal(A.recent('A',now+3600000),null);
+  await A.record(db,'A',[{...m,eu:{pks:incomplete}}],now);
+  assert.equal(A.recent('A',now),null);
+});
