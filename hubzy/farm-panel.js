@@ -100,6 +100,12 @@ globalThis.RotomFarmPanel=(()=>{
           (c==='Gemas'&&v.pension?' − '+fmt(v.pension)+' Coins de pensão':''));
         return `<small>${fmt(x.quantity)}× ${esc(x.name)} · ${refs.join(' ou ')||'Sem referência confiável'}</small>`;
       }).join(''):r.drops.map(x=>`<small>${fmt(x.qty)}× ${esc(x.name)}</small>`).join('');
+      const balanced=F.optimize(rows,r);
+      $('balanced').innerHTML=balanced.length?
+        '<b>'+(balanced[0].score>balanced[1].score?'Equilíbrio · '+esc(balanced[0].row.name):'Empate no equilíbrio')+'</b>'+
+        balanced.map(x=>`<div class="fm-row"><span>${esc(label(x.row))}<small>${fmt(x.rates.xp)} XP · ${fmt(x.rates.net)} Coins líquidos/h</small>
+          <small>${x.rates.caught.toFixed(1)} capturas · ${x.rates.drops.toFixed(1)} drops/h</small></span><b>${x.score} pts</b></div>`).join(''):
+        '<b>Equilíbrio</b><small>Compare duas hunts com custos completos, mesma bike e evento, 5 min e 20 abates cada.</small>';
       const {winner,ordered}=F.rank(rows,r,book.goal);
       $('pick').textContent=winner?'Melhor média observada · '+winner.name+' · '+metric(winner,book.goal)+'/h':
         !F.ready(r)?'Amostra inicial. Meça ao menos 5 min e 20 abates por hunt.':
@@ -136,10 +142,12 @@ globalThis.RotomFarmPanel=(()=>{
           <div id="fm-stats"></div><small id="fm-money"></small><small id="fm-used"></small>
         </div>
         <b id="fm-loot"></b><small id="fm-stored"></small><div id="fm-value"></div><button id="fm-prices"></button>
+        <div class="fm-card" id="fm-balanced"></div>
         <div class="fm-card"><label>Comparar por<select id="fm-goal">${Object.entries(F.goals).map(([k,v])=>`<option value="${k}">${v} por hora</option>`).join('')}</select></label>
         <div id="fm-pick"></div><div id="fm-rank"></div><small id="fm-other"></small></div>
       </div>
       <details><summary>Como medimos</summary>
+        <small>Equilíbrio dá peso igual a XP do treinador, Coins líquidos, capturas e quantidade de drops por hora. Cada média é dividida pelo maior valor absoluto do grupo. Métricas zeradas em todas as hunts ficam de fora. O preço dos drops não entra no cálculo.</small>
         <small>Até 7 dias de intervalos entre abates. Uma pausa de mais de 90 s, troca de hunt, bike ou evento inicia uma nova amostra. O primeiro abate marca o início. Outros bônus e mudanças no time podem afetar as médias.</small>
         <small>Consumo pelo preço de loja. Revenda separada do lucro da caça, com comissão e um dia de pensão para Pokémon. Até 24 fichas recentes por grupo com dados de avaliação. Auto-vendas ficam fora dessa projeção.</small>
       </details>`;

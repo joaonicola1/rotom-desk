@@ -98,6 +98,25 @@ globalThis.RotomFarm=(()=>{
     const winner=ordered.length>=2&&ref.bike!=='unknown'&&rate(ordered[0],goal)>rate(ordered[1],goal)?ordered[0]:null;
     return {ordered,winner};
   }
+  // Compare rates under like conditions. A metric with no observations in
+  // any hunt (e.g. no captures) cannot decide the ranking.
+  function optimize(rows,ref){
+    const eligible=rows.filter(r=>context(r)===context(ref)&&ready(r)&&!r.unknown&&r.bike!=='unknown');
+    if(!ready(ref)||eligible.length<2)return [];
+    const scores=eligible.map(row=>({row,score:0,rates:{
+      xp:rate(row,'xp'),net:rate(row,'net'),caught:rate(row,'caught'),
+      drops:row.drops.reduce((sum,d)=>sum+d.qty,0)*3600000/row.ms
+    }}));
+    let used=0;
+    for(const key of ['xp','net','caught','drops']){
+      const scale=Math.max(...scores.map(s=>Math.abs(s.rates[key])));
+      if(!scale)continue;
+      for(const s of scores)s.score+=s.rates[key]/scale;
+      used++;
+    }
+    for(const s of scores)s.score=used?Math.round(100*s.score/used):0;
+    return scores.sort((a,b)=>b.score-a.score||b.row.ms-a.row.ms);
+  }
   function value(row,sales,now){
     const results=[];
     const quotes=[...row.drops.map(d=>({kind:'item',name:d.name,quantity:d.qty})),
@@ -115,6 +134,6 @@ globalThis.RotomFarm=(()=>{
     }
     return results;
   }
-  return {key,load,track,rate,tag,context,ready,rank,totals,value,goals,bikes};
+  return {key,load,track,rate,tag,context,ready,rank,optimize,totals,value,goals,bikes};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.RotomFarm;

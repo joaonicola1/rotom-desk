@@ -91,3 +91,12 @@ test('resale only uses comparable local sales and never adds estimates to farm p
   assert.deepEqual(F.value(row,sales.slice(0,2),now)[0].money,{});
   assert.equal(row.gold,200);
 });
+test('balanced score normalizes four hourly rates, never comparing different conditions or incomplete runs',()=>{
+  const ref={...base,ms:600000,kills:40,drops:[],caught:0,xp:100,gold:80,cost:30,unknown:0};
+  const other={...ref,name:'Barboach',slug:'barboach',ms:300000,xp:25,gold:55,drops:[{qty:2}],caught:1};
+  const both=F.optimize([ref,other],ref);
+  assert.deepEqual(both.map(x=>[x.row.name,x.score]),[['Barboach',88],['Marshtomp',50]]);
+  for(const patch of [{ms:299999},{kills:19},{unknown:1},{bonus:null},{bike:'rara'}])
+    assert.deepEqual(F.optimize([ref,{...other,...patch}],ref),[]);
+  assert.equal(F.optimize([ref,{...other,caught:0,drops:[]}],ref)[0].score,100);
+});
