@@ -10,25 +10,32 @@ const Scheduler = require('../extension/src/global-market-scheduler.js');
 class DetailEvent extends Event { constructor(type, init = {}) { super(type); this.detail = init.detail; } }
 
 function setup(values,RotomRadar) {
-  const timers = new Map(); let timerId = 0;
+  const timers = new Map(), delays = new Map(); let timerId = 0, changed;
   const chrome = { runtime: { lastError: null }, storage: { local: {
     get(keys, cb) { const result = {}; for (const key of (Array.isArray(keys) ? keys : [keys])) if (key in values) result[key] = structuredClone(values[key]); cb(result); },
     set(patch, cb) { Object.assign(values, structuredClone(patch)); cb?.(); },
     remove(keys, cb) { for (const key of keys) delete values[key]; cb?.(); },
     getBytesInUse(_keys, cb) { cb(Buffer.byteLength(JSON.stringify(values))); },
-  }, onChanged: { addListener() {} } } };
+  }, onChanged: { addListener(cb) { changed = cb; } } } };
   const window = new EventTarget(), emitted = [];
   window.addEventListener('feira-lab:global-task', event => emitted.push(JSON.parse(event.detail)));
   const context = vm.createContext({ window, chrome, performance, RotomRadar, document: { querySelector: () => window.marketOpen || null },
     CustomEvent: DetailEvent, Event, Blob, TextEncoder, crypto: globalThis.crypto,
-    setTimeout: (cb) => { const id = ++timerId; timers.set(id, cb); return id; },
+    setTimeout: (cb, ms) => { const id = ++timerId; timers.set(id, cb); delays.set(id,ms); return id; },
     clearTimeout: id => timers.delete(id), Date, structuredClone, console });
   context.globalThis = context;
   const src = path.join(__dirname, '../extension/src');
   for (const file of ['global-market-protocol.js','global-market-scheduler.js','global-market-collector.js'])
     vm.runInContext(fs.readFileSync(path.join(src, file), 'utf8'), context, { filename: file });
   const collector = context.__FeiraLabGlobalCollector;
-  return {collector,window,timers,emitted};
+  async function fire() {
+    assert.equal(timers.size, 1, 'exactly one scheduled action');
+    const [[id, cb]] = timers;
+    timers.delete(id);
+    await cb();
+    await new Promise(resolve=>setImmediate(resolve));
+  }
+  return {collector,window,timers,emitted,fire,delay:()=>delays.get([...timers.keys()][0]),changed,api:chrome.storage.local};
 }
 
 for(const currency of ['gold','orb'])for (const migrated of [true,false]) test(currency+' '+(migrated?'migrated':'explicit')+' history persists sanitized sales and resumes the offer cursor', async () => {
@@ -162,4 +169,176 @@ test('closing the manual RMT resumes Coins first without discarding the catalog 
   await new Promise(resolve=>setImmediate(resolve));
   await advance();
   assert.equal(emitted.at(-1).page,9);
+});
+
+const listKey = 'feira-lab:global:v1:index';
+const bridge = (win, state, extra={}) => win.dispatchEvent(new DetailEvent('feira-lab:bridge-status',
+  {detail:JSON.stringify({state,...extra})}));
+async function runningPage() {
+  const cursor={kind:'pokemon-page',currency:'orb',page:372};
+  const values={[globalKey]:true,[preference]:true,[listKey]:{ids:[],species:{},pages:{},itemIds:[],warmupDone:true,cursor}};
+  const reads=[];
+  const runner=setup(values,{observe:(_,timing)=>reads.push(timing)});
+  await runner.collector.exportRows();
+  bridge(runner.window,'ready');
+  return {...runner,values,reads};
+}
+function respond(runner) {
+  const task=runner.emitted.at(-1);
+  const data=Protocol.sanitizeResponse(task,{aba:'vitrine',moeda:'orb',pagina:task.page,total:15000,porPagina:24,
+    linhas:[{id:135,preco:150,moeda:'orb',ficha:{nome:'Garchomp'}}]});
+  runner.window.dispatchEvent(new DetailEvent('feira-lab:market-result',{detail:JSON.stringify({task,data})}));
+}
+
+test('a synchronous bridge cooldown retries the exact page, then advances once',async()=>{
+  const runner=await runningPage();
+  const {window,emitted,fire,delay,reads,values}=runner;
+  // dispatchEvent delivers the bridge rejection before the send call returns.
+  window.addEventListener('feira-lab:global-task',()=>{
+    if(emitted.length<=2)bridge(window,'rate-limited',{retryInMs:emitted.length===1?1:12000});
+  });
+  await fire();
+  assert.equal(delay(),7000);
+  await fire();
+  assert.equal(delay(),12000);
+  await fire();
+  assert.equal(delay(),27000);
+  assert.equal(reads.length,0);
+  assert.deepEqual(emitted.map(t=>t.page),[372,372,372]);
+  respond(runner);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(reads.length,1);
+  assert.equal(values[listKey].cursor.page,373);
+  assert.equal(delay(),7000);
+  await fire();
+  assert.equal(emitted.at(-1).page,373);
+});
+
+test('an unchanged enable preference cannot replace the pending response deadline',async()=>{
+  const r=await runningPage();
+  await r.fire();
+  r.changed({'feiraLab:config':{newValue:{enabled:true}}},'local');
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(r.delay(),27000);
+  await r.fire();
+  assert.equal(r.collector.status().errors,1);
+  assert.equal(r.emitted.length,1);
+  await r.fire();
+  assert.equal(r.emitted.length,2);
+});
+
+test('manual pause after a synchronous cooldown prevents further reads',async()=>{
+  const r=await runningPage();
+  r.window.addEventListener('feira-lab:global-task',()=>bridge(r.window,'rate-limited',{retryInMs:10}));
+  await r.fire();
+  await r.collector.toggle(false);
+  bridge(r.window,'ready');
+  assert.equal(r.timers.size,0);
+  assert.equal(r.values[globalKey],false);
+  assert.equal(r.emitted.length,1);
+});
+
+test('pausing and resuming while saving never forwards the old response to the sniper',async()=>{
+  const r=await runningPage();
+  await r.fire();
+  const save=r.api.set;
+  let unblock;
+  r.api.set=(patch,cb)=>{
+    if(!unblock&&Object.keys(patch).some(k=>k.includes(':listing:')))unblock=()=>save(patch,cb);
+    else save(patch,cb);
+  };
+  respond(r);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(typeof unblock,'function');
+  await r.collector.toggle(false);
+  await r.collector.toggle(true);
+  unblock();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(r.reads.length,0);
+  await r.fire();
+  assert.equal(r.emitted.at(-1).page,372);
+  respond(r);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(r.reads.length,1);
+});
+
+test('synchronous connection failure waits for the bridge before retrying',async()=>{
+  const r=await runningPage();
+  r.window.addEventListener('feira-lab:global-task',()=>bridge(r.window,'error'),{once:true});
+  await r.fire();
+  assert.equal(r.delay(),15000);
+  await r.fire();
+  assert.equal(r.emitted.length,1);
+  bridge(r.window,'ready');
+  await r.fire();
+  assert.deepEqual(r.emitted.map(t=>t.page),[372,372]);
+});
+
+test('a lost cache callback defers the page and a late reply cannot trigger the sniper',async()=>{
+  const r=await runningPage();
+  await r.fire();
+  const original=r.api.getBytesInUse;
+  let late;
+  r.api.getBytesInUse=(_,cb)=>{late=cb;};
+  respond(r);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(r.delay(),30000);
+  await r.fire();
+  assert.equal(r.collector.status().errors,1);
+  assert.equal(r.values[globalKey],true);
+  r.api.getBytesInUse=original;
+  late(0);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(r.reads.length,0);
+  await r.fire();
+  assert.equal(r.emitted.at(-1).page,372);
+  respond(r);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(r.reads.length,1);
+});
+
+test('cache cleanup retains current species, expires old ones and avoids redundant scans',async()=>{
+  const prefix='feira-lab:global:v1:listing:';
+  const ids=Array.from({length:1200},(_,i)=>String(i+1));
+  const values={[globalKey]:true,[listKey]:{ids,species:{},pages:{},itemIds:[],warmupDone:true}};
+  const now=Date.now();
+  for (const id of ids)values[prefix+id]={kind:'pokemon',species:'Garchomp',lastSeenAt:now,seenCount:1};
+  values[prefix+'1']={kind:'pokemon',species:'Barboach',lastSeenAt:now-8*86400000};
+  const r=setup(values);
+  const get=r.api.get;
+  let scanned=0;
+  r.api.get=(keys,cb)=>{if(keys.length>1)scanned+=keys.length;get(keys,cb);};
+  await r.collector.exportHistoryRows();
+  assert.equal(values[prefix+'1'],undefined);
+  assert.deepEqual(values[listKey].species,{Garchomp:true});
+  assert.equal(values[listKey].ids.length,1199);
+  assert.equal(scanned,1200);
+  bridge(r.window,'ready');
+  for(let i=0;i<50;i++){
+    await r.fire();
+    const task=r.emitted.at(-1);
+    const data=Protocol.sanitizeResponse(task,{aba:'vitrine',moeda:task.currency,pagina:task.page,total:5000,porPagina:24,linhas:[]});
+    r.window.dispatchEvent(new DetailEvent('feira-lab:market-result',{detail:JSON.stringify({task,data})}));
+    await new Promise(resolve=>setImmediate(resolve));
+  }
+  assert.equal(r.emitted.length,50);
+  assert.equal(r.collector.status().errors,0);
+  assert.equal(scanned,1200);
+});
+
+test('bridge readiness during startup waits for the persisted cursor',async()=>{
+  const cursor={kind:'pokemon-page',currency:'orb',page:372};
+  const r=setup({[globalKey]:true,[listKey]:{ids:['1'],warmupDone:true,cursor}});
+  let unblock;
+  const get=r.api.get;
+  r.api.get=(keys,cb)=>{unblock=()=>get(keys,cb);};
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(typeof unblock,'function');
+  bridge(r.window,'ready');
+  assert.equal(r.timers.size,1,'only the pending cache operation has a timer');
+  assert.equal(r.delay(),30000);
+  unblock();
+  await r.collector.exportHistoryRows();
+  await r.fire();
+  assert.deepEqual(r.emitted,[cursor]);
 });
