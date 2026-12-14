@@ -166,6 +166,13 @@ test('zero-result pages and gem listings retain their separate currency', () => 
   const data = Protocol.sanitizeResponse(task, { t: 'market', aba: 'vitrine', pagina: 0,
     total: 0, porPagina: 24, linhas: [{ id: 1, preco: 15, moeda: 'orb', tipo: 'pokemon', ficha: { nome: 'P5 Rhyperior' } }] });
   assert.equal(data.currency, 'Gemas');
+  const manual = { t: 'market', aba: 'vitrine', pagina: 0, moeda: 'gold', linhas: [] };
+  assert.equal(Protocol.sanitizeResponse(task, manual), null);
+  const card = { id: 1, preco: 15, moedaId: 'orb', ficha: { nome: 'Dragonite' } };
+  const sample = Protocol.sanitizeLine({ ...card, meu: true, leilao: true }, 'gold');
+  assert.equal(sample.currency, 'Gemas');
+  assert.equal(sample.own, true);
+  assert.equal(sample.auction, true);
   assert.equal(data.pageCount, 1);
   assert.equal(data.lines[0].currency, 'Gemas');
   assert.equal(data.lines[0].pokemon.shiny, null);

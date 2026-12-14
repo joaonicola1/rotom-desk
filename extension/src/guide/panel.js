@@ -110,6 +110,8 @@
   if (!standalone) globalThis.RotomRadar = {
     priority:()=>sniper?.active()===true,
     armed:()=>sniper?.armed()===true,
+    gems:()=>sniper?.gems()===true,
+    orderCurrency:()=>sniper?.orderCurrency(),
     itemTask:ids=>gems?.next(ids,Date.now()),
     observe(rows,timing) {
       try{sniper?.observe(rows,timing);}catch{notice('Não foi possível analisar o PvP.');}

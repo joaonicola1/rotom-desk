@@ -54,8 +54,11 @@ globalThis.__FeiraLabMarketProtocol = (() => {
 
   function matchesResponse(task, response) {
     if (!validTask(task) || !response || typeof response !== 'object') return false;
-    if (task.kind === 'pokemon-page') return response.aba === 'vitrine'
-      && Number(response.pagina) === Number(task.page);
+    if (task.kind === 'pokemon-page') {
+      const unit = currencyLabel(response.moeda ?? response.moedaId);
+      return response.aba === 'vitrine' && Number(response.pagina) === Number(task.page)
+        && (!['Coins', 'Gemas'].includes(unit) || unit === currencyLabel(task.currency));
+    }
     if (task.kind === 'items-catalog') return response.aba === 'itens' && response.resumo
       && typeof response.resumo === 'object' && !Array.isArray(response.resumo);
     if (task.kind === 'history-page') return response.aba === 'historicoGlobal'
@@ -107,7 +110,7 @@ globalThis.__FeiraLabMarketProtocol = (() => {
       : forcedKind === 'pokemon' ? 'pokemon'
         : row.tipo === 'pokemon' || row.ficha ? 'pokemon' : 'item';
     if (!id || price === null) return null;
-    const currency = currencyLabel(row.moeda ?? fallbackCurrency);
+    const currency = currencyLabel(row.moeda ?? row.moedaId ?? fallbackCurrency);
     const out = {
       listingId: id, kind, currency, price,
       quantity: positive(row.qtd ?? row.quantidade) ?? 1,
@@ -116,7 +119,9 @@ globalThis.__FeiraLabMarketProtocol = (() => {
       observedState: text(row.estado, 20) ?? (kind === 'pokemon' ? 'aberto' : 'desconhecido'),
       stateExplicit: typeof row.estado === 'string' && Boolean(row.estado.trim()),
     };
+    if (row.meu === true || row.proprio === true) out.own = true;
     if (kind === 'pokemon') {
+      if (row.leilao || row.ficha?.leilao) out.auction = true;
       const ficha = row.ficha && typeof row.ficha === 'object' ? row.ficha : {};
       const ivs = safeIVs(ficha.ivs);
       const directIv = integer(ficha.iv ?? ficha.ivTotal);
@@ -170,7 +175,6 @@ globalThis.__FeiraLabMarketProtocol = (() => {
           && positive(ficha.potencia) && ivTotal !== null && note !== null && quality !== null),
       };
     } else {
-      if (row.meu === true || row.proprio === true) out.own = true;
       out.itemId = positive(row.itemId) ?? null;
       out.itemName = text(row.ficha?.nome ?? row.nome, 100);
       out.category = /^[a-z0-9_-]{1,40}$/i.test(String(row.categoria ?? '')) ? row.categoria : null;
