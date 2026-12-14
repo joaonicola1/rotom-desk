@@ -221,6 +221,8 @@ Na primeira atualização para a versão 1.1.1, o painel recupera a coleta de ve
 
 Para iniciar a leitura, marque **Coleta global de anúncios** e **Vendas de Pokémon e itens**. Mantenha a sessão conectada com a Comunidade e a tabela de preços fechadas. A barra pode ficar recolhida. As consultas são intercaladas, por isso as duas categorias não aparecem necessariamente ao mesmo tempo.
 
+Se aparecer **aguardando intervalo**, o radar vai consultar a mesma página de novo. Ele respeita pelo menos sete segundos entre consultas. Uma leitura repetida não renova a autorização de compra. Se você pausar a coleta durante a gravação, a resposta pendente não será enviada ao sniper.
+
 - **Exportar vendas** inclui negócios da tabela pública em Coins e Gemas. Leia a coluna `moeda` junto com `preco_total` e `preco_unitario`. Passe o mouse no nome de uma venda recente para ver o valor total e a data.
 - **Anúncios e log** inclui observações e eventos de simulação. Não é uma lista de negócios fechados.
 - Ocultar a ferramenta no popup mantém o trabalho em segundo plano. Para parar a coleta, desmarque os controles na aba Coleta. Para pausar novas entradas virtuais, use Ajustes.
