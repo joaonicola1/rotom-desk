@@ -16,12 +16,25 @@
   const KEEP_MS = 7 * 86400000;
   const MAX_BYTES = 50 * 1024 * 1024;
   const api = chrome.storage.local;
-  const get = keys => new Promise(resolve => api.get(keys, resolve));
-  const set = data => new Promise((resolve, reject) => api.set(data, () => {
-    const e = chrome.runtime.lastError; e ? reject(Error(e.message)) : resolve();
-  }));
-  const remove = keys => new Promise(resolve => api.remove(keys, resolve));
-  const bytesInUse = () => new Promise(resolve => api.getBytesInUse(null, value => resolve(Number(value) || 0)));
+  // A missing callback must not leave the queue waiting indefinitely. A late
+  // callback can settle only its own promise, never a later market request.
+  function local(method, arg) {
+    return new Promise((resolve, reject) => {
+      const deadline = setTimeout(() => reject(Error('Tempo esgotado ao acessar o cache.')), 30000);
+      try {
+        api[method](arg, value => {
+          clearTimeout(deadline);
+          const error = chrome.runtime.lastError;
+          if (error) reject(Error(error.message));
+          else resolve(value);
+        });
+      } catch (error) { clearTimeout(deadline); reject(error); }
+    });
+  }
+  const get = keys => local('get', keys);
+  const set = data => local('set', data);
+  const remove = keys => local('remove', keys);
+  const bytesInUse = async () => Number(await local('getBytesInUse', null)) || 0;
   const emit = (name, payload) => window.dispatchEvent(new CustomEvent(`feira-lab:collector-${name}`, { detail: payload }));
   const post = (name, payload) => window.dispatchEvent(new CustomEvent(`feira-lab:${name}`, { detail: JSON.stringify(payload) }));
   const stats = {
@@ -34,11 +47,11 @@
     lastSuccessAt: null, enabled: false, typeCursor: 0, started: { pokemon: false, item: false },
     recheckNext: { pokemon: false, item: false } };
   let task = null, timer = 0, failures = 0, busy = false, apiReady = false, itemQueue = [], idsSet = new Set();
-  let enabled = false, modalWasOpen = false;
+  let enabled = false, modalWasOpen = false, saving = false, revision = 0;
 
   const rotateSniper = Scheduler.sniperRotation();
-  let initialLoad = null, requestedAt = null;
-  let responsesSincePrune = 0, lastPruneAt = 0;
+  let initialLoad = null, initialized = false, requestedAt = null;
+  let responsesSincePrune = 0, lastPruneAt = 0, nextExpiryAt = 0;
 
   function publish() { stats.history = historySummary(); emit('status', { ...stats }); }
   function updatePageStats() {
@@ -58,7 +71,16 @@
   }
   function setState(state, detail = '') { stats.state = state; stats.detail = detail; publish(); }
   function schedule(delay = MIN_MS) {
-    clearTimeout(timer); timer = setTimeout(runNext, Math.max(MIN_MS, delay));
+    // While waiting for the bridge the timer belongs to the request deadline.
+    if (!initialized || !enabled || busy) return;
+    clearTimeout(timer);
+    const current = revision;
+    timer = setTimeout(() => runNext().catch(error => {
+      if (current !== revision || !enabled || busy) return;
+      stats.errors++;
+      setState('pausada: gravação', error.message);
+      schedule(30000);
+    }), Math.max(MIN_MS, delay));
   }
   function taskKey(t) { return t.kind === 'pokemon-page' ? `${t.currency}:${t.page}` : t.kind === 'item-page' ? `item:${t.itemId}:${t.currency}` : t.kind === 'history-page' ? `history:${t.currency}:${t.type}:${t.page}:${t.seq}` : t.kind; }
   function taskLabel(t) { return t.kind === 'pokemon-page' ? `Pokémon ${t.currency}, página ${t.page + 1}` : t.kind === 'history-page' ? `Vendas ${t.type} · ${Protocol.currencyLabel(t.currency)}, página ${t.page + 1}` : t.kind === 'items-catalog' ? 'Catálogo de itens' : `Item ${t.itemId} ${t.currency}`; }
@@ -240,37 +262,44 @@
       index.cursor = task;
       await saveIndex();
     }
+    initialized = true;
     if (enabled) { setState('aguardando conexão'); schedule(MIN_MS); }
   }
 
   async function pruneIndex() {
-    const cutoff = Date.now() - KEEP_MS;
-    const keys = index.ids.map(id => RECORD_PREFIX + id);
-    const expiredIds = new Set();
-    for (let at = 0; at < keys.length; at += 250) {
-      const got = await get(keys.slice(at, at + 250));
-      const expired = [];
-      const normalizedRecords = {};
-      for (const [key, value] of Object.entries(got)) if (!value
-        || (Number.isFinite(Number(value.lastSeenAt)) && Number(value.lastSeenAt) > 0 && Number(value.lastSeenAt) < cutoff)) {
-        expired.push(key); expiredIds.add(key.slice(RECORD_PREFIX.length));
-      } else {
+    const now = Date.now(), cutoff = now - KEEP_MS;
+    // Sightings can only extend a record's lifetime. New rows live a full week.
+    // Avoid rereading the catalog every 50 pages when nothing can have expired.
+    if (now < nextExpiryAt) {
+      lastPruneAt = now; responsesSincePrune = 0;
+      return;
+    }
+    let earliest = now + KEEP_MS;
+    const expiredIds = new Set(), species = {};
+    for (let at = 0; at < index.ids.length; at += 1000) {
+      const keys = index.ids.slice(at, at + 1000).map(id => RECORD_PREFIX + id);
+      const got = await get(keys);
+      const expired = [], normalizedRecords = {};
+      for (const [key, value] of Object.entries(got)) {
+        const seen = Number(value?.lastSeenAt);
+        if (!value || (seen > 0 && seen < cutoff)) {
+          expired.push(key); expiredIds.add(key.slice(RECORD_PREFIX.length));
+          continue;
+        }
+        if (seen > 0) earliest = Math.min(earliest, seen + KEEP_MS);
         const normalized = Protocol.normalizeStoredItemRecord(value);
         if (normalized !== value) normalizedRecords[key] = normalized;
+        if (normalized?.kind === 'pokemon') {
+          const name = normalized.pokemon?.species || normalized.species
+            || (normalized.pokemon?.speciesId ? `#${normalized.pokemon.speciesId}` : null);
+          if (name) species[name] = true;
+        }
       }
       if (expired.length) await remove(expired);
       if (Object.keys(normalizedRecords).length) await set(normalizedRecords);
     }
     if (expiredIds.size) index.ids = index.ids.filter(id => !expiredIds.has(String(id)));
-    const species = {};
-    const remainKeys = index.ids.map(id => RECORD_PREFIX + id);
-    for (let at = 0; at < remainKeys.length; at += 250) {
-      const got = await get(remainKeys.slice(at, at + 250));
-      for (const value of Object.values(got)) if (value?.kind === 'pokemon') {
-        const key = value.pokemon?.species || value.species || (value.pokemon?.speciesId ? `#${value.pokemon.speciesId}` : null);
-        if (key) species[key] = true;
-      }
-    }
+    nextExpiryAt = earliest;
     index.species = species; idsSet = new Set(index.ids.map(String));
     stats.ids = index.ids.length; stats.species = Object.keys(species).length;
     lastPruneAt = Date.now(); responsesSincePrune = 0;
@@ -439,27 +468,30 @@
       if (rec.lastPrice !== undefined && recPrice !== rec.lastPrice && rec.priceChanges.length < 100) rec.priceChanges.push({ at: now, from: rec.lastPrice, to: recPrice });
       Object.assign(rec, line, { lastPrice: recPrice, lastSeenAt: now, seenCount: rec.seenCount + 1, source: 'consulta pública de mercado', lastTask: taskKey(taskInfo) });
       batch[key] = rec;
-      if (!idsSet.has(id)) { index.ids.push(id); idsSet.add(id); }
-      if (line.kind === 'pokemon') {
-        const speciesKey = line.pokemon?.species || (line.pokemon?.speciesId ? `#${line.pokemon.speciesId}` : null);
-        if (speciesKey) index.species[speciesKey] = true;
-      }
     }
     if (Object.keys(batch).length) {
       const bytes = new Blob([JSON.stringify(batch)]).size;
       if (bytes > MAX_BYTES || await bytesInUse() + bytes > MAX_BYTES) throw Error('Armazenamento local ultrapassou o limite de segurança de 50 MB; exporte o CSV e limpe dados antigos para retomar.');
       await set(batch);
     }
+    for (const line of Object.values(batch)) {
+      const id = String(line.listingId);
+      if (!idsSet.has(id)) { index.ids.push(id); idsSet.add(id); }
+      if (line.kind === 'pokemon') {
+        const speciesKey = line.pokemon?.species || (line.pokemon?.speciesId ? `#${line.pokemon.speciesId}` : null);
+        if (speciesKey) index.species[speciesKey] = true;
+      }
+    }
     await saveIndex();
     stats.ids = index.ids.length; stats.species = Object.keys(index.species).length;
     stats.lastSuccessAt = now; index.lastSuccessAt = now;
     stats.pages = Object.values(index.pages).reduce((sum, p) => sum + (p.completed || 0), 0);
     responsesSincePrune++;
-    if (responsesSincePrune >= 50 || now - lastPruneAt >= 6 * 60 * 60 * 1000) await pruneIndex();
   }
 
   async function runNext() {
     if (!enabled || busy) return;
+    if (saving) { schedule(); return; }
     if (task?.kind === 'history-page' && !history.enabled) {
       restoreHistoryCursor(task); await set({ [HISTORY_INDEX_KEY]: history });
       task = task.resumeTask || firstTask(); index.cursor = task; await saveIndex(); schedule(MIN_MS); return;
@@ -486,7 +518,6 @@
     if (!task) task = firstTask();
     busy = true; stats.current = taskLabel(task); setState('consultando');
     requestedAt = performance.now();
-    post('global-task', task);
     clearTimeout(timer);
     timer = setTimeout(() => {
       if (!busy) return;
@@ -504,19 +535,28 @@
       const backoff = Math.min(MAX_BACKOFF, Math.max(15000, MIN_MS * (2 ** Math.min(failures, 5))));
       setState('sem resposta; backoff', `Sem resposta de ${taskLabel(task)}; nova tentativa em ${Math.round(backoff / 1000)} s.`); schedule(backoff);
     }, 27000);
+    // dispatchEvent can synchronously signal a cooldown or a connection error.
+    // Its handler must have the last word about the next wake-up.
+    post('global-task', task);
   }
 
   window.addEventListener('feira-lab:bridge-status', event => {
     let value; try { value = JSON.parse(event.detail); } catch { return; }
     if (value.state === 'ready') { apiReady = true; if (enabled && !busy) schedule(MIN_MS); }
-    if (['disconnected', 'error'].includes(value.state)) { apiReady = false; busy = false; clearTimeout(timer); if (enabled) { failures++; setState('pausada: conexão', 'Socket do jogo desconectado/erro; aguardando reconexão.'); schedule(15000); } }
-    if (value.state === 'rate-limited' && enabled) { busy = false; schedule(value.retryInMs || MIN_MS); }
+    if (['disconnected', 'error'].includes(value.state)) { revision++; apiReady = false; busy = false; clearTimeout(timer); if (enabled) { failures++; setState('pausada: conexão', 'Socket do jogo desconectado/erro; aguardando reconexão.'); schedule(15000); } }
+    if (value.state === 'rate-limited' && enabled && busy) {
+      busy = false;
+      const delay = Number.isFinite(value.retryInMs) ? Math.max(MIN_MS, value.retryInMs) : MIN_MS;
+      setState('aguardando intervalo', `Nova consulta em ${Math.ceil(delay / 1000)} s.`);
+      schedule(delay);
+    }
   });
   window.addEventListener('feira-lab:market-timeout', () => { /* The single-flight timeout above applies backoff. */ });
   window.addEventListener('feira-lab:market-result', async event => {
     let result; try { result = JSON.parse(event.detail); } catch { return; }
     if (!enabled || !busy || !task || taskKey(result.task) !== taskKey(task)) return;
-    clearTimeout(timer); busy = false; failures = 0;
+    clearTimeout(timer); busy = false; saving = true;
+    const current = revision;
     try {
       const data = result.data;
       const timing = { page: task.page, requestedAt, receivedAt: performance.now() };
@@ -529,6 +569,8 @@
           data.type!==task.type || data.currency!==Protocol.currencyLabel(task.currency)))throw Error('Página de vendas divergente.');
       if (data.kind === 'history-page') await storeSales(data);
       else await storeRows(data, task);
+      // A response being saved when the user pauses must not reach the sniper.
+      if (current !== revision || !enabled) return;
       if (data.kind === 'pokemon-page' || data.kind === 'item-page')
         globalThis.RotomRadar?.observe(data.lines || [], { ...timing, itemId: data.itemId, currency: data.currency });
       if ((data.kind === 'pokemon-page' || data.kind === 'item-page') && data.currency === 'Coins')
@@ -550,9 +592,14 @@
       }
       index.cursor = task;
       await saveIndex();
+      if (current !== revision || !enabled) return;
+      if (responsesSincePrune >= 50 || Date.now() - lastPruneAt >= 6 * 60 * 60 * 1000) await pruneIndex();
+      if (current !== revision || !enabled) return;
+      failures = 0;
       setState(`ativa · ${taskLabel(task)}`, `${stats.ids} anúncios únicos · ${stats.species} espécies · ${stats.pages} páginas percorridas; nenhum sumiço conta como venda.`);
       schedule(MIN_MS);
     } catch (error) {
+      if (current !== revision || !enabled) return;
       stats.errors++;
       const message = String(error?.message || 'Falha de gravação');
       if (task?.kind === 'history-page') {
@@ -578,30 +625,35 @@
         const backoff = Math.min(MAX_BACKOFF, 30000 * (2 ** Math.min(failures++, 4)));
         setState('pausada: gravação', message); schedule(backoff);
       }
+    } finally {
+      saving = false;
     }
   });
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local' || !changes['feiraLab:config']) return;
     if (changes['feiraLab:config'].newValue?.enabled === false) {
-      enabled = false; stats.enabled = false; busy = false; clearTimeout(timer);
+      revision++; enabled = false; stats.enabled = false; busy = false; clearTimeout(timer);
       setState('desligada pelo controle da extensão');
     } else {
+      const current = revision;
       void get(PREF_KEY).then(saved => {
+        if (current !== revision) return;
         enabled = saved[PREF_KEY] === true; stats.enabled = enabled;
-        if (enabled) { setState('retomando coleta'); schedule(MIN_MS); }
+        if (enabled && !busy && !saving) { setState('retomando coleta'); schedule(MIN_MS); }
         publish();
-      });
+      }).catch(() => { if (current === revision) { stats.errors++; publish(); } });
     }
   });
 
   async function toggle(value) {
     if (initialLoad) await initialLoad;
     enabled = Boolean(value); stats.enabled = enabled;
+    if (!enabled) { revision++; clearTimeout(timer); busy = false; }
     try { await set({ [PREF_KEY]: enabled, [OLD_PREF_KEY]: false }); }
     catch { enabled = false; stats.enabled = false; setState('pausada: armazenamento local'); return; }
     if (enabled) { task ||= firstTask(); setState('ligada; aguardando leitura'); schedule(MIN_MS); }
-    else { clearTimeout(timer); busy = false; setState('desligada'); }
+    else setState('desligada');
   }
   async function toggleHistory(value) {
     if (initialLoad) await initialLoad;
@@ -635,6 +687,6 @@
     }
     return rows.sort((a,b) => a.at - b.at);
   }
-  globalThis.__FeiraLabGlobalCollector = { toggle, toggleHistory, status: () => ({ ...stats, history: historySummary() }), exportRows, exportHistoryRows, pause: reason => { setState('pausada', reason); clearTimeout(timer); busy = false; } };
+  globalThis.__FeiraLabGlobalCollector = { toggle, toggleHistory, status: () => ({ ...stats, history: historySummary() }), exportRows, exportHistoryRows, pause: reason => { revision++; setState('pausada', reason); clearTimeout(timer); busy = false; } };
   initialLoad = load().catch(() => { stats.errors++; setState('pausada: armazenamento'); });
 })();
