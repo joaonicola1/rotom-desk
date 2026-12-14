@@ -14,6 +14,18 @@ globalThis.RotomSniper=(()=>{
     let message='',lastPage=0,seen=0,leads=[],lastDraw='',paused=false;
     let lastAuto={},since=Date.now(),lastBadge='',filterWarning='';
     const recent=new Map(),tried=new Set();
+    let alerts=[],others=[],alertError=false;
+    function logAlerts(rows,manual){
+      if(!rows.length)return;
+      const name=nick,key=S.alertsKey(name);
+      const write=async()=>{
+        const old=(await db.get(key))[key];
+        await db.set({[key]:S.alerts(old,rows,manual)});
+      };
+      (navigator.locks?navigator.locks.request(key,write):write()).catch(()=>{
+        if(name===nick)alertError=true;
+      });
+    }
     const history=RotomSniperHistory.create(db,()=>draw());
     let wakeTimer=0,manualPages=0,watchClose;
     const meters={};
@@ -26,8 +38,8 @@ globalThis.RotomSniper=(()=>{
     RotomBuyer.prioritize(account=>account===nick&&!offline&&!document.hidden&&active()&&queue().priority);
     const env=()=>({nick:B.account(),level:D.trainer(),balance:B.balance('Coins'),gems:B.balance('Gemas'),now:Date.now(),find,matrix,estimate});
     const watching=()=>cfg?.enabled&&cfg.nick===B.account();
-    const featured=()=>leads.find(h=>h.currency===orderCurrency())||leads[0];
-    const highlight=()=>watching()&&(leads.length&&active()?'⚡ '+featured().name:health()?.short||(S.armed(cfg)?'Sniper · 1x':''));
+    const featured=()=>leads.find(h=>h.currency===orderCurrency())||leads[0]||others[0];
+    const highlight=()=>watching()&&(featured()&&active()?'⚡ '+featured().name:health()?.short||(S.armed(cfg)?'Sniper · 1x':''));
     const label=()=>!watching()?'':[
       health()?.short,S.armed(cfg)?'1 compra · até '+orderLimit():'Só avisos',featured()?.name
     ].filter(Boolean).join(' · ');
@@ -39,16 +51,17 @@ globalThis.RotomSniper=(()=>{
       watchClose?.disconnect();watchClose=null;
       history.clear('Autorização ou sessão alterada.');
       for(const unit of ['Coins','Gemas'])meters[unit]=S.meter();
-      recent.clear();tried.clear();leads=[];lastPage=0;seen=0;message='';draft=null;lastDraw='';
+      recent.clear();tried.clear();leads=[];others=[];lastPage=0;seen=0;message='';draft=null;lastDraw='';
     }
     async function sync(){
       const name=B.account(),e=++epoch;
-      nick=name;cfg=null;loading=true;reset();history.load(name,[]);draw(true);
+      nick=name;cfg=null;alerts=[];alertError=false;loading=true;reset();history.load(name,[]);draw(true);
       try{
         if(!name)return;
-        const key=S.key(name),hkey=S.historyKey(name),saved=await db.get([key,hkey]),data=saved[key];
+        const key=S.key(name),hkey=S.historyKey(name),akey=S.alertsKey(name),saved=await db.get([key,hkey,akey]),data=saved[key];
         if(!contextOK(e,name))return;
         history.load(name,saved[hkey]);
+        alerts=S.alerts(saved[akey],[],false);
         if(S.valid(data,name,find))cfg=data;
         else if(data)message='Configuração inválida. Releia a formação.';
       }catch{if(epoch===e)message='Falha ao ler a autorização. Compras bloqueadas.';}
@@ -74,7 +87,16 @@ globalThis.RotomSniper=(()=>{
     function analyze(timing){
       const state=env();
       for(const [id,row] of recent)if(state.now-row.at>=S.lifetime){recent.delete(id);tried.delete(id);}
-      leads=active()?[...recent.values()].map(row=>S.score(cfg,row,state)).filter(Boolean).sort(S.rank):[];
+      leads=[];others=[];
+      if(active())for(const row of recent.values()){
+        const lead=S.score(cfg,row,state);
+        if(lead)leads.push(lead);
+        else{
+          const other=S.alternative(cfg,row,state);
+          if(other)others.push(other);
+        }
+      }
+      leads.sort(S.rank);others.sort(S.rank);
       if(S.armed(cfg))history.track(leads.filter(h=>h.currency===orderCurrency()&&!tried.has(h.listingId)&&
         (!cfg.order.listing||cfg.order.listing===h.listingId)),timing,state.now);
       clearTimeout(wakeTimer);
@@ -91,9 +113,12 @@ globalThis.RotomSniper=(()=>{
       for(const r of cards)recent.set(r.listingId,{...r,at:lastPage});
       if(timing?.manual)manualPages++;
       analyze(timing);
+      const fresh=[...leads,...others].filter(h=>h.at===lastPage);
+      logAlerts(fresh.filter(h=>h.advisory||h.currency!==orderCurrency()||
+        (cfg.order?.listing&&h.listingId!==cfg.order.listing)),!!timing?.manual);
       for(const unit of new Set(cards.map(r=>r.currency))){
         if(!timing?.manual)lastAuto[unit]=lastPage;
-        meters[unit].record(timing,performance.now(),leads.filter(h=>h.currency===unit&&h.at===lastPage),Date.now());
+        meters[unit].record(timing,performance.now(),fresh.filter(h=>h.currency===unit),Date.now());
       }
       draw();onBadge();void attempt();
     }
@@ -223,7 +248,7 @@ globalThis.RotomSniper=(()=>{
       if(B.account()!==nick){void sync();return;}
       if(!active()&&cfg?.enabled){
         lastAuto={};since=Date.now();
-        history.clear('Coleta pausada.');recent.clear();leads=[];
+        history.clear('Coleta pausada.');recent.clear();leads=[];others=[];
       }
       if(active()){
         analyze();
@@ -235,6 +260,8 @@ globalThis.RotomSniper=(()=>{
     }
     chrome.storage.onChanged.addListener((changes,area)=>{
       if(area!=='local'||!nick)return;
+      const updates=changes[S.alertsKey(nick)];
+      if(updates){alerts=S.alerts(updates.newValue,[],false);draw();}
       const changed=changes[S.key(nick)];
       if(changed&&!loading){
         // The local commit can be delivered before the storage promise.
@@ -249,7 +276,7 @@ globalThis.RotomSniper=(()=>{
         if(['connecting','error','disconnected'].includes(s))offline=true;
         if(s==='ready'&&offline){offline=false;since=Date.now();}
       }catch{offline=true;}
-      if(offline){lastAuto={};history.clear('Conexão interrompida.');recent.clear();leads=[];}
+      if(offline){lastAuto={};history.clear('Conexão interrompida.');recent.clear();leads=[];others=[];}
       draw();onBadge();
     });
     document.addEventListener('visibilitychange',tick);
@@ -304,7 +331,7 @@ globalThis.RotomSniper=(()=>{
         <div class="screen"><div class="sn-line"><strong id="sn-mode"></strong><strong>${team.length?'⚔ '+fmt(S.total(team)):''}</strong></div>
         <small id="sn-status"></small>
         ${on?`<dl class="sn-filters">
-          <dt>Vagas</dt><dd>${cfg.team.filter(t=>cfg.slots.includes(t.id)).map(t=>esc(t.name)).join(' ou ')}</dd>
+          <dt>Prioridade</dt><dd>${cfg.team.filter(t=>cfg.slots.includes(t.id)).map(t=>esc(t.name)).join(' ou ')}</dd>
           <dt>Ganho mínimo</dt><dd>+${cfg.gain}% no time</dd>
           <dt>Preço máximo</dt><dd>${money(cfg.limit)}${cfg.gemLimit?'<br>'+money(cfg.gemLimit,'Gemas'):''}</dd>
           <dt>Cobertura</dt><dd>Ataque 18/18<span class="sn-divider"> · </span><span class="sn-defense">Defesa 18/18</span></dd>
@@ -316,7 +343,7 @@ globalThis.RotomSniper=(()=>{
         <details id="sn-setup" ${!on||draft?'open':''}><summary>${on?'Formação e filtros':'Configurar com a equipe de PvP'}</summary>
         <small>Lê apenas o tabuleiro. Não troca nem vende titulares.</small>
         <div class="sn-stack"><button id="sn-read">${team.length?'Atualizar equipe do PvP':'Ler equipe do PvP'}</button></div>
-        ${team.length?`<b>Quais vagas comparar?</b>
+        ${team.length?`<b>Quais vagas podem receber uma compra?</b><small>As cinco vagas geram avisos. Só as marcadas podem usar uma autorização.</small>
         <div id="sn-slots">${team.map(t=>`<label class="sn-check"><input type="checkbox" value="${t.id}" ${selected.includes(t.id)?'checked':''}>
           ${esc(t.name)} · ${fmt(t.level)} <b>⚔ ${fmt(t.pvp)}</b></label>`).join('')}</div>
         <div class="fields"><label>Até (Coins)<input id="sn-cap" type="number" min="1" step="1" value="${cfg?.limit??35000000}"></label>
@@ -329,6 +356,9 @@ globalThis.RotomSniper=(()=>{
         </details>
         <div id="sn-list"></div>
         ${on&&openUpgrades?'<button id="sn-review">Ver descartes no radar</button>':''}
+        <details id="sn-past"><summary>Avisos sem compra</summary>
+        <small>Últimos 40 alertas sem autorização aplicável. Depois de 2 min, confira a oferta no RMT. Uma leitura antiga não significa venda.</small>
+        <div id="sn-alerts"></div></details>
         <details><summary>Histórico de oportunidades</summary>
         <small>Últimas 20 com autorização. Enviada indica o clique de confirmação. Veja o resultado no histórico de compras do RMT.</small>
         <div id="sn-history"></div></details>
@@ -373,7 +403,15 @@ globalThis.RotomSniper=(()=>{
       }
       if(!$('mode'))return;
       history.draw($('history'));
-      $('msg').textContent=[message,filterWarning].filter(Boolean).join(' ');
+      if($('past').open||rebuild){
+        const past=alerts.map(a=>`<article class="sn-tile">
+          <b>${esc(a.name)} · ${money(a.price,a.currency)}</b>
+          <small>Nv. ${fmt(a.level)} · +${pct(a)} por ${esc(a.slot)}${a.advisory?' · vaga extra':''}</small>
+          <small>${new Date(a.at).toLocaleString('pt-BR')} · #${esc(a.listingId)} · ${a.manual?'Manual':'Coletor'} · ${Date.now()-a.at>=S.lifetime?'Reconfirmar':'Recente'}</small></article>`).join('');
+        const html=past||'<small>Nenhum aviso registrado.</small>';
+        if($('alerts').innerHTML!==html)$('alerts').innerHTML=html;
+      }
+      $('msg').textContent=[message,filterWarning,alertError?'Erro ao registrar avisos locais.':''].filter(Boolean).join(' ');
       $('read').disabled=loading||working||!nick;
       const state=health();
       $('mode').textContent=loading?'Salvando…':!cfg?.enabled?'Desligado':!active()?state?.short||'Pausado':
@@ -382,12 +420,13 @@ globalThis.RotomSniper=(()=>{
       $('status').textContent=!cfg?.enabled?'Comece pela formação em uso.':[
         state?.short==='RMT manual'?'RMT manual · '+pages:null,state?.detail,
         ...S.units(cfg).filter(u=>lastAuto[u]).map(u=>u+' às '+stamp(lastAuto[u])),
-        lastPage?fmt(seen)+' leituras · '+leads.length+(leads.length===1?' compatível':' compatíveis'):null
+        lastPage?fmt(seen)+' leituras · '+(leads.length+others.length)+(leads.length+others.length===1?' compatível':' compatíveis'):null
       ].filter(Boolean).join(' · ');
-      const cards=active()?S.units(cfg).flatMap(unit=>leads.filter(h=>h.currency===unit).slice(0,5)).map(h=>{
+      const cards=active()?S.units(cfg).flatMap(unit=>[...leads,...others].filter(h=>h.currency===unit).sort(S.rank).slice(0,5)).map(h=>{
         const seconds=Math.max(0,Math.ceil(((h.retainedUntil||0)-Date.now())/1000));
         return `<article class="sn-tile"><div class="sn-line"><strong>${esc(h.name)} · P${h.pokemon.power}</strong><b class="sn-tag">+${pct(h)}</b></div>
         <small>Nv. ${fmt(h.pokemon.level)} · IV ${h.pokemon.ivTotal} · ${money(h.price,h.currency)}</small>
+        ${h.advisory?'<small class="sn-tag">Vaga extra · só aviso</small>':''}
         <small>Vaga de ${esc(h.out.name)} · alcance ${h.oldReach} → ${h.reach}</small>
         <small>Time ⚔ ${fmt(h.base)} → ${fmt(h.base+h.delta)} · ${h.currency==='Gemas'?fmt(h.delta/h.price)+' pontos por Gema':fmt(h.price/h.delta)+' Coins por ponto'}</small>
         <small>${tried.has(h.listingId)?'Não confirmado':seconds?'Retido · '+seconds+' s':'Visto às '+stamp(h.at)} · #${h.listingId}</small></article>`;

@@ -26,11 +26,12 @@ globalThis.RotomSniperCore=(()=>{
     if(!lastAuto)return {short:'Iniciando',detail:'Aguardando a primeira leitura automática de Pokémon em '+currency+'.'};
     return null;
   }
+  const alertsKey=nick=>'rotom:sniper:alerts:v1:'+encodeURIComponent(nick);
   const opportunity=h=>[h.currency,h.listingId,h.price,h.retainedUntil||0].join('|');
   function queue(leads,order,tried,now){
     let ready=null,wake=Infinity,priority=false;
     if(order)for(const h of leads){
-      if(h.currency!==unitOf(order)||tried.has(h.listingId)||order.listing&&order.listing!==h.listingId)continue;
+      if(h.advisory||h.currency!==unitOf(order)||tried.has(h.listingId)||order.listing&&order.listing!==h.listingId)continue;
       // A retained offer may be prepared, never submitted from this clock.
       if(h.observedState!=='aberto'&&!(h.retainedUntil&&['retido','retencao'].includes(G.normalize(h.observedState))))continue;
       const left=(h.retainedUntil||0)-now;
@@ -85,7 +86,7 @@ globalThis.RotomSniperCore=(()=>{
       (a.listing===null||id(a.listing)));
   }
   function consume(c,token,hit,at){
-    if(!armed(c)||c.order.token!==token||hit.currency!==unitOf(c.order)||
+    if(!armed(c)||hit.advisory||!c.slots.includes(hit.out?.id)||c.order.token!==token||hit.currency!==unitOf(c.order)||
        !pos(hit.price)||hit.price>cap(c,hit.currency)||!id(hit.listingId)||
        (c.order.listing!==null&&c.order.listing!==hit.listingId))return null;
     return {...c,order:null,receipt:{at,name:hit.name,currency:hit.currency,price:hit.price,listingId:hit.listingId}};
@@ -140,6 +141,27 @@ globalThis.RotomSniperCore=(()=>{
     if(!pos(r?.at)||env.now-r.at>=lifetime)return null;
     return compare(c,r,env,false)?.sort(rank)[0]??null;
   }
+  // Never expand a purchase scope. Evaluate unselected slots separately.
+  function alternative(c,row,env){
+    if(!valid(c,env.nick,env.find)||c.slots.length===5)return null;
+    const slots=c.team.map(t=>t.id).filter(id=>!c.slots.includes(id));
+    const hit=score({...c,slots,order:null},row,env);
+    return hit?{...hit,advisory:true}:null;
+  }
+  function alerts(previous,hits,manual){
+    const rows=new Map();
+    for(const h of hits){
+      const {listingId,currency,price,name,base,delta,at}=h;
+      rows.set(opportunity(h),{listingId,currency,price,name,base,delta,at,manual,
+        retainedUntil:h.retainedUntil||null,slot:h.out.name,level:h.pokemon.level,advisory:!!h.advisory});
+    }
+    if(Array.isArray(previous))for(const h of previous){
+      if(!h||!id(h.listingId)||!pos(h.at))continue;
+      const k=opportunity(h);
+      if(!rows.has(k)||rows.get(k).at<h.at)rows.set(k,h);
+    }
+    return [...rows.values()].sort((a,b)=>b.at-a.at).slice(0,40);
+  }
   const review=(c,r,env)=>compare(c,r,env,true)??[];
   function matches(hit,row){
     const p=hit.pokemon,q=row?.pokemon;
@@ -176,7 +198,7 @@ globalThis.RotomSniperCore=(()=>{
       gap:percentile(gaps,.5),hits,early,last});
     return {record,report};
   }
-  return {cap,funds,units,unitOf,key,valid,validTeam,signature,total,fingerprint,armed,consume,rank,score,review,matches,lifetime,meter,
+  return {alertsKey,alerts,alternative,cap,funds,units,unitOf,key,valid,validTeam,signature,total,fingerprint,armed,consume,rank,score,review,matches,lifetime,meter,
     historyKey,opportunity,queue,trace,prepareAhead,connection};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.RotomSniperCore;

@@ -30,11 +30,14 @@ globalThis.RotomUpgradeIntel=(()=>{
     const good=[],excluded=[];
     if(!c?.enabled||!S.valid(c,env.nick,find))return {good,excluded};
     const current=G.coverage(c.team.map(t=>find(t.name)),matrix);
-    const cheapestSlot=Math.min(...c.team.filter(t=>c.slots.includes(t.id)).map(t=>t.level));
+    const scope=env.allSlots?{...c,slots:c.team.map(t=>t.id),order:null}:c;
+    const cheapestSlot=Math.min(...c.team.filter(t=>scope.slots.includes(t.id)).map(t=>t.level));
     for(const r of rows){
       if(!Number.isSafeInteger(r?.lastSeenAt)||now-r.lastSeenAt>=U.TTL||U.laterSale(r,sales))continue;
       const row={...r,price:r.lastPrice??r.price,at:r.lastSeenAt};
-      const options=S.review(c,row,env).sort(slotOrder);
+      const options=S.review(scope,row,env).map(hit=>({...hit,advisory:!c.slots.includes(hit.out.id)}))
+        .sort((a,b)=>!a.blocked.length&&!b.blocked.length&&a.advisory!==b.advisory?
+          Number(a.advisory)-Number(b.advisory):slotOrder(a,b));
       if(!options.length)continue;
       const [best,...others]=options;
       // Keep positive alternatives (even below the gain target), and flag

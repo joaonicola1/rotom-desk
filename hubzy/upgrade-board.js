@@ -18,7 +18,7 @@ globalThis.RotomUpgradeBoard=(()=>{
     function scan(rows,sales,profile,env){
       config=profile;context=env;
       if(!profile?.gemLimit)unit='Coins';
-      data=I.analyze(rows,sales,config,{...env,matrix,find,estimate});
+      data=I.analyze(rows,sales,config,{...env,matrix,find,estimate,allSlots:true});
     }
     function select(key){
       if(!host||!Object.hasOwn(labels,key))return;
@@ -97,7 +97,7 @@ globalThis.RotomUpgradeBoard=(()=>{
       return `<article data-up-id="${esc(h.listingId)}">
         <div class="up-row"><strong>${esc(h.name)}</strong><b>${fmt(h.price)} ${h.currency}</b></div>
         <small>${esc(G.traits(h.pokemon))} · ${mins?'há '+fmt(mins)+' min':'agora'}</small>
-        <div class="up-swap">${gain(h)} · no lugar de ${esc(h.out.name)}</div>
+        <div class="up-swap">${gain(h)} · no lugar de ${esc(h.out.name)}${h.advisory?' · só aviso':''}</div>
         <small>Ataque ${h.after.attack.length}/18 · Defesa ${h.after.safe.length}/18 · Alcance ${h.oldReach} → ${h.reach}</small>
         ${why?`<small class="ui-loss">${esc(why)}</small>`:''}
         ${h.minus.length?`<small class="ui-loss">Perde vantagem contra ${esc(h.minus.join(', '))}.</small>`:''}
@@ -121,7 +121,7 @@ globalThis.RotomUpgradeBoard=(()=>{
       if(mode==='farm')return;
       const c=config;
       put('lineup',c?c.team.map(x=>x.name).join(' · '):'Ative os avisos no sniper para comparar a formação do PvP.');
-      put('rules',c?`Até ${fmt(S.cap(c,unit))} ${unit} · +${c.gain}% · ataque e defesa 18/18 · ${c.team.filter(t=>c.slots.includes(t.id)).map(t=>t.name).join(' ou ')}`:'');
+      put('rules',c?`Até ${fmt(S.cap(c,unit))} ${unit} · +${c.gain}% · 18/18 · 5 vagas · prioridade para ${c.team.filter(t=>c.slots.includes(t.id)).map(t=>t.name).join(' ou ')}`:'');
       el('units').hidden=!c?.gemLimit;
       for(const key of S.units(c)){
         el(key).setAttribute('aria-pressed',String(key===unit));

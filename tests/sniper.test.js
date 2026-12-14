@@ -170,3 +170,32 @@ test('a one-shot order never transfers between currencies, even at the same pric
     assert.equal(S.trace(allowed,{},env.now).finish('ok').currency,currency);
   }
 });
+
+test('unselected PvP slots can trigger an alert but cannot enter or consume an order',()=>{
+  const config={...c,slots:['3']};
+  const order={listing:null,token:'once',scope:S.fingerprint(config)};
+  config.order=order;
+  assert.equal(S.score(config,row,env),null);
+  const extra=S.alternative(config,row,env);
+  assert.ok(extra.advisory);
+  assert.equal(extra.out.name,'Charizard');
+  assert.equal(S.queue([extra],order,new Set(),env.now+60000).ready,null);
+  assert.equal(S.consume(config,order.token,extra,env.now),null);
+  assert.equal(S.consume(config,order.token,{...extra,advisory:false},env.now),null);
+  assert.equal(S.alternative(config,row,{...env,now:env.now+S.lifetime}),null);
+  assert.equal(S.alternative(config,row,{...env,nick:'Outro'}),null);
+  const I=require('../hubzy/upgrade-intel');
+  const rows=[{...row,lastSeenAt:env.now}];
+  assert.equal(I.analyze(rows,[],config,env).good.length,0);
+  assert.equal(I.analyze(rows,[],config,{...env,allSlots:true}).good[0].advisory,true);
+});
+test('alert log separates currencies, bounds history and omits seller and checkout data',()=>{
+  const hit={...score(),seller:'PRIVATE',token:'SECRET'};
+  const first=S.alerts([], [hit], true);
+  assert.doesNotMatch(JSON.stringify(first),/PRIVATE|SECRET|individualIVs/);
+  const next=S.alerts(first,[{...hit,at:hit.at+1},{...hit,currency:'Gemas'}],false);
+  assert.equal(next.length,2);assert.equal(next[0].manual,false);
+  const many=S.alerts(next,Array.from({length:50},(_,i)=>({...hit,listingId:String(i+1),at:i+1})),true);
+  assert.equal(many.length,40);assert.equal(many.at(-1).at,13);
+  assert.notEqual(S.alertsKey('a'),S.alertsKey('b'));
+});
