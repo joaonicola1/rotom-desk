@@ -93,7 +93,7 @@ globalThis.RotomValuation=(()=>{
         source:'CSV',unitPrice:p.price,quantity:1,pokemon:{...p,ivTotal:p.iv}}));
     return [...sales,...older];
   }
-  function evaluate(query,sales,offers,now=Date.now()){
+  function evaluate(query,sales,offers,now=Date.now(),{examplesLimit=8,offersLimit=4}={}){
     const q=features(query),name=G.normalize(q.name),mon=q.kind==='pokemon';
     const basic=mon&&(fields.some(k=>!known(q[k]))||!!q.zMove&&!q.tmElemental);
     const matches=r=>name&&r.kind===q.kind&&G.normalize(G.label(r))===name;
@@ -133,7 +133,7 @@ globalThis.RotomValuation=(()=>{
         .sort((a,b)=>(a.lastPrice??a.price)-(b.lastPrice??b.price));
       const count=rows.length,distinct=minutes.size,last=rows[0]?.row.at??null;
       const result={currency,count,distinct,last,archive:rows.filter(x=>x.row.source==='CSV').length,first:rows.at(-1)?.row.at??null,
-        examples:rows.slice(0,8).map(x=>x.row),offers:listings.slice(0,4),competition:listings.length,
+        examples:rows.slice(0,examplesLimit).map(x=>x.row),offers:listings.slice(0,offersLimit),competition:listings.length,
         countDay:rows.filter(r=>now-r.row.at<=DAY).length,
         volumeDay:rows.reduce((n,x)=>n+(now-x.row.at<=DAY?(x.row.quantity||1):0),0),
         volume:rows.reduce((n,x)=>n+(x.row.quantity||1),0),basic,unknown:rows.some(r=>r.unknown),

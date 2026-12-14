@@ -82,7 +82,21 @@ globalThis.RotomBook=(()=>{
       return {...r,since:before?.since||at,priorPrice:before?.currency===r.currency?
         (before.price!==r.price?before.price:before.priorPrice??null):null};
     });
-    return {at,own:{...own,rows},sales};
+    // Preserve actual first-page receipts across refreshes. Equal rows can
+    // represent separate sales in the same second, so count occurrences.
+    const ledger=new Map(),seen=new Map();
+    for(const r of prior?.ledger||[])ledger.set(r.key,r);
+    for(const page of [prior?.sales,sales]){
+      seen.clear();
+      for(const r of page?.rows||[]){
+        const id=JSON.stringify([r.at,r.kind,r.currency,r.name,r.quantity,r.gross]);
+        const index=(seen.get(id)||0)+1;
+        seen.set(id,index);
+        const key=id+'#'+index;
+        ledger.set(key,{...r,key});
+      }
+    }
+    return {at,own:{...own,rows},sales,ledger:[...ledger.values()].sort((a,b)=>b.at-a.at).slice(0,500)};
   }
   const group=r=>[r.kind,r.currency,globalThis.RotomGuide.normalize(r.name||globalThis.RotomGuide.label(r))].join('|');
   function index(offers,sales,book,now){

@@ -83,6 +83,18 @@ O Amador ordena os inscritos por PR mensal e trava o time uma hora antes das lut
 
 A posição é provisória antes de fechar a chave. A simulação distribui as posições por espelhamento em uma chave de eliminação dupla com folgas para os primeiros colocados, cruzamentos invertidos na repescagem e final única. O controle de vitória por partida começa em 50% como hipótese. As probabilidades de chegar à final e conquistar o título são condicionais a esse valor, constante em todas as partidas. Elas não são calibradas pela posição, pelo poder ou pelo aproveitamento do PvP. A chave real e os adversários podem diferir.
 
+### Economia e patrimônio
+
+Em **Guia → Início → Feira em Gemas**, há duas carteiras de teste independentes da Feira original. Com a coleta e o histórico ativos, a extensão consulta os dados locais aproximadamente a cada 90 segundos. Cada carteira pode ser pausada e reiniciada separadamente. A de Gemas começa com 60 e admite até 20 por lote. A de Coins começa com 5 milhões e admite até 1 milhão por lote. Ambas têm três vagas, sem repetir espécie ou item em estoque.
+
+Para entrar na simulação, uma oferta precisa de leitura nos últimos dois minutos, margem de pelo menos 15% sobre o custo, giro e confiança médios ou altos. O alvo usa o quartil inferior das vendas comparáveis e respeita os concorrentes. A simulação supõe que você conseguiu a oferta. Para sair, exige vendas públicas compatíveis a partir de dois minutos depois, pelo alvo ou mais, até cobrir o lote. O resultado usa o alvo. Não há prova de que seu anúncio seria escolhido. Pokémon têm um dia de pensão. A despesa fica em Coins, inclusive na carteira de Gemas. Se passar o dia sem venda, o capital fica preso até reiniciar a carteira. Nenhuma das duas carteiras envia ordens.
+
+Em **Economia e patrimônio**, consulte a cotação de cada ficha lida. São dois cenários alternativos de saldo mais bens a preços brutos medianos. Não some as duas avaliações do mesmo bem. Fichas incompletas, itens sem amostra e restrições de venda limitam os totais. Verifique no jogo se os itens estão vinculados à conta.
+
+Use **Meu mercado → Ler meu RMT** para atualizar anúncios e vendas da primeira página. O Guia avisa se detectar concorrentes abertos mais baratos com leitura recente. O reajuste sugerido se limita à faixa entre o primeiro quartil e a mediana. O prazo estima quanto tempo levaria para absorver os lotes mais baratos e o seu, pelo ritmo das últimas 24 horas. Ele depende da coleta e da estabilidade da demanda.
+
+Em **Vendas reais**, informe o custo do lote na moeda da venda e, para Pokémon, a pensão paga em Coins. Use zero somente se não houve gasto. O lucro desconta esses valores e a comissão estimada do jogo. Lotes pendentes ficam fora do total. Se a aquisição foi em outra moeda, deixe o custo pendente. A extensão não inventa uma taxa de câmbio.
+
 ### Relatório diário
 
 Em **Guia → Início → Relatório diário**, escolha hoje, ontem, a última hora, 8 horas, 24 horas ou um intervalo personalizado dos últimos sete dias. Os horários seguem Brasília. O início entra na consulta, o minuto final fica de fora. O painel atualiza a cada 30 segundos enquanto a simulação está fechada. Use **Atualizar** para refazer a leitura.

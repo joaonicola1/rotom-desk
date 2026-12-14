@@ -77,7 +77,9 @@ const fixture=`<!doctype html><meta charset="utf-8">
   await run('ui("fm-pause").click()');
   // Seed two complete synthetic intervals to check rates and ranking.
   await run(`(()=>{
-    let clock=Date.now(),at=clock-770000;
+    // Backfill a separate hour so crossing a wall-clock hour cannot overwrite
+    // the live fixture's first abate when the test clock moves backwards.
+    let at=Math.floor(Date.now()/3600000)*3600000-770000;
     const date=Date.now;Date.now=()=>at;
     try{
       for(const slug of ['barboach','marshtomp']){
@@ -234,6 +236,22 @@ const fixture=`<!doctype html><meta charset="utf-8">
     d.onclick=()=>window.picks++;
   });
   await until('chrome.storage.local.get("'+bookKey+'").then(v=>v["'+bookKey+'"]?.collection?.rows.length===2)');
+  await run('ui("home").click();ui("go-economy").click()');
+  await until('!!ui("ec-switch")');
+  assert.match(await run('ui("ec-body").textContent'),/60 Gemas/);
+  await run('ui("ec-switch").click()');
+  await until('ui("ec-switch")?.textContent==="Retomar"');
+  for(const width of [320,1280]){
+    await page.setViewportSize({width,height:860});
+    assert.ok(await run('ui("economy").scrollWidth<=ui("economy").clientWidth+1'));
+    await shot('economy-'+width);
+  }
+  await run('ui("economy").querySelector("[data-mode=Coins]").click()');
+  assert.match(await run('ui("ec-body").textContent'),/5\.000\.000 Coins/);
+  await run('ui("economy").querySelector("[data-mode=assets]").click()');
+  assert.match(await run('ui("ec-body").textContent'),/Barboach/);
+  await run('ui("economy").querySelector("[data-mode=sales]").click()');
+  assert.match(await run('ui("ec-body").textContent'),/Lucro apurado/);
   await run('ui("home").click();ui("go-collection").click()');
   await until('ui("cl-list").textContent.includes("Barboach")');
   assert.match(await run('ui("cl-status").textContent'),/PvP/);
