@@ -255,7 +255,9 @@
     if($('info-trade'))set('info-trade','Anúncios, vendas e oportunidades de revenda');
     if(upgrades)set('info-upgrades',upgrades.label()||'Comparar ofertas com a equipe atual');
     if(buyer)set('info-buy',buyer.active()?buyer.label()+' · Ver andamento ou parar':'Reposição contínua ou compra no RMT');
-    set('info-radar',paused?'Avisos pausados':rules.length?rules.filter(r=>!r.paused).length+' alertas ativos':'Shiny, P5, nota e catálogo por moeda');
+    const watching=rules.filter(r=>!r.paused).length;
+    set('info-radar',paused?'Avisos pausados':!rules.length?'Shiny, P5, nota e catálogo por moeda':
+      watching===1?'1 alerta ativo':watching+' alertas ativos');
     set('info-bolas',(weekly?.score!=null?weekly.score+' / '+(weekly.goal??'—')+' espécies':'Simular rota')+
       (weekly?.stock!=null?' · '+fmt(weekly.stock)+' Ultra':'')+(weekly?.practice?' · treino':''));
     set('info-feira',market?(market.enabled?'':'Pausada · ')+'Resultado '+fmt(market.profit)+' Coins · '+market.inventory+' em estoque':'Abrir carteira simulada');

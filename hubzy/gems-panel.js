@@ -85,7 +85,8 @@ globalThis.RotomGemsPanel=(()=>{
       put('summary',problem||(loading?'Lendo ofertas e vendas locais…':!collector.status().enabled?
         'Ative a coleta da Feira.':paused?'Análise pausada.':
         (balance==null?'Saldo indisponível':fmt(balance)+' Gemas disponíveis')+' · '+
-        (market.length===1?'1 item observado':fmt(market.length)+' itens observados')));
+        (market.length===1?'1 item observado':fmt(market.length)+' itens observados')+
+        ' · '+fmt(market.filter(x=>now-x.at<900000).length)+' nos últimos 15 min'));
       put('eligible','Com margem '+hits.length);put('all','Todos '+market.length);
       for(const k of ['eligible','all'])$(k).setAttribute('aria-pressed',String(mode===k));
       $('search').value=search;

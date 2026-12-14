@@ -44,7 +44,7 @@ globalThis.RotomGems=(()=>{
         row.observedState!=='aberto'||!cost?'Oferta incompleta':!valid(balance)?'Sem saldo confirmado':
         cost>balance?'Acima do saldo':!h?'Sem referência suficiente':
         h.confidence==='baixa'?'Baixa confiança':h.liquidity==='baixo'?'Pouco volume':
-        h.profit<=0?'Sem lucro líquido':h.roi*100<min?'Abaixo da meta':'';
+        h.profit<=0?'Sem lucro líquido':h.profit*100<h.cost*min?'Abaixo da meta':'';
       const breakEven=cost?Math.ceil(cost*100/(85*row.quantity)):null;
       market.push({name:row.itemName,unit:price(row),at:row.lastSeenAt,id:row.listingId,
         q:row.quantityKnown?row.quantity:null,cost,why,h,breakEven});
