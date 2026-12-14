@@ -19,7 +19,23 @@ const filters = {
   nivelMin: level.optional(), nivelMax: level.optional(), potencia: z.int().min(1).max(5).optional(),
   notaMin: note.optional(), ivMin: iv.optional(), shiny: z.boolean().optional(), ...paging
 };
+function account({assets, pvp, sniper, farm, tips}, {area}) {
+  const saldo = assets.balances.at(-1) ?? null;
+  if (area === 'patrimonio') return {patrimonio: assets};
+  if (area === 'farm') return {farm};
+  if (area === 'sniper') return {sniper};
+  if (area === 'pvp') return {pvp};
+  return {
+    saldo, pvp: pvp.windows[0] ?? null, pvpEstimado: true, partidasAte: pvp.fetchedAt,
+    ultimaHunt: farm.hunts[0] ?? null, melhorHunt: farm.best,
+    sniper: {...sniper, alerts: sniper.alerts.slice(0, 3)}, sugestoes: tips
+  };
+}
 const tools = [
+  ['rotom_conta', 'Resumo local autorizado em Minha conta. Horários em ms Unix. PvP atribuído por intervalo desde a leitura da formação. Estoques e anúncios parciais, alertas sem garantia de disponibilidade.', {
+    treinador: z.string().trim().min(1).max(64).describe('Nome exato do treinador, incluindo maiúsculas.'),
+    area: z.enum(['resumo', 'patrimonio', 'farm', 'pvp', 'sniper']).default('resumo')
+  }, account],
   ['rotom_status', 'Verificar atualização, falhas e quantidades no cache local da Rotom Desk no Hubzy.', {}, market.status],
   ['rotom_ofertas', 'Consultar anúncios observados de Pokémon ou itens do RMT. Mantém todos os exemplares. A janela padrão é de 24 h. Confirme disponibilidade no jogo antes de comprar.', {
     ...filters, nome: name.optional(), minutos: minutes.default(1440),
@@ -54,7 +70,7 @@ function createServer(read = reader()) {
         if (args.nivelMin > args.nivelMax) throw new SourceError('Faixa de nível invertida.');
         if (args.tipo === 'item' && (['nivelMin','nivelMax','potencia','ivMin','shiny','notaMin'].some(k => args[k] !== undefined)
           || ['pvp','nivel'].includes(args.ordem))) throw new SourceError('Itens não aceitam filtros ou ordenação de Pokémon.');
-        const data = query(await read(), args);
+        const data = query(await read(args.treinador), args);
         return { content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: data };
       } catch (e) {
         const text = e instanceof SourceError ? e.message : 'Falha na consulta local. Confira a instalação da Rotom Desk no Hubzy.';

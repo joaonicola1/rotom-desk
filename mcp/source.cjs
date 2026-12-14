@@ -68,10 +68,27 @@ async function records(db, index, prefix, normalize) {
   return result;
 }
 
-async function extract(temp) {
+// Only this path reads the account book. Never forward stored objects, names
+// of other trainers, order tokens, private identifiers or raw game messages.
+async function account(db, trainer) {
+  const A = require('../hubzy/account-core');
+  const now = Date.now();
+  const [key, ...rest] = A.keys(trainer, now);
+  const book = await db.get(key);
+  if (book?.share !== true) {
+    throw new SourceError('Resumo indisponível. Confira o nome e o compartilhamento em Guia → Minha conta.');
+  }
+  const values = await db.getMany(rest);
+  const data = Object.fromEntries(rest.map((k, i) => [k, values[i]]));
+  data[key] = book;
+  return A.report(data, trainer, now);
+}
+
+async function extract(temp, trainer) {
   const db = new ClassicLevel(temp, { createIfMissing: false, valueEncoding: 'json' });
   try {
     await db.open();
+    if (trainer) return await account(db, trainer);
     const [list, history, collecting, collectingSales] = await db.getMany([
       LIST + ':index', HISTORY + ':index', 'feiraLab:global-enabled', 'feiraLab:history-enabled'
     ]);
@@ -89,7 +106,7 @@ async function extract(temp) {
   }
 }
 
-async function snapshot(dir) {
+async function snapshot(dir, trainer) {
   for (let attempt = 1; attempt <= 3; attempt++) {
     const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'rotom-mcp-'));
     try {
@@ -98,7 +115,7 @@ async function snapshot(dir) {
         await fs.copyFile(path.join(dir, name), path.join(temp, name), fs.constants.COPYFILE_EXCL);
       }
       if (JSON.stringify(before) !== JSON.stringify(await manifest(dir))) continue;
-      return await extract(temp);
+      return await extract(temp, trainer);
     } catch (e) {
       if (e instanceof SourceError) throw e;
       if (attempt === 3) throw new SourceError('Não foi possível ler uma cópia íntegra do cache da Rotom.');
@@ -111,8 +128,13 @@ async function snapshot(dir) {
 
 // Concurrent tools share one snapshot. Each subsequent call reads the latest data.
 function reader(resolve = locate) {
-  let pending;
-  return () => pending ??= resolve().then(snapshot).finally(() => { pending = null; });
+  const pending = new Map();
+  return trainer => {
+    if (!pending.has(trainer)) {
+      pending.set(trainer, resolve().then(dir => snapshot(dir, trainer)).finally(() => pending.delete(trainer)));
+    }
+    return pending.get(trainer);
+  };
 }
 
 module.exports = { extensionId, SourceError, locate, snapshot, reader };

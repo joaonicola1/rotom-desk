@@ -1,4 +1,4 @@
-# Mercado da Rotom Desk no T3 Code
+# Mercado e conta da Rotom Desk no T3 Code
 
 Este servidor MCP local consulta os registros da **Feira** no Hubzy para macOS. Ele lê ofertas e vendas, calcula estimativas e simula trocas. Não abre o jogo, não controla a conta e não envia ordens. O Hubzy continua responsável por coletar dados. Uma consulta não força a atualização da vitrine.
 
@@ -14,6 +14,7 @@ Este servidor MCP local consulta os registros da **Feira** no Hubzy para macOS. 
 
 | Pergunta | Ferramenta |
 | --- | --- |
+| Como está minha formação desde a última leitura? | `rotom_conta` com `area` igual a `pvp` |
 | Quando a Feira atualizou a base? | `rotom_status` |
 | Quais Lucario custam até 90 milhões de Coins? | `rotom_ofertas` |
 | Qual a média das Water Stones vendidas em sete dias? | `rotom_vendas` |
@@ -37,12 +38,24 @@ A consulta `rotom_revenda_itens` usa o [radar de Gemas](../docs/farm-e-itens.md#
 
 A partir do Hubzy 2.2, quando há uma leitura mais nova do item em Gemas, `rotom_ofertas` deixa de listar os anúncios ausentes dessa página. Para consultar um anúncio antigo pelo número, use o parâmetro `anuncio` dentro da janela de tempo desejada.
 
+## Resumo pessoal opcional
+
+A partir do Hubzy 2.4, habilite **Guia → Minha conta → Compartilhar resumo com IA via MCP** somente para os treinadores desejados. A opção começa desligada. Informe o nome exato, incluindo maiúsculas. Não há busca de contas. Cada nova consulta verifica a preferência antes de ler os demais dados pessoais. As consultas anteriores de mercado continuam independentes.
+
+```sh
+node mcp/query.cjs rotom_conta '{"treinador":"Exemplo","area":"resumo"}'
+```
+
+- `resumo` apresenta o último saldo, a formação mais recente, a farm, o sniper e sugestões. `patrimonio` detalha as leituras parciais, o histórico de saldos, estoques e anúncios brutos. Os horários de `rotom_conta` são milissegundos Unix.
+- `pvp` estima os resultados da semana desde a leitura de cada formação pelo Sniper. `farm` lista até 12 medições e a hunt com melhor equilíbrio em condições comparáveis. `sniper` mostra os limites e até 40 alertas sem autorização aplicável. Uma oferta pode já ter saído.
+- O resumo omite tokens, IDs dos Pokémon, contrapartes e mensagens do jogo. O servidor é local e de leitura. Cada cliente pode enviar os dados consultados ao provedor de IA. Desmarcar o controle bloqueia novas consultas sem apagar as respostas já recebidas.
+
 ## Limitações e privacidade
 
 - Um anúncio observado pode ter sido retirado. A coleta recente indica uma atualização da Feira nos últimos dois minutos. Cada linha tem sua própria idade. O histórico de vendas pode ter lacunas. Sempre confira a oferta no RMT antes de uma compra.
 - O histórico não liga a venda ao ID do anúncio. Por padrão, excluímos ofertas de Pokémon com venda posterior de mesma espécie, preço, moeda, nível, qualidade, nota, potência, seis IVs e extras compatíveis. Com `incluirVendasCompativeis` em `rotom_ofertas` é possível auditar essa hipótese. A ausência de um anúncio nunca prova venda.
 - O cálculo de poder usa a tabela de espécies do Guia e os números dos golpes. A estimativa desconsidera passivas e penalidades individuais. Fica indisponível com dados insuficientes, refino, Z-Move ou formas fora da cobertura. Mudanças nas regras do jogo e arredondamentos podem criar divergências.
-- O servidor só usa stdio. Copia os arquivos de dados do LevelDB da **extensão Rotom Desk** para uma pasta temporária privada e abre somente a cópia. Isso evita bloquear o banco original. A cópia transitória pode incluir preferências da própria extensão. A consulta seleciona índices e registros da Feira e retorna apenas os campos definidos no código. O servidor descarta a cópia ao concluir a leitura, inclusive em caso de erro. Não abre o armazenamento de sessão do jogo. Se o banco mudar durante a cópia, repete a leitura até três vezes.
+- O servidor só usa stdio. Copia os arquivos de dados do LevelDB da **extensão Rotom Desk** para uma pasta temporária privada e abre somente a cópia. Isso evita bloquear o banco original. A cópia transitória pode incluir preferências da própria extensão. Cada consulta seleciona os registros da Feira ou o resumo pessoal autorizado e retorna apenas os campos definidos no código. O servidor descarta a cópia ao concluir a leitura, inclusive em caso de erro. Não abre o armazenamento de sessão do jogo. Se o banco mudar durante a cópia, repete a leitura até três vezes.
 - O formato do cache e o identificador derivado do caminho da extensão são detalhes locais do Hubzy. Uma mudança nesses formatos pode exigir adaptação. A configuração não altera o pacote da loja nem a instalação do Hubzy.
 
 ## Verificação e dados

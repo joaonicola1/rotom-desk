@@ -52,11 +52,11 @@ async function temp(t) {
   return folder;
 }
 
-test('read-only MCP has five bounded tools and rejects extra properties before reading', async t => {
+test('read-only MCP has six bounded tools and rejects extra properties before reading', async t => {
   let calls = 0;
   const {client, call} = await session(t, async () => { calls++; return state; });
   const {tools} = await client.listTools();
-  assert.deepEqual(tools.map(t => t.name).sort(), ['rotom_ofertas','rotom_revenda_itens','rotom_status','rotom_upgrades','rotom_vendas']);
+  assert.deepEqual(tools.map(t => t.name).sort(), ['rotom_conta','rotom_ofertas','rotom_revenda_itens','rotom_status','rotom_upgrades','rotom_vendas']);
   assert.ok(tools.every(x => x.annotations.readOnlyHint && !x.annotations.openWorldHint));
   for (const args of [{path:'/tmp'}, {inicio:-1}, {limite:41}, {minutos:10081}, {tipo:'item',ivMin:100},
     {moeda:'USDT'}, {nivelMin:5,nivelMax:4}, {tipo:'item',ordem:'pvp'}]) {
@@ -215,4 +215,31 @@ test('power matches the in-game readouts, missing information returns no estimat
     individualIVs:{hp:30,atk:29,def:20,spatk:5,spdef:9,speed:27}}),{nivelPvP:378,pvp:25704,pve:2354879});
   for(const patch of [{ivTotal:139},{individualIVs:null},{species:'???'},{shiny:null},{refinement:1},{zMove:true}])
     assert.equal(estimate({...mon,...patch}),null);
+});
+
+test('account MCP requires explicit per-trainer consent, isolates concurrent reads and projects only summaries',async t=>{
+  const A=require('../../hubzy/account-core');
+  const dir=await temp(t);
+  const db=new ClassicLevel(dir,{valueEncoding:'json'});
+  await db.open();
+  t.after(()=>db.close());
+  const read=reader(async()=>dir);
+  const {client,call}=await session(t,read);
+  const key=A.key('Exato'),at=Date.now();
+  const args={treinador:'Exato'};
+  const record=A.record(null,{at,coins:1900,gems:17});
+  const rejected=async params=>assert.equal((await client.callTool({name:'rotom_conta',arguments:params})).isError,true);
+  await db.put(key,record);
+  await rejected(args);
+  await db.put(key,{...record,share:true,token:'PRIVATE'});
+  await db.put('rotom:sniper:alerts:v1:Exato',[{name:'Tyranitar',price:17,currency:'Gemas',seller:'PRIVATE'}]);
+  const [r]=await Promise.all([call('rotom_conta',args),rejected({treinador:'exato'}),rejected({...args,comprar:true})]);
+  assert.equal(r.saldo.gems,17);
+  assert.equal(r.sniper.alerts[0].price,17);
+  assert.equal(r.pvp,null);
+  for(const area of ['pvp','farm','patrimonio','sniper']){
+    assert.deepEqual(Object.keys(await call('rotom_conta',{...args,area})),[area]);
+  }
+  await db.put(key,record);
+  await rejected(args);
 });
