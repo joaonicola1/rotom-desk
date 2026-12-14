@@ -124,6 +124,65 @@ const fixture=`<!doctype html><meta charset="utf-8">
   await run('ui("gm-all").click()');
   assert.match(await run('ui("gm-list").textContent'),/Sem lucro líquido/);
   assert.equal(await run('ui("toast").hidden'),true);
+  // Only the game fixture writes game markup. The extension never clicks it.
+  await page.evaluate(()=>{
+    document.querySelector('#tr-nick').textContent='Teste';
+    const season=new Date(Date.now()+7*86400000).toLocaleDateString('pt-BR');
+    const members=['Garchomp','Lucario','Venusaur','Charizard','Tyranitar'];
+    const labels=members.map((name,i)=>'<span title="'+name+' · Nv 1.300 → luta como 150 · ⚔ '+(500+i*20)+'">'+name+'</span>');
+    document.body.insertAdjacentHTML('beforeend','<div id="modal"><div id="modal-corpo"><h3>Showdown #6</h3>'+
+      'Inscrições abertas '+season+' 456 INSCRITOS Elim. dupla ✔ INSCRITO Sua seed #43 '+
+      'SUA EQUIPE DO SHOWDOWN ⚔ 2.700 5/5 no tabuleiro '+labels.join(' ')+
+      ' Usando a sua equipe do PvP ranqueado. <button>Cancelar inscrição</button> PRIVATE</div></div>');
+    document.querySelector('#modal').onclick=()=>{window.changedGame=true;};
+  });
+  const key='rotom:teams:v1:Teste';
+  const stored=()=>popup.evaluate(async k=>(await chrome.storage.local.get(k))[k],key);
+  await until('chrome.storage.local.get("'+key+'").then(v=>v["'+key+'"]?.showdown?.team.length===5)');
+  assert.doesNotMatch(JSON.stringify(await stored()),/PRIVATE|Cancelar/);
+  await page.evaluate(()=>{
+    document.querySelector('#modal').className='hidden';
+    document.querySelector('#modal').style.display='none';
+    document.body.insertAdjacentHTML('beforeend','<section id="board"><h2>EQUIPE DO SHOWDOWN</h2><div aria-label="Arena do tabuleiro"></div>'+
+      '<div draggable="true">🗡️ Gyarados Nv 407 → 150 · equipe ⚔ 699 P3 IV 130</div>'+
+      '<div draggable="true">🗡️ Ancient Pupitar Nv 450 → 150 · Coleção ⚔ 500 P4 IV 122 🚫 Outland</div><button>Salvar equipe</button></section>');
+    document.querySelector('#board').onclick=()=>{window.changedGame=true;};
+  });
+  await until('chrome.storage.local.get("'+key+'").then(v=>v["'+key+'"]?.showdown?.bench?.length===1)');
+  await page.evaluate(()=>document.querySelector('#board').remove());
+  await run('ui("team").click()');
+  await until('!!ui("cp-showdown")');
+  await run('ui("cp-showdown").click()');
+  await until('!!ui("cp-rate")&&!!ui("cp-save")');
+  assert.match(await run('ui("cp-detail").textContent'),/2\.700/);
+  assert.equal(await run('ui("cp-rate").value'),'50');
+  const prior=await run('ui("cp-forecast").textContent');
+  await run('ui("cp-rate").value=70;ui("cp-rate").dispatchEvent(new Event("input"))');
+  assert.notEqual(prior,await run('ui("cp-forecast").textContent'));
+  for(const width of [320,1280]){
+    await page.setViewportSize({width,height:820});
+    assert.ok(await run('ui("competition").scrollWidth<=ui("competition").clientWidth+1'));
+    await shot('teams-'+width);
+  }
+  await run('ui("cp-market").querySelector("details").open=true;ui("cp-limit").value=60;ui("cp-search").click()');
+  await until('ui("cp-results").textContent.includes("Sem reforços")');
+  assert.equal(await run('RotomRadar.armed()'),false);
+  await run('ui("cp-save").click()');
+  await until('!!ui("cp-clear")');
+  assert.equal((await stored()).showdown.power,2700);
+  await run('ui("cp-amador").click()');
+  await until('ui("cp-detail").textContent.includes("Sem inscrição lida")');
+  await run('ui("cp-showdown").click()');
+  await until('!!ui("cp-clear")');
+  await run('ui("cp-clear").click()');
+  await until('!ui("cp-clear")');
+  await run('ui("cp-free").click()');
+  assert.equal(await run('ui("roster").hidden'),false);
+  await run('ui("cp-showdown").click()');
+  await until('!!ui("cp-save")');
+  await page.evaluate(()=>document.querySelector('#tr-nick').textContent='Outro');
+  await until('!ui("cp-save")&&!ui("cp-detail").textContent.includes("2.700")');
+  assert.ok(!await page.evaluate(()=>window.changedGame));
   assert.deepEqual(errors,[]);assert.deepEqual(messages,[]);
   console.log('OK: farm, goals, reload, pause, trainer, Gemas, empty pages, 320/1280 px, no traffic');
  }finally{await ctx.close();}
