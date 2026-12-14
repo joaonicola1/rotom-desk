@@ -57,6 +57,6 @@ globalThis.RotomCombat = (() => {
     const level = mode==='showdown' ? Math.min(150,p.level) : p.level;
     return calculate({...p,level},find,moves)?.pvp??null;
   }
-  return {stats, validIVs, calculate, tournamentPower};
+  return {stats, validIVs, calculate, tournamentPower,isLegendary:id=>legendary.has(id)};
 })();
 if (typeof module !== 'undefined') module.exports = globalThis.RotomCombat;

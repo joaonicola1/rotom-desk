@@ -4,13 +4,17 @@
 globalThis.RotomSeller=(()=>{
   const V=globalThis.RotomValuation;
   const names={hp:'HP',atk:'Atk',def:'Def',spatk:'Sp. Atk',spdef:'Sp. Def',speed:'Vel.'};
-  function visibleStats(name){
+  function pokemonCard(name){
     // Stay inside one Pokémon's card, even when the name has extra wrappers.
     let card=name;
     while(card.parentElement && !card.parentElement.matches('#time,#depot-guardados') &&
           card.parentElement.querySelectorAll('.pl-nome').length===1){
       card=card.parentElement;
     }
+    return card;
+  }
+  function visibleStats(name){
+    const card=pokemonCard(name);
     const keys={P:'power',IV:'ivTotal',Q:'quality',N:'note'},values={};
     for(const badge of card.querySelectorAll('*')){
       if(name.contains(badge)||badge.contains(name))continue;
@@ -21,17 +25,21 @@ globalThis.RotomSeller=(()=>{
     }
     return values;
   }
+  function pokemon(el,byName){
+    const copy=el.cloneNode(true),level=Number(copy.querySelector('.pl-lv')?.textContent.replace(/\D/g,''))||null;
+    const shiny=/✨|^\s*shiny\b/i.test(el.textContent);
+    const aoe=!!copy.querySelector('.tm-selo.aoe');
+    copy.querySelectorAll('.pl-lv,.pl-colecao-marca,.tm-selo,.pk-medalha-top,img,svg,small,sup,i,[aria-hidden=true]').forEach(n=>n.remove());
+    const name=copy.textContent.replace(/^\s*(?:✨\s*)?(?:shiny\s+)?/i,'').trim();
+    if(name)return {name:byName.get(RotomGuide.normalize(name))||name,level,shiny,aoe,kind:'pokemon',...visibleStats(el)};
+  }
   function owned(dex){
     const list=[],byName=new Map(dex.map(p=>[RotomGuide.normalize(p.name),p.name]));
     for(const [source,selector] of [['Equipe','#time .pl-nome'],['Depósito','#centro-depot-modal:not(.hidden) #depot-guardados .pl-nome']]){
       for(const el of document.querySelectorAll(selector)){
         if(!el.getClientRects().length)continue;
-        const copy=el.cloneNode(true),level=Number(copy.querySelector('.pl-lv')?.textContent.replace(/\D/g,''))||null;
-        const shiny=/✨|^\s*shiny\b/i.test(el.textContent);
-        const aoe=!!copy.querySelector('.tm-selo.aoe');
-        copy.querySelectorAll('.pl-lv,.pl-colecao-marca,.tm-selo,.pk-medalha-top,img,svg,small,sup,i,[aria-hidden=true]').forEach(n=>n.remove());
-        const name=copy.textContent.replace(/^\s*(?:✨\s*)?(?:shiny\s+)?/i,'').trim();
-        if(name)list.push({name:byName.get(RotomGuide.normalize(name))||name,level,shiny,aoe,source,kind:'pokemon',...visibleStats(el)});
+        const item=pokemon(el,byName);
+        if(item)list.push({...item,source});
       }
     }
     for(const el of document.querySelectorAll('#bolsa-corpo .bolsa-card')){
@@ -291,5 +299,5 @@ globalThis.RotomSeller=(()=>{
     refresh();
     return {addItems};
   }
-  return {mount,owned,supplement};
+  return {mount,owned,supplement,pokemon,pokemonCard};
 })();

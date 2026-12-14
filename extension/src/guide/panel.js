@@ -16,7 +16,7 @@
   const saved = await db.get([PLAN,RULES,LOG,PAUSED]);
   let plan = saved[PLAN] || {pool:[],rivals:[]};
   let rules = saved[RULES] || [], log = saved[LOG] || {seen:[],hits:[]};
-  let radar, upgrades, sniper, gems, account, competition, paused=!!saved[PAUSED];
+  let radar, upgrades, sniper, gems, account, competition, collection, paused=!!saved[PAUSED];
   let data, names, tab = standalone?'team':'home', timer;
   const save = () => db.set({[PLAN]:plan}).catch(()=>notice('Não foi possível salvar este plano.'));
   const buyer=!standalone&&globalThis.RotomBuyerPanel;
@@ -167,6 +167,7 @@
       collector:globalThis.__FeiraLabGlobalCollector,onBadge:badge});
   }
   if(buyer&&globalThis.RotomAccountPanel)account=RotomAccountPanel.create({db,esc,fmt,time,dex:data.dex});
+  if(buyer&&globalThis.RotomCollectionPanel)collection=RotomCollectionPanel.create({db,esc,fmt,time,dex:data.dex});
   if(buyer&&globalThis.RotomCompetitionPanel)competition=RotomCompetitionPanel.create({
     db,find,matrix:data.matrix,fmt,esc,time,readMarket,openSniper:()=>{tab='sniper';render();}
   });
@@ -203,6 +204,7 @@
     });
     if(tab==='price') priceView();
     if(tab==='account')account.mount($('view'));
+    if(tab==='collection')collection.mount($('view'));
     if(tab==='sniper')sniper.mount($('view'));
     if(tab==='farm')farm.mount($('view'));
     if(tab==='gems')gems.mount($('view'));
@@ -220,6 +222,7 @@
     if(farm)links.unshift(['farm','ultra','Farm inteligente']);
     if(account)links.unshift(['account','guia','Minha conta']);
     if(gems)links.splice(1,0,['gems','coin','Radar de itens em Gemas']);
+    if(collection)links.splice(1,0,['collection','guia','Gestor de coleção']);
     $('view').innerHTML=`<div class="screen" id="trainer">
       <small id="trainer-level"></small><div class="number" id="trainer-name"></div>
       <small id="trainer-tip"></small></div>
@@ -231,13 +234,13 @@
       b.className='shortcut';b.type='button';b.id='go-'+key;
       b.innerHTML=PiTools.icon(sprite,28)+'<span>'+label+'<small id="info-'+key+'"></small></span><b aria-hidden="true">›</b>';
       b.onclick=()=>{
-        if(['sniper','trade','farm','gems','account'].includes(key)){tab=key;render();return;}
+        if(['sniper','trade','farm','gems','account','collection'].includes(key)){tab=key;render();return;}
         if(key==='upgrades'){tab='radar';render();radar.show('upgrades');return;}
         if(buttons[key])return $(key).click();
         if(!PiTools.openTool(key,key==='bolas'?'weekly-tab':null))
           notice('Ative esse painel nos ajustes da Rotom para abrir o atalho.');
       };
-      groups[buttons[key]||['upgrades','sniper','trade','farm','gems','account'].includes(key)?0:1].append(b);
+      groups[buttons[key]||['upgrades','sniper','trade','farm','gems','account','collection'].includes(key)?0:1].append(b);
     }
     refreshHome();
   }
@@ -259,6 +262,7 @@
       plan.pool.length?plan.pool.length+' no elenco · '+plan.rivals.length+' rivais':'Importar equipe ou buscar na Pokédex');
     set('info-price','Avaliar venda em Coins e Gemas');
     if(account)set('info-account','Patrimônio e desempenho no PvP');
+    if(collection)set('info-collection',collection.summary());
     if(farm)set('info-farm',farm.summary());
     if(gems)set('info-gems',gems.summary());
     if(sniper)set('info-sniper',sniper.label()||'Comparar o poder no tabuleiro');
