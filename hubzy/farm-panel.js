@@ -9,25 +9,29 @@ globalThis.RotomFarmPanel=(()=>{
     'Evento · XP '+r.bonus.slice(0,2).map(n=>'+'+n+'%').join(' / ')+' · farm +'+r.bonus[2]+'%');
   function create({db,esc,fmt,time,history}){
     const account=RotomBuyDOM.account;
-    const track=F.track();
+    let minutes=[];
+    const track=F.track((r,d)=>{minutes=F.recordMinute(minutes,r,d);});
     let nick='',book,gen=0,selected='',active='',last=0,root,error='',sales=null,reading=false;
     const $=id=>root.querySelector('#fm-'+id);
     const visible=()=>root?.isConnected&&!root.closest('.hidden');
     const reset=()=>{track.stop();active='';last=0;};
-    const save=()=>{
+    const save=(interval=false)=>{
       const g=gen;
-      db.set({[F.key(nick)]:book}).catch(()=>{if(gen===g)error='Erro ao gravar o histórico local.';});
+      const update={[F.key(nick)]:book};
+      if(interval&&minutes.length)update[F.hourKey(nick,minutes[0].at)]=minutes;
+      db.set(update).catch(()=>{if(gen===g)error='Erro ao gravar o histórico local.';});
     };
     async function sync(){
       const name=account();
       if(name===nick)return;
       const g=++gen;
-      reset();nick=name;selected='';book=null;error='';sales=null;reading=false;draw();
+      reset();nick=name;selected='';book=null;minutes=[];error='';sales=null;reading=false;draw();
       if(!nick)return;
       try{
-        const key=F.key(nick),data=await db.get(key);
+        const key=F.key(nick),bucket=F.hourKey(nick,Date.now()),data=await db.get([key,bucket]);
         if(g!==gen||nick!==account())return;
         book=F.load(data[key],Date.now());
+        minutes=data[bucket]||[];
       }catch{if(g===gen)error='Não foi possível ler o histórico local.';}
       draw();
     }
@@ -40,7 +44,7 @@ globalThis.RotomFarmPanel=(()=>{
         if(!r){reset();return;}
         const now=Date.now();
         if(track.read(book,r,nick,now)){
-          active=F.tag(r);last=now;save();draw();
+          active=F.tag(r);last=now;save(true);draw();
         }
       }catch{reset();}
     }

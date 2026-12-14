@@ -18,8 +18,10 @@ globalThis.RotomAccount=(()=>{
   const wallet=r=>({at:nat(r.at),coins:nat(r.coins),gems:nat(r.gems),level:nat(r.level)});
   const fighter=t=>({name:label(t.name),level:nat(t.level),pvp:nat(t.pvp)});
   const stock=x=>({name:label(x.name),stock:nat(x.stock),level:nat(x.level),shiny:x.shiny===true});
-  function record(old,{at,coins,gems,level,items=[],team,share}){
+  function record(old,{at,coins,gems,level,items=[],team,share,strategy}){
     const book={share:share??(old?.share===true),balances:[],groups:{},teams:[]};
+    // A legacy opt-in does not cover collection plans or tournament entries.
+    book.strategy=book.share===true&&(strategy??(old?.share===true&&old?.strategy===true));
     const fresh=t=>nat(t)&&t<=at&&at-t<168*hour;
     book.balances=list(old?.balances).filter(r=>fresh(r.at)).slice(-168);
     if(nat(coins)!==null&&nat(gems)!==null){

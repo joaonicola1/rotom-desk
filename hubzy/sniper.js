@@ -244,6 +244,18 @@ globalThis.RotomSniper=(()=>{
         }
       }finally{working=false;draw();onBadge();}
     }
+    // Diagnostic snapshot only. No configuration, order or game messages.
+    let lastPulse='',pulseAt=0;
+    function pulse(){
+      if(!nick||loading||paused)return;
+      const at=Date.now(),flags={taken:D.taken(),offline,hidden:document.hidden,manual:manual(),
+        enabled:!!collector?.status().enabled,watching:watching()===true};
+      const signature=JSON.stringify([nick,flags,since]);
+      if(signature===lastPulse&&at-pulseAt<20000)return;
+      lastPulse=signature;pulseAt=at;
+      db.set({[S.healthKey(nick)]:{...flags,at,since,seen,lastAuto:{...lastAuto}}})
+        .catch(()=>{lastPulse='';});
+    }
     function tick(){
       if(B.account()!==nick){void sync();return;}
       if(!active()&&cfg?.enabled){
@@ -254,6 +266,7 @@ globalThis.RotomSniper=(()=>{
         analyze();
         void attempt();
       }
+      pulse();
       const status=label();
       if(status!==lastBadge){lastBadge=status;onBadge();}
       draw();

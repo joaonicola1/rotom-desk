@@ -18,7 +18,7 @@ globalThis.RotomAccountPanel=(()=>{
       });
       return items;
     }
-    function refresh({team,share,force=false}={}){
+    function refresh({team,share,strategy,force=false}={}){
       const nick=D.account(),at=Date.now();
       if(connected()&&shown!==nick){
         shown='';root.textContent='Aguardando o treinador…';
@@ -31,12 +31,12 @@ globalThis.RotomAccountPanel=(()=>{
         const keys=A.keys(nick,at),data=await db.get(connected()?keys:key);
         if(nick!==D.account()||P.taken())return;
         const book=A.record(data[key],{at,coins:D.balance('Coins'),gems:D.balance('Gemas'),
-          level:P.trainer(),items:inventory(),team,share});
+          level:P.trainer(),items:inventory(),team,share,strategy});
         await db.set({[key]:book});
         last=nick;lastAt=at;
         if(connected()&&nick===D.account()){
           shown=nick;
-          draw(A.report({...data,[key]:book},nick,at),book.share);
+          draw(A.report({...data,[key]:book},nick,at),book.share,book.strategy);
         }
       };
       busy=busy.then(()=>navigator.locks?navigator.locks.request(key,update):update()).catch(()=>{
@@ -45,7 +45,7 @@ globalThis.RotomAccountPanel=(()=>{
     }
     const line=(left,right)=>`<div class="ac-row"><span>${left}</span><strong>${right}</strong></div>`;
     const detail=(id,title,body)=>`<details id="ac-${id}"><summary>${title}</summary>${body}</details>`;
-    function draw({assets,pvp,sniper,farm,tips},sharing){
+    function draw({assets,pvp,sniper,farm,tips},sharing,strategy){
       const {balances,inventory,listedAt,listings}=assets;
       const w=balances.at(-1),first=balances[0],current=pvp.windows[0],hunt=farm.hunts[0];
       const opened=[...root.querySelectorAll('details[open]')].map(d=>d.id);
@@ -91,13 +91,20 @@ globalThis.RotomAccountPanel=(()=>{
         listings.map(r=>line(number(r.quantity)+' × '+esc(r.name),number(r.price)+' '+r.currency+' / un.')).join(''):'Abra Meu mercado e atualize seus anúncios.')}
       ${tips.length?'<h3>Próximos passos</h3>'+tips.map(t=>`<p>${esc(t)}</p>`).join(''):''}
       <label><input id="ac-share" type="checkbox" ${sharing?'checked':''}>Compartilhar resumo com IA via MCP</label>
-      <small>Permite aos clientes do servidor local consultar saldos, estoque, anúncios, PvP, farm e avisos desta conta. O cliente pode enviar as respostas ao seu provedor de IA. Desmarque para bloquear novas consultas.</small>`;
+      <small>Clientes MCP locais vinculados a este treinador podem consultar saldos, estoque, anúncios, PvP, farm e avisos deste treinador. O cliente pode enviar respostas ao seu provedor de IA.</small>
+      <label><input id="ac-strategy" type="checkbox" ${strategy?'checked':''} ${sharing?'':'disabled'}>Compartilhar também o relatório estratégico</label>
+      <small>Inclui coleção, planos, torneios, períodos de farm, diagnóstico do sniper e simulações. Requer o resumo acima. Desligar o resumo revoga ambos. O relatório no Guia funciona com as duas opções desligadas.</small>`;
       for(const id of opened){const d=root.querySelector('#'+id);if(d)d.open=true;}
       root.querySelector('#ac-update').onclick=()=>refresh({force:true});
       root.querySelector('#ac-share').onclick=e=>{
         if(!e.isTrusted||shown!==D.account()||P.taken()){e.preventDefault();return;}
         e.target.disabled=true;
         refresh({force:true,share:e.target.checked});
+      };
+      root.querySelector('#ac-strategy').onclick=e=>{
+        if(!e.isTrusted||!sharing||shown!==D.account()||P.taken()){e.preventDefault();return;}
+        e.target.disabled=true;
+        refresh({force:true,strategy:e.target.checked});
       };
     }
     function mount(host){

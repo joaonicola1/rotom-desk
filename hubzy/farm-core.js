@@ -43,7 +43,26 @@ globalThis.RotomFarm=(()=>{
       note:Number.isFinite(p.note)?p.note:null,individualIVs:Object.fromEntries(G.ivStats.map(k=>[k,p.individualIVs[k]])),
       refinement:0,zMove:false,aoeTm:false};
   }
-  function track(){
+  // One rolling slot per hour. Only the current hour is rewritten on a kill.
+  // Never derive minutes from the pre-2.7 daily aggregates.
+  const hour=3600000,minute=60000;
+  const hourKey=(nick,at)=>'rotom:farm:minutes:v1:'+encodeURIComponent(nick)+':'+Math.floor(at/hour)%169;
+  function hourKeys(nick,from,to){
+    const keys=[];
+    for(let at=Math.floor(from/hour)*hour;at<to&&keys.length<169;at+=hour)keys.push(hourKey(nick,at));
+    return keys;
+  }
+  function recordMinute(rows,r,d){
+    const {name,slug,level,bonus,bike,at}=r;
+    if(!Array.isArray(rows)||Math.floor(rows[0]?.at/hour)!==Math.floor(at/hour))rows=[];
+    const prior=rows[0];
+    const same=prior&&Math.floor(at/minute)===Math.floor(prior.at/minute)&&tag(prior)===tag(r);
+    const row=same?prior:{name,slug,level,bonus,bike,first:at,...zero()};
+    row.at=at;add(row,{...d,kept:[]});
+    if(!same)rows.unshift(row);
+    return rows.slice(0,360);
+  }
+  function track(onInterval){
     let prev=null,pending=zero();
     function stop(){prev=null;pending=zero();}
     function read(book,r,nick,now){
@@ -73,6 +92,7 @@ globalThis.RotomFarm=(()=>{
         const row=book.entries.find(s=>s.day===day&&tag(s)===tag(r))||{name,slug,level,bonus,bike,day,...zero()};
         row.at=at;add(row,pending);
         book.entries=[row,...book.entries.filter(s=>s!==row&&at-s.at<ttl)].slice(0,96);
+        onInterval?.(r,pending);
         prev=r;pending=zero();
         return true;
       }
@@ -134,6 +154,6 @@ globalThis.RotomFarm=(()=>{
     }
     return results;
   }
-  return {key,load,track,rate,tag,context,ready,rank,optimize,totals,value,goals,bikes};
+  return {key,load,track,rate,tag,context,ready,rank,optimize,totals,value,goals,bikes,hourKey,hourKeys,recordMinute};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.RotomFarm;

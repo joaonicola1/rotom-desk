@@ -10,6 +10,7 @@ globalThis.RotomSniperCore=(()=>{
   const lifetime=120000;
   const prepareAhead=18000,priorityAhead=prepareAhead+3000;
   const historyKey=nick=>'rotom:sniper:history:v1:'+encodeURIComponent(nick);
+  const healthKey=nick=>'rotom:sniper:health:v1:'+encodeURIComponent(nick);
   const cap=(c,unit)=>unit==='Coins'?c.limit:unit==='Gemas'?c.gemLimit:null;
   const funds=(env,unit)=>unit==='Coins'?env.balance:unit==='Gemas'?env.gems:null;
   const units=c=>pos(c?.gemLimit)?['Coins','Gemas']:['Coins'];
@@ -58,6 +59,7 @@ globalThis.RotomSniperCore=(()=>{
       finish(reason,sent=false){
         const end=clock.now();
         return {at,name:hit.name,listingId:hit.listingId,price:hit.price,currency:hit.currency,slot:hit.out.name,
+          level:hit.pokemon.level,base:hit.base,delta:hit.delta,
           manual:timing?.manual===true,lead:hit.retainedUntil?hit.retainedUntil-at:null,
           reason,sent,stages:{...stages},total:ms(end-start),
           reaction:sent&&readyAt!=null?ms(end-readyAt):null};
@@ -199,6 +201,6 @@ globalThis.RotomSniperCore=(()=>{
     return {record,report};
   }
   return {alertsKey,alerts,alternative,cap,funds,units,unitOf,key,valid,validTeam,signature,total,fingerprint,armed,consume,rank,score,review,matches,lifetime,meter,
-    historyKey,opportunity,queue,trace,prepareAhead,connection};
+    historyKey,healthKey,opportunity,queue,trace,prepareAhead,connection};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.RotomSniperCore;
