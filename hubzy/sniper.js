@@ -4,7 +4,7 @@
 // permitted outgoing slots and the displayed filters. No catalog replay.
 globalThis.RotomSniper=(()=>{
   const S=RotomSniperCore,D=RotomSniperDOM,B=RotomBuyDOM;
-  function create({db,find,matrix,fmt,esc,onBadge,collector,openUpgrades,onManual}){
+  function create({db,find,matrix,fmt,esc,onBadge,collector,openUpgrades,onManual,onTeam}){
     const money=(n,currency)=>fmt(n)+(currency==='Gemas'?' Gemas':' Coins');
     const orderCurrency=()=>S.armed(cfg)?S.unitOf(cfg.order):null;
     const orderLimit=()=>money(S.cap(cfg,orderCurrency()),orderCurrency());
@@ -157,7 +157,7 @@ globalThis.RotomSniper=(()=>{
         });
         if(!contextOK(e,name))return;
         if(!S.validTeam(result,find))throw Error();
-        draft=result;message='';
+        draft=result;message='';onTeam?.(result);
       }catch{if(e===epoch)message='Não consegui ler os cinco titulares. Feche os menus e tente novamente.';}
       finally{working=false;draw(true);}
     }

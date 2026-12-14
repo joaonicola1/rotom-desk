@@ -351,6 +351,10 @@ $('[data-modal=community]').onclick=()=>{
   const compact=await run('('+summaryLayout.toString()+')()');
   assert.ok(compact.contrast>=4.5&&!compact.overflow);
   await shot('dual-compact');
+  await run('ui("sn-past").open=true');
+  await until(()=>run('ui("sn-alerts").textContent.includes("25 Gemas")'));
+  assert.match(await run('ui("sn-alerts").textContent'),/18\.000\.000 Coins/);
+  await run('ui("sn-past").open=false');
   await click('#sn-review');await click('#up-tab-good');await click('#up-Gemas');
   await until(()=>run('ui("up-options").textContent.includes("25 Gemas")'));
   assert.doesNotMatch(await run('ui("up-options").textContent'),/Coins/);
@@ -440,6 +444,30 @@ $('[data-modal=community]').onclick=()=>{
   await page.setViewportSize({width:320,height:708});
   await shot('resale-compact');
   assert.ok(await run('ui("rd-trade").scrollWidth<=ui("rd-trade").clientWidth'));
+  await run('ui("home").click();ui("go-account").click()');
+  await until(()=>run('!!ui("ac-share")'));
+  assert.match(await run('ui("account").textContent'),/68\.000\.000/);
+  assert.match(await run('ui("ac-market").textContent'),/330\.000/);
+  assert.match(await run('ui("ac-pvp").textContent'),/Garchomp/);
+  await shot('account-compact');
+  await page.evaluate(()=>document.querySelector('main').insertAdjacentHTML('beforeend',
+    '<div id="bolsa-corpo"><div class="bolsa-card"><b class="mk-nome">Water Stone</b><i class="bolsa-qtd"><b>3</b></i></div>'+
+    '<div class="bolsa-card"><span class="mk-nome">Venom Stone</span><i class="bolsa-qtd"><b>1</b></i></div></div>'));
+  await until(()=>run('ui("account").textContent.includes("Venom Stone")'));
+  await page.evaluate(()=>document.querySelector('#bolsa-corpo').remove());
+  await run('ui("ac-pvp").open=true;ui("ac-market").open=true;ui("ac-share").click()');
+  assert.equal(await run('ui("ac-share").checked'),false);
+  assert.ok(await run('ui("account").scrollWidth<=ui("account").clientWidth'));
+  const sharing=()=>popup.evaluate(async()=>(
+    await chrome.storage.local.get('rotom:account:v1:Teste'))['rotom:account:v1:Teste']?.share);
+  assert.equal(await sharing(),false);
+  await click('#ac-share');
+  await until(sharing);
+  await until(()=>run('!ui("ac-share").disabled'));
+  await click('#ac-share');
+  await until(async()=>!(await sharing()));
+  await run('ui("home").click();ui("go-trade").click()');
+  await until(()=>run('!!ui("trd-sync")&&!ui("trd-sync").disabled'));
   await page.evaluate(()=>document.querySelector('#tr-nick').textContent='Outra');
   await until(()=>run('ui("rd-trade").textContent.includes("Treinador mudou")'));
   assert.deepEqual(await calls(),[]);

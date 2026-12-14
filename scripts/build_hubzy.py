@@ -9,7 +9,7 @@ root = Path(__file__).resolve().parents[1]
 subprocess.run([sys.executable, str(root / 'scripts/build_store.py')],check=True)
 manifest = json.loads((root/'extension/manifest.json').read_text(encoding='utf8'))
 base = manifest['version']
-version = '2.3.0'
+version = '2.4.0'
 manifest.update(version=version,description='Rotom Desk para Hubzy. Piloto de Top Catch e compras com saldo do jogo exigem ativação manual separada.')
 js = manifest['content_scripts'][-1]['js']
 at = js.index('src/capture/weekly-panel.js')
@@ -21,7 +21,7 @@ sniper = ['hubzy/combat.js', 'hubzy/sniper-core.js', 'hubzy/sniper-filters.js', 
 sniper += ['hubzy/upgrade-intel.js','hubzy/upgrade-board.js']
 trade = ['hubzy/market-book.js', 'hubzy/market-read.js', 'hubzy/resale.js', 'hubzy/trade.js',
          'hubzy/gems.js', 'hubzy/gems-panel.js']
-farm = ['hubzy/farm-core.js', 'hubzy/farm-panel.js']
+farm = ['hubzy/farm-core.js', 'hubzy/farm-panel.js', 'hubzy/account-core.js', 'hubzy/account-panel.js']
 main = manifest['content_scripts'][0]['js']
 main.insert(main.index('src/global-market-bridge.js'), 'hubzy/market-book.js')
 main.insert(main.index('src/global-market-bridge.js'), 'hubzy/sniper-feed.js')
