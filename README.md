@@ -81,6 +81,8 @@ O [normalizador](extension/src/global-market-protocol.js) agora reconhece o mult
 
 No Hubzy 3.0, abra **[Guia → Início → Central de comando](docs/uso.md#central-de-comando)** para ver os ganhos do dia, onde farmar, projetos de evolução, duplicatas para avaliar, reforços, torneios e automações. Em [Evolução e competição](docs/uso.md#evolução-e-competição), compare refinar, evoluir ou comprar pronto e confira o histórico dos quintetos e das derrotas.
 
+No [Hubzy 3.2](docs/uso.md#desempenho-no-hubzy-32), a Feira, a Economia e os radares passam a compartilhar as leituras recentes. Em **Guia → Início → Desempenho da Rotom**, acompanhe o tamanho do catálogo em memória e a estimativa de memória JavaScript da aba.
+
 A [Feira real em Coins do Hubzy 3.1](docs/uso.md#feira-real-em-coins) permite autorizar um teste de compra no RMT. Vem desligada, usa um limite cumulativo por treinador e não reinveste o saldo. A revenda é manual.
 
 A **[Feira em Gemas](docs/uso.md#economia-e-patrimônio)** acompanha oportunidades de revenda com carteiras virtuais separadas para Coins e Gemas. Em Economia e patrimônio, confira a cotação dos bens, a concorrência, o giro dos anúncios e o lucro das vendas reais com custos informados.
@@ -122,9 +124,11 @@ Para testar no Google Chrome com um perfil temporário e servidor de jogo simula
 
 Para testar o Radar de upgrades com equipe, ofertas e vendas simuladas, rode `node scripts/test_upgrades.cjs`. O teste verifica a busca com o Guia fechado, a importação do CSV, a persistência após recarga e a separação por treinador.
 
-Com `ROTOM_EXTENSION` apontando para a pasta extraída do Hubzy 3.1, rode `node scripts/test_farm.cjs`. O teste simula batalhas e vendas, confere a troca de treinador e verifica se uma página vazia retira uma oferta antiga do radar em Gemas. Também confere a separação entre Coleção e Depot, a confirmação de ações manuais, os planos de torneio, as chances, o mercado e a largura do Guia em 320 e 1.280 pixels.
+Com `ROTOM_EXTENSION` apontando para a pasta extraída do Hubzy 3.2, rode `node scripts/test_farm.cjs`. O teste simula batalhas e vendas, confere a troca de treinador e verifica se uma página vazia retira uma oferta antiga do radar em Gemas. Também confere a separação entre Coleção e Depot, a confirmação de ações manuais, os planos de torneio, as chances, o mercado e a largura do Guia em 320 e 1.280 pixels.
 
 Para testar o comprador, defina `ROTOM_EXTENSION` com o caminho absoluto do pacote extraído do Hubzy e rode `node scripts/test_buyer.cjs`. O script usa controles fictícios e bloqueia a rede do jogo. Com a pasta `extension/` ele verifica a ausência do comprador.
+
+Para comparar as consultas com o mercado local do Hubzy no macOS, instale as dependências com `npm ci --prefix mcp` e rode `node --expose-gc scripts/bench_market.cjs`. O teste usa uma cópia temporária dos registros públicos e confere se os preços, os grupos de ofertas e as duas carteiras simuladas coincidem. Os números descrevem a memória do teste em Node, sem medir o Hubzy.
 
 Para reconstruir a demonstração depois de alterar a interface, rode `python scripts/build_demo.py`. O gerador usa os mesmos módulos da extensão, substitui a conexão com o jogo por exemplos locais e ignora qualquer histórico pessoal de migração.
 

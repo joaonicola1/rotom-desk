@@ -11,7 +11,7 @@
 
 ## Instalar ou atualizar no Hubzy
 
-No Hubzy 3.1, veja também a [Feira real em Coins](#feira-real-em-coins). Comece pela [Central de comando](#central-de-comando). Veja também [Evolução e competição](#evolução-e-competição), [Economia e patrimônio](#economia-e-patrimônio), [Relatório diário](#relatório-diário), [Gestor de coleção](#gestor-de-coleção), [Montar time e torneios](#montar-time-no-hubzy-25), [Farm inteligente e Radar de itens em Gemas](farm-e-itens.md), [Farm, PvP e descartes no radar de upgrades](sniper-hubzy.md#radar-de-upgrades), [Meu mercado e revenda](meu-mercado.md) e [velocidade e histórico do sniper de PvP](sniper-hubzy.md#velocidade-de-detecção).
+Conheça o [monitor de desempenho da versão 3.2](#desempenho-no-hubzy-32) e a [Feira real em Coins](#feira-real-em-coins). Comece pela [Central de comando](#central-de-comando). Veja também [Evolução e competição](#evolução-e-competição), [Economia e patrimônio](#economia-e-patrimônio), [Relatório diário](#relatório-diário), [Gestor de coleção](#gestor-de-coleção), [Montar time e torneios](#montar-time-no-hubzy-25), [Farm inteligente e Radar de itens em Gemas](farm-e-itens.md), [Farm, PvP e descartes no radar de upgrades](sniper-hubzy.md#radar-de-upgrades), [Meu mercado e revenda](meu-mercado.md) e [velocidade e histórico do sniper de PvP](sniper-hubzy.md#velocidade-de-detecção).
 
 1. Extraia o ZIP em uma pasta permanente. No Hubzy, abra **Extensões** e selecione a opção de carregar uma extensão local.
 2. Escolha a pasta que contém o arquivo `manifest.json`. O pacote com compras e piloto é gerado por `python3 scripts/build_hubzy.py`. Extraia o ZIP de sufixo `Hubzy`. A pasta [extension](../extension/) corresponde à edição comum.
@@ -21,6 +21,14 @@ No Hubzy 3.1, veja também a [Feira real em Coins](#feira-real-em-coins). Comece
 Para atualizar uma instalação local, substitua os arquivos na mesma pasta. No Hubzy, abra **Extensões**, localize **Rotom Desk** e clique em **Recarregar**. Confira a versão ali. Recarregar só o jogo pode manter a lista de scripts da versão anterior.
 
 Se estiver migrando de **Feira Lab, Shiny Swap e Top 2000 PvP**, preserve as pastas antigas até conferir os dados. Atualizar no mesmo caminho da Feira Lab ajuda a manter a carteira e os índices do perfil. Desative as outras duas extensões para evitar leitores duplicados. Uma instalação em outra pasta pode receber outro identificador. O pacote público começa sem históricos privados e não importa dados das demais extensões por conta própria.
+
+## Desempenho no Hubzy 3.2
+
+Abra **Guia → Início → Desempenho da Rotom** no fim da lista. A seção mostra quantos anúncios recentes e vendas estão em memória, quantas consultas usaram o catálogo recente e quantas vezes a extensão carregou o histórico de vendas. O navegador pode fornecer uma estimativa em MiB da memória JavaScript compartilhada com o jogo. O pico considera as amostras desta sessão. A estimativa não separa a Rotom das outras extensões nem mede a GPU. Se o navegador omitir a métrica, os demais contadores continuam disponíveis.
+
+O catálogo recente aproveita a verificação inicial dos anúncios. A cada página salva, a extensão atualiza as ofertas correspondentes e descarta da visão rápida as que completaram duas horas. Acima de 12 mil anúncios recentes, a consulta recorre à base local completa para preservar a concorrência. Quando o volume diminui, a visão rápida volta a funcionar. Os filtros mais curtos do sniper e dos radares continuam valendo. Consultas de preços, catálogo de 24 horas e exportações continuam lendo os registros completos.
+
+As quatro simulações e a carteira virtual usam o mesmo índice de preços. Fechar o painel suspende a atualização visual, mantendo os sorteios e vencimentos. Os dados de autorização e a confirmação de cada compra permanecem separados do catálogo. A atualização conserva as escolhas por treinador e não exige compartilhar os dados da conta.
 
 ## Guia
 
