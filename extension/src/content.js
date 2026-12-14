@@ -23,6 +23,9 @@
     inventory:autoSnapshot.inventory,bids:autoSnapshot.candidates
   });
   let lastAutoRenderKey = '';
+  const lightweight = !!GlobalCollector?.recentRows;
+  const painting = () => !lightweight || (panel && !document.hidden && !panel.classList.contains('hidden'));
+  const showingTrials = () => painting() && !shadowRoot?.querySelector('[data-page="trial"]')?.hidden;
   let state = { virtualCoins: STARTING_WALLET, sightings: {}, positions: [], events: [] };
   let host = null;
   let shadowRoot = null;
@@ -295,6 +298,7 @@
         for(const button of shadow.querySelectorAll('[data-tab]'))button.setAttribute('aria-pressed',String(button===tab));
         for(const page of shadow.querySelectorAll('[data-page]'))page.hidden=page.dataset.page!==tab.dataset.tab;
         shadow.querySelector('.inside').scrollTop=0;
+        if (tab.dataset.tab==='trial') renderTrials();
       });
     }
     for(const id of ['trial-select','trial-period']) shadow.getElementById(id).addEventListener('change',renderTrials);
@@ -323,6 +327,7 @@
       panel.classList.toggle('hidden');
       badge.setAttribute('aria-expanded', String(!panel.classList.contains('hidden')));
       if (!panel.classList.contains('hidden')) {
+        refreshPanels();
         watchMarketRoot();
         void loadArtifacts().then(() => {
           scanMarket(); evaluateManual(); render();
@@ -648,7 +653,15 @@
     }
   }
 
+  function refreshPanels() {
+    if (!lightweight || !painting()) return;
+    lastAutoRenderKey = '';
+    renderGlobalStatus();
+    renderAutoStatus();
+  }
+
   function renderGlobalStatus() {
+    if (!painting()) return;
     const node = shadowRoot?.querySelector('#global-status');
     if (!node) return;
     const s = globalCollectorStatus || {};
@@ -694,15 +707,18 @@
   function renderAutoStatus() {
     const node = shadowRoot?.querySelector('#auto-sim-status');
     if (!node || !autoSnapshot) return;
+    const a=autoSnapshot;
+    const mini = shadowRoot.getElementById('pi-mini');
+    const label = a.enabled?(a.candidates?a.candidates+' disputa(s)':a.inventory+' pos.'):'Pausa';
+    if (mini && mini.textContent!==label) mini.textContent=label;
+    if (!painting()) return;
     const renderKey = JSON.stringify([autoSnapshot.enabled, autoSnapshot.itemsEnabled, autoSnapshot.wallet,
       autoSnapshot.reserved, autoSnapshot.candidates, autoSnapshot.itemCandidates, autoSnapshot.inventory,
       autoSnapshot.itemInventory, autoSnapshot.realizedProfit, autoSnapshot.projectedProfit,
       autoSnapshot.options, autoSnapshot.draws, autoSnapshot.positions.map(p => [p.id,p.status,p.resalePrice,p.partial,p.ahead])]);
     if (renderKey === lastAutoRenderKey) return;
     lastAutoRenderKey = renderKey;
-    const a=autoSnapshot;
     const show=(id,value)=>{const el=shadowRoot.querySelector('#'+id);if(el)el.textContent=value;return el};
-    show('pi-mini',a.enabled?(a.candidates?a.candidates+' disputa(s)':a.inventory+' pos.'):'Pausa');
     renderTrials();
     show('auto-mode',(a.enabled?'Ativa':'Pausada')+' · '+Math.round(a.options.roiTarget*100)+'% mín.');
     show('auto-balance',money(a.wallet));
@@ -1034,6 +1050,7 @@
     return '';
   }
   function renderTrials() {
+    if (lightweight && !showingTrials()) return;
     const $=id=>shadowRoot?.getElementById(id);
     if (!$('trial-rank') || !trialRows.length) return;
     const status=location.hostname==='pokeidle.io' ? trialError || trialStatus() : 'Demonstração local · resultados fictícios.';
@@ -1080,7 +1097,7 @@
     }
   }
   function updateTrialRows(values){
-    if(values.length===4)trialRows=values;
+    if(values.length===4)trialRows=values.map((row,i)=>row??trialRows[i]);
     renderTrials();
   }
   function failTrial(){
@@ -1143,12 +1160,12 @@
     config = { enabled: savedCfg['feiraLab:config']?.enabled !== false };
     await loadState();
     await loadArtifacts();
-    autoEngine = AutoSim.createEngine({ Core, model, sales, getStoneSales, storage: {
+    autoEngine = AutoSim.createEngine({ Core, model, sales, salesIndex:index, compact:lightweight, getStoneSales, storage: {
       get: key => storageGet(key), set: value => storageSet(value),
     } });
     autoSnapshot = await autoEngine.load();
     const {participants,itemUnits}=autoSnapshot.options;
-    trialEngines=Trials.strategies.map(strategy=>AutoSim.createEngine({Core,model,sales,strategy,tape,getStoneSales,
+    trialEngines=Trials.strategies.map(strategy=>AutoSim.createEngine({Core,model,sales,salesIndex:index,strategy,tape,getStoneSales,
       options:{participants,itemUnits},storage:{get:storageGet,set:storageSet}}));
     await runTrials('load');
     await runTrials('setEnabled',autoSnapshot.enabled);
@@ -1173,8 +1190,10 @@
     setInterval(() => {
       if (!autoEngine) return;
       const now=Date.now();
-      if(autoSnapshot.enabled)void runTrials('tick',now);
-      void autoEngine.tick(now).then(snapshot => { autoSnapshot = snapshot; renderAutoStatus(); })
+      if(autoSnapshot.enabled)void runTrials('tick',now,lightweight && !showingTrials());
+      void autoEngine.tick(now,lightweight && !painting()).then(snapshot => {
+        if (snapshot) { autoSnapshot = snapshot; renderAutoStatus(); }
+      })
         .catch(() => {});
     }, 1000);
     setInterval(() => {
@@ -1187,6 +1206,7 @@
     }, 5000);
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && !panel?.classList.contains('hidden')) {
+        refreshPanels();
         watchMarketRoot(); attachListObserver(); scheduleScan(0);
       } else {
         observer?.disconnect(); watchedList = null;

@@ -47,6 +47,20 @@ const fixture=`<!doctype html><meta charset="utf-8">
     await page.waitForSelector('[data-rotom-tool=guia]',{state:'attached'});
     await run('globalThis.ui=id=>chrome.dom.openOrClosedShadowRoot(document.querySelector("[data-rotom-tool=guia]")).getElementById(id);ui("toggle").click()');
     await until('!!ui("go-farm")');
+    await run('ui("rd-perf").open=true');
+    await until('ui("rd-memory").textContent.includes("JavaScript")');
+    assert.match(await run('ui("rd-cache").textContent'),/Últimas 2 h/);
+    const sizes=await run(`(async()=>{
+      const c=__FeiraLabGlobalCollector;
+      await Promise.all([c.recentRows(),c.exportHistoryRows(),c.exportHistoryRows()]);
+      return [c.metrics().reads,c.metrics().loads];
+    })()`);
+    assert.ok(sizes[0]>0);
+    assert.equal(sizes[1],1);
+    for(const width of [320,1280]){
+      await page.setViewportSize({width,height:800});
+      assert.ok(await run('ui("rd-perf").scrollWidth<=ui("rd-perf").clientWidth+1'));
+    }
     await run('ui("go-farm").click()');
     await until('!ui("fm-pause").disabled');
   };
@@ -58,6 +72,12 @@ const fixture=`<!doctype html><meta charset="utf-8">
   };
   await page.goto('https://pokeidle.io/app');await open();
   await run('ui("close").click()');
+  await until('!!document.querySelector("[data-rotom-tool=feira]")');
+  await run(`globalThis.paper=id=>chrome.dom.openOrClosedShadowRoot(document.querySelector('[data-rotom-tool=feira]')).getElementById(id)`);
+  assert.equal(await run('paper("trial-rank").children.length'),0);
+  await run(`paper("toggle").click();paper("panel").querySelector("[data-tab=trial]").click()`);
+  await until('paper("trial-rank").children.length===4');
+  await run('paper("close").click()');
   const send=m=>game.send(JSON.stringify(m));
   send({t:'welcome',estado:{nick:'Teste',huntSlug:'marshtomp',noCentro:false,bicicleta:{equipadaRar:null},
       evento:{terminaEm:Date.now()+100000,xpTreinadorPct:100,xpPokemonPct:100,farmPct:50}},

@@ -24,7 +24,7 @@ const AutoSim = (() => {
     candidates: {}, attempted: {}, comparables: {}, itemComparables: {}, itemCooldowns: {}, positions: {},
     itemsEnabled: true, ledger: [], rejections: {}, realizedProfit: 0, options: { ...cfg } });
 
-  function createEngine({ Core, model, sales, storage, getStoneSales = async () => new Map(), options = {}, strategy = null, tape = null } = {}) {
+  function createEngine({ Core, model, sales, storage, salesIndex, compact = false, getStoneSales = async () => new Map(), options = {}, strategy = null, tape = null } = {}) {
     if (!Core || !model || !Array.isArray(sales) || !storage?.get || !storage?.set)
       throw new TypeError('createEngine exige Core, model, sales e storage get/set.');
     let cfg = cleanOptions(options), state = freshState(cfg), loaded = false, dirty = false, queue = Promise.resolve();
@@ -33,7 +33,9 @@ const AutoSim = (() => {
     let ledgerIds = new Set();
     let stoneSales = new Map();
     const stoneChecks = new Map();
-    const index = Core.buildIndex(sales);
+    // All five virtual wallets use the same read-only price model.
+    const index = salesIndex ?? Core.buildIndex(sales);
+    let nextWake = 0;
     const serial = fn => { const result = queue.then(fn); queue = result.catch(() => {}); return result; };
     const save = async () => { if (!dirty) return; state.options = { ...cfg }; state.updatedAt = Date.now();
       const copy={...state,comparables:{},itemComparables:{}};
@@ -244,21 +246,31 @@ const AutoSim = (() => {
         candidates: Object.keys(state.candidates).length, realizedProfit: state.realizedProfit,
         projectedProfit: positions.filter(p => ['inventory','expired-inventory'].includes(p.status)).reduce((sum,p) => sum + p.projectedNet, 0),
         itemsEnabled: state.itemsEnabled, rejections: { ...state.rejections },
-        positions: structuredClone(positions.slice(-50)), ledger: structuredClone(state.ledger.slice(-200)),
+        positions: structuredClone(positions.slice(compact ? -8 : -50)),
+        ledger: compact ? [] : structuredClone(state.ledger.slice(-200)),
         ledgerCount: state.ledger.length, options: { ...cfg }, updatedAt: state.updatedAt };
     }
     function tickInner(now) {
+      // An incoming page or sale always runs immediately. Between events the
+      // background timer only needs to resolve a draw, expiry or checkpoint.
+      nextWake = now + 60000;
+      if (strategy && state.startedAt && !state.week)
+        nextWake = Math.min(nextWake, state.startedAt + 7 * DAY);
       if(strategy && state.startedAt && !state.week && now>=state.startedAt+7*DAY) {
         state.week=Trials.summary(state,state.startedAt+7*DAY);
         dirty=true;
       }
       if (!state.enabled) return;
-      for (const [id, seen] of Object.entries(state.comparables)) if (now - seen.lastSeenAt > 15 * 60000) { delete state.comparables[id]; dirty = true; }
+      for (const [id, seen] of Object.entries(state.comparables)) {
+        const expires = seen.lastSeenAt + 15 * 60000 + 1;
+        if (now >= expires) delete state.comparables[id];
+        else nextWake = Math.min(nextWake, expires);
+      }
       if (Object.keys(state.attempted).length > 20000) {
         state.attempted = Object.fromEntries(Object.entries(state.attempted).sort((a,b) => b[1].at-a[1].at).slice(0,16000)); dirty = true;
       }
       for (const [id,c] of Object.entries(state.candidates)) {
-        if (now < c.drawAt) continue;
+        if (now < c.drawAt) { nextWake = Math.min(nextWake, c.drawAt); continue; }
         state.reserved = Math.max(0, state.reserved - c.reserve); delete state.candidates[id];
         if (c.kind === 'item') {
           if (Stones.isStone(c.itemName) && !c.proof?.pass) {
@@ -310,7 +322,10 @@ const AutoSim = (() => {
       }
       for (const p of Object.values(state.positions)) {
         if (!['inventory','expired-inventory'].includes(p.status)) continue;
-        if (p.kind !== 'item' && p.status === 'inventory' && now >= p.boughtAt + p.paidDays * DAY) {
+        if (p.kind !== 'item' && p.status === 'inventory') {
+          const expires = p.boughtAt + p.paidDays * DAY;
+          if (now < expires) { nextWake = Math.min(nextWake, expires); continue; }
+          if (!Number.isFinite(expires)) continue;
           p.status = 'expired-inventory'; p.expiredAt = p.boughtAt + p.paidDays * DAY; dirty = true;
           record('inventory-expired', { positionId: p.id, listingId: p.listingId,
             remainingInventory: true }, p.expiredAt);
@@ -457,8 +472,15 @@ const AutoSim = (() => {
         await hydrate();
         return Stones.replay(state.ledger,Object.values(state.positions),await getStoneSales(),cfg.roiTarget);
       }),
-      tick: (now = Date.now()) => serial(async () => { await hydrate(); tickInner(now); await save(); return snapshot(); }),
-      setEnabled: value => serial(async () => { await hydrate(); state.enabled = Boolean(value); dirty = true; await save(); return snapshot(); }),
+      tick: (now = Date.now(), idle = false) => serial(async () => {
+        await hydrate();
+        if (idle && !dirty && now < nextWake) return null;
+        tickInner(now);
+        if (idle && !dirty) return null;
+        await save();
+        return snapshot();
+      }),
+      setEnabled: value => serial(async () => { await hydrate(); state.enabled = Boolean(value); nextWake = 0; dirty = true; await save(); return snapshot(); }),
       setItemsEnabled: value => serial(async () => {
         await hydrate(); state.itemsEnabled = Boolean(value);
         if (!state.itemsEnabled) for (const [id,c] of Object.entries(state.candidates)) if (c.kind === 'item') {

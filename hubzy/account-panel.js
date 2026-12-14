@@ -4,7 +4,7 @@ globalThis.RotomAccountPanel=(()=>{
   const A=RotomAccount,D=RotomBuyDOM,P=RotomSniperDOM;
   function create({db,esc,fmt,time,dex}){
     let root,shown='',busy=Promise.resolve(),last='',lastAt=0;
-    const connected=()=>root?.isConnected;
+    const connected=()=>root?.isConnected&&!root.closest('.hidden');
     const number=n=>n==null?'—':fmt(n);
     const signed=n=>(n>0?'+':'')+fmt(n);
     const date=t=>t?time(t):'Sem leitura';

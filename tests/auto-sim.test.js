@@ -141,3 +141,29 @@ test('stones require prior sales and cap the simulated resale without changing u
   await regular.observe([...market,target].map(r=>({...r,itemName:'Boss Token',itemId:3})),t);
   assert.equal(regular.snapshot().reserved,124000);
 });
+
+test('idle simulation shares one model index and resolves draws and pension on schedule',async()=>{
+  const db=store(),reference=engine(),now=Date.parse('2026-12-12T15:18:10Z');
+  const sim=Auto.createEngine({Core:{...Core,buildIndex:()=>assert.fail('already indexed')},
+    salesIndex:Core.buildIndex(sales),model,sales,storage:db,compact:true,options:{participants:1}});
+  for(const x of [sim,reference]){
+    await x.load();
+    await x.observe([pokemon(3315969)],now);
+  }
+  const due=Object.values(db.values[sim.key].candidates)[0].drawAt;
+  const writes=db.writes;
+  assert.equal(await sim.tick(due-1,true),null);
+  assert.equal(db.writes,writes);
+  const won=await sim.tick(due,true);
+  assert.equal(won.draws.total,1);
+  assert.equal(won.inventory,1);
+  assert.deepEqual(won.ledger,[]);
+  await reference.tick(due);
+  assert.deepEqual(await sim.exportRows(),await reference.exportRows());
+  const expires=due+3*86400000;
+  assert.equal(await sim.tick(expires-1,true),null);
+  const expired=await sim.tick(expires,true);
+  await reference.tick(expires);
+  assert.equal(expired.positions[0].status,'expired-inventory');
+  assert.deepEqual(await sim.exportRows(),await reference.exportRows());
+});

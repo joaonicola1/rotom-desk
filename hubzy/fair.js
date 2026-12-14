@@ -175,6 +175,7 @@ globalThis.RotomFairPanel=(()=>{
       let lastState='';
       function refresh(){
         if(!root.isConnected){if(view?.refresh===refresh)view=null;return;}
+        if(root.closest('.hidden')||document.hidden)return;
         if(!live()){root.textContent='Conta alterada. Reabra a Feira real.';return;}
         const p=state,on=!!p?.enabled;
         const signature=JSON.stringify([p,loading,stopping,error]);

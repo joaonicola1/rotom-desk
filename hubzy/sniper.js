@@ -300,7 +300,7 @@ globalThis.RotomSniper=(()=>{
     },true);
     const pct=h=>(100*h.delta/h.base).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
     function draw(rebuild=false){
-      if(!root?.isConnected)return;
+      if(!root?.isConnected||root.closest('.hidden')||(!rebuild&&document.hidden))return;
       if(rebuild){
         const team=draft||cfg?.team||[];
         const auto=S.armed(cfg),on=cfg?.enabled;
