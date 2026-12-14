@@ -113,7 +113,7 @@ globalThis.RotomGuide = (() => {
     if(/stone|pedra/.test(text))return 'Pedras';
     if(/boss.?token|token.*boss/.test(text))return 'Boss Tokens';
     if(/casa|house/.test(text))return 'Casas';
-    if(/bike|bicicleta/.test(text))return 'Bicicletas';
+    if(/bike|bicycle|bicicleta/.test(text))return 'Bicicletas';
     if(/mystic.?ticket/.test(text))return 'Mystic Ticket';
     return 'Outros';
   }

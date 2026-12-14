@@ -99,7 +99,32 @@ const fixture=`<!doctype html><meta charset="utf-8">
   }
   await page.evaluate(()=>document.querySelector('#tr-nick').textContent='Outra');
   await until('ui("fm-data").hidden');
+  await run('ui("home").click();ui("go-gems").click()');
+  await until('!!ui("gm-on")&&!ui("gm-on").disabled');
+  await run('__FeiraLabGlobalCollector.status=()=>({enabled:true,history:{}})');
+  const prices=Object.fromEntries(Array.from({length:8},(_,i)=>['feira-lab:history:v1:sale:mock'+i,{
+    at:Date.now()-60000*(i+1),kind:'item',saleId:String(i+1),currency:'Gemas',quantity:1,
+    itemName:'Common Bicycle #000'+i,unitPrice:900}]));
+  await popup.evaluate(rows=>chrome.storage.local.set(rows),prices);
+  const bike={kind:'item',itemId:70080,itemName:'Common Bicycle',currency:'Gemas',price:600,listingId:'42',
+    quantity:1,quantityKnown:true,observedState:'aberto'};
+  const pageOf=rows=>run('RotomRadar.observe('+JSON.stringify(rows)+',{currency:"Gemas",itemId:70080})');
+  await pageOf([bike,{...bike,listingId:'43',price:851}]);
+  await until('ui("gm-list").textContent.includes("+122 Gemas")');
+  assert.match(await run('ui("gm-list").textContent'),/equilíbrio · 706/);
+  assert.equal(await run('RotomRadar.armed()'),false);
+  for(const width of [320,1280]){
+    await page.setViewportSize({width,height:820});
+    assert.ok(await run('ui("rd-gems").scrollWidth<=ui("rd-gems").clientWidth+1'));
+    await shot('gems-'+width);
+  }
+  await pageOf([]);
+  assert.equal(await run('ui("gm-list").textContent.includes("Common Bicycle")'),false);
+  await pageOf([{...bike,price:760},{...bike,listingId:'43',price:760}]);
+  await run('ui("gm-all").click()');
+  assert.match(await run('ui("gm-list").textContent'),/Sem lucro líquido/);
+  assert.equal(await run('ui("toast").hidden'),true);
   assert.deepEqual(errors,[]);assert.deepEqual(messages,[]);
-  console.log('OK: passive hunt events, costs, goals, reload, pause, trainer, 320/1280 px, no traffic');
+  console.log('OK: farm, goals, reload, pause, trainer, Gemas, empty pages, 320/1280 px, no traffic');
  }finally{await ctx.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -423,6 +423,10 @@
   async function storeRows(data, taskInfo) {
     const now = Date.now(), batch = {};
     const lines = (data.lines || []).filter(line => /^\d{1,24}$/.test(String(line.listingId || '')));
+    if (taskInfo.kind==='item-page' && taskInfo.currency==='orb' && globalThis.RotomGems) {
+      // Empty pages also supersede old quotes. Keep the observations for history.
+      (index.gemReads ||= {})[taskInfo.itemId] = now;
+    }
     const existing = await get(lines.map(line => RECORD_PREFIX + String(line.listingId)));
     for (const line of lines) {
       const id = String(line.listingId || '');
@@ -526,7 +530,7 @@
       if (data.kind === 'history-page') await storeSales(data);
       else await storeRows(data, task);
       if (data.kind === 'pokemon-page' || data.kind === 'item-page')
-        globalThis.RotomRadar?.observe(data.lines || [], timing);
+        globalThis.RotomRadar?.observe(data.lines || [], { ...timing, itemId: data.itemId, currency: data.currency });
       if ((data.kind === 'pokemon-page' || data.kind === 'item-page') && data.currency === 'Coins')
         emit('observations', { rows: data.lines || [], observedAt: Date.now(), task: taskKey(task) });
       const previous = task; task = nextTask(previous, data);
@@ -534,6 +538,12 @@
       // nextTask already unwinds resumeTask after the interleaved first page.
       sinceGold = previous.kind === 'pokemon-page' && previous.currency === 'gold' && previous.page === 0 ? 0 : sinceGold + 1;
       const radar = globalThis.RotomRadar;
+      // Use the same rate-limited queue. Keep the next regular task intact.
+      if (!previous.gemReview && !previous.warmup && !task?.gemReview && !radar?.armed?.()) {
+        const itemId = radar?.itemTask?.(index.itemIds);
+        if (itemId && index.itemIds.includes(itemId))
+          task = { kind: 'item-page', itemId, currency: 'orb', gemReview: true, resumeTask: task };
+      }
       if (sinceGold >= (radar?.armed?.() ? 1 : 2) && radar?.priority?.() &&
           !(task.kind === 'pokemon-page' && task.currency === 'gold' && task.page === 0)) {
         task = { ...firstTask(), resumeTask: task };

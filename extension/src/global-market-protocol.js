@@ -170,6 +170,7 @@ globalThis.__FeiraLabMarketProtocol = (() => {
           && positive(ficha.potencia) && ivTotal !== null && note !== null && quality !== null),
       };
     } else {
+      if (row.meu === true || row.proprio === true) out.own = true;
       out.itemId = positive(row.itemId) ?? null;
       out.itemName = text(row.ficha?.nome ?? row.nome, 100);
       out.category = /^[a-z0-9_-]{1,40}$/i.test(String(row.categoria ?? '')) ? row.categoria : null;

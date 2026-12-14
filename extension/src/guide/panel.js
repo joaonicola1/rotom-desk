@@ -16,7 +16,7 @@
   const saved = await db.get([PLAN,RULES,LOG,PAUSED]);
   let plan = saved[PLAN] || {pool:[],rivals:[]};
   let rules = saved[RULES] || [], log = saved[LOG] || {seen:[],hits:[]};
-  let radar, upgrades, sniper, paused=!!saved[PAUSED];
+  let radar, upgrades, sniper, gems, paused=!!saved[PAUSED];
   let data, names, tab = standalone?'team':'home', timer;
   const save = () => db.set({[PLAN]:plan}).catch(()=>notice('Não foi possível salvar este plano.'));
   const buyer=!standalone&&globalThis.RotomBuyerPanel;
@@ -95,9 +95,10 @@
     const n=rules.filter(r=>!r.paused).length;
     if(!standalone){
       const activity=buyer?.label(),upgrade=upgrades?.label(),watch=sniper?.label();
-      $('pi-mini').textContent=sniper?.highlight()|| (upgrade&&/^\d+ op/.test(upgrade)?upgrade:activity||upgrade||(paused?'Radar pausado':n?n+(n===1?' alerta':' alertas'):'Início'));
+      const opportunity=!paused&&gems?.highlight();
+      $('pi-mini').textContent=sniper?.highlight()||opportunity|| (upgrade&&/^\d+ op/.test(upgrade)?upgrade:activity||upgrade||(paused?'Radar pausado':n?n+(n===1?' alerta':' alertas'):'Início'));
       $('toggle').title=(activity?'Guia · '+activity+' · Abra Compras para parar':'Rotom Desk · Guia do treinador')+
-        (upgrade?' · Upgrades · '+upgrade:'')+(watch?' · Sniper PvP · '+watch:'');
+        (upgrade?' · Upgrades · '+upgrade:'')+(watch?' · Sniper PvP · '+watch:'')+(opportunity?' · Itens · '+opportunity:'');
     }
   }
   if(!standalone) PiTools.mount(host,root,'guia','Guia','Rotom Desk · Guia do treinador');
@@ -109,9 +110,11 @@
   if (!standalone) globalThis.RotomRadar = {
     priority:()=>sniper?.active()===true,
     armed:()=>sniper?.armed()===true,
+    itemTask:ids=>gems?.next(ids,Date.now()),
     observe(rows,timing) {
       try{sniper?.observe(rows,timing);}catch{notice('Não foi possível analisar o PvP.');}
       try{upgrades?.observe(rows);}catch{notice('Não foi possível comparar a equipe.');}
+      if(timing?.itemId)try{gems?.observe(rows,timing);}catch{notice('Não foi possível analisar os itens.');}
       if(paused||!rules.length) return;
       const {alerts,seen}=G.watch(rows,rules,log.seen);
       if(!alerts.length) return;
@@ -129,6 +132,7 @@
   chrome.storage.onChanged.addListener((changes,area)=>{
     if(area!=='local') return;
     upgrades?.changed(changes);
+    gems?.storage(changes);
     if(changes[PAUSED]) { paused=!!changes[PAUSED].newValue;badge(); }
     if(changes[RULES]) { rules=changes[RULES].newValue||[]; badge(); }
     if(changes[LOG]) log=changes[LOG].newValue||{seen:[],hits:[]};
@@ -153,6 +157,8 @@
     return;
   }
   const find=name=>names.get(G.normalize(name));
+  if(buyer&&globalThis.RotomGemsPanel)gems=RotomGemsPanel.create({db,esc,fmt,readListings,badge,
+    collector:globalThis.__FeiraLabGlobalCollector,rules:()=>paused?[]:rules});
   if(!standalone&&globalThis.__FeiraLabGlobalCollector&&globalThis.RotomUpgradePanel){
     upgrades=RotomUpgradePanel.create({db,data,find,fmt,esc,time,readListings,
       profile:()=>sniper?.profile(),monitor:()=>sniper?.warning(),openSniper:()=>{tab='sniper';render();},
@@ -192,6 +198,7 @@
     if(tab==='price') priceView();
     if(tab==='sniper')sniper.mount($('view'));
     if(tab==='farm')farm.mount($('view'));
+    if(tab==='gems')gems.mount($('view'));
     if(tab==='trade')RotomTrade.mount($('view'),{db,esc,fmt,readMarket});
   }
   function homeView(){
@@ -204,6 +211,7 @@
     if(sniper)links.unshift(['sniper','pvp','Sniper de upgrades PvP']);
     if(buyer&&globalThis.RotomTrade)links.splice(1,0,['trade','feira','Meu mercado']);
     if(farm)links.unshift(['farm','ultra','Farm inteligente']);
+    if(gems)links.splice(1,0,['gems','coin','Radar de itens em Gemas']);
     $('view').innerHTML=`<div class="screen" id="trainer">
       <small id="trainer-level"></small><div class="number" id="trainer-name"></div>
       <small id="trainer-tip"></small></div>
@@ -215,13 +223,13 @@
       b.className='shortcut';b.type='button';b.id='go-'+key;
       b.innerHTML=PiTools.icon(sprite,28)+'<span>'+label+'<small id="info-'+key+'"></small></span><b aria-hidden="true">›</b>';
       b.onclick=()=>{
-        if(key==='sniper'||key==='trade'||key==='farm'){tab=key;render();return;}
+        if(['sniper','trade','farm','gems'].includes(key)){tab=key;render();return;}
         if(key==='upgrades'){tab='radar';render();radar.show('upgrades');return;}
         if(buttons[key])return $(key).click();
         if(!PiTools.openTool(key,key==='bolas'?'weekly-tab':null))
           notice('Ative esse painel nos ajustes da Rotom para abrir o atalho.');
       };
-      groups[buttons[key]||key==='upgrades'||key==='sniper'||key==='trade'||key==='farm'?0:1].append(b);
+      groups[buttons[key]||['upgrades','sniper','trade','farm','gems'].includes(key)?0:1].append(b);
     }
     refreshHome();
   }
@@ -242,6 +250,7 @@
     set('info-team',plan.pool.length?plan.pool.length+' no elenco · '+plan.rivals.length+' rivais':'Importar equipe ou buscar na Pokédex');
     set('info-price','Avaliar venda em Coins e Gemas');
     if(farm)set('info-farm',farm.summary());
+    if(gems)set('info-gems',gems.summary());
     if(sniper)set('info-sniper',sniper.label()||'Comparar o poder no tabuleiro');
     if($('info-trade'))set('info-trade','Anúncios, vendas e oportunidades de revenda');
     if(upgrades)set('info-upgrades',upgrades.label()||'Comparar ofertas com a equipe atual');
@@ -365,7 +374,8 @@
     <label><input id="shiny" type="checkbox"> Somente shiny</label></details>`;
   }
   function marketPicker(input=$('name')){
-    const items=['Leaf Stone','Water Stone','Fire Stone','Earth Stone','Enigma Stone'];
+    const items=['Leaf Stone','Water Stone','Fire Stone','Earth Stone','Enigma Stone',
+      'Common Bicycle','Uncommon Bicycle','Rare Bicycle','Mythic Bicycle','Legendary Bicycle','Bicycle Fragment'];
     const picker=RotomPicker.mount(input,data.dex,{items});
     const key='feira-lab:history:v1:index';
     db.get(key).then(records=>{

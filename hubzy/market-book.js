@@ -97,7 +97,14 @@ globalThis.RotomBook=(()=>{
       ['aberto','desconhecido','retencao','retido'].includes(globalThis.RotomGuide.normalize(r.observedState))&&
       pos(r.lastSeenAt)&&r.lastSeenAt<=now&&now-r.lastSeenAt<7200000&&pos(r.lastPrice??r.price)&&r.listingId)
       bucket(r).offers.push(r);
-    for(const r of sales)if(currency(r.currency)&&!r.auction&&r.kind&&r.at<now)bucket(r).sales.push(r);
+    for(const r of sales)if(currency(r.currency)&&!r.auction&&r.kind&&r.at<now){
+      // The public history appends a serial to houses and bicycles. Keep the
+      // rarity, original sale identity, unit price and currency intact.
+      const itemName=r.kind==='item'&&r.itemName?.replace(/\s+#\d+$/, '');
+      const sale=itemName&&itemName!==r.itemName&&/\b(bicycle|house|bicicleta|casa)\b/i.test(itemName)?
+        {...r,itemName}:r;
+      bucket(sale).sales.push(sale);
+    }
     return byName;
   }
   function compare(r,groups,now){
