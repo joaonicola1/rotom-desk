@@ -16,7 +16,7 @@
   const saved = await db.get([PLAN,RULES,LOG,PAUSED]);
   let plan = saved[PLAN] || {pool:[],rivals:[]};
   let rules = saved[RULES] || [], log = saved[LOG] || {seen:[],hits:[]};
-  let radar, upgrades, sniper, gems, account, competition, collection, strategy, economy, arena, central, paused=!!saved[PAUSED];
+  let radar, upgrades, sniper, gems, account, competition, collection, strategy, economy, arena, central, fair, paused=!!saved[PAUSED];
   let data, names, tab = standalone?'team':'home', timer;
   const save = () => db.set({[PLAN]:plan}).catch(()=>notice('Não foi possível salvar este plano.'));
   const buyer=!standalone&&globalThis.RotomBuyerPanel;
@@ -101,7 +101,7 @@
       $('pi-mini').textContent=sniper?.highlight()||cheaper||opportunity|| (upgrade&&/^\d+ op/.test(upgrade)?upgrade:activity||upgrade||(paused?'Radar pausado':n?n+(n===1?' alerta':' alertas'):'Início'));
       $('toggle').title=(activity?'Guia · '+activity+' · Abra Compras para parar':'Rotom Desk · Guia do treinador')+
         (upgrade?' · Upgrades · '+upgrade:'')+(watch?' · Sniper PvP · '+watch:'')+(opportunity?' · Itens · '+opportunity:'')+
-        (cheaper?' · Meu mercado · '+cheaper:'');
+        (cheaper?' · Meu mercado · '+cheaper:'')+(fair?.active()?' · Feira real · '+fair.summary():'');
     }
   }
   if(!standalone) PiTools.mount(host,root,'guia','Guia','Rotom Desk · Guia do treinador');
@@ -117,6 +117,7 @@
     orderCurrency:()=>sniper?.orderCurrency(),
     itemTask:ids=>gems?.next(ids,Date.now()),
     observe(rows,timing) {
+      try{fair?.observe(rows,timing);}catch{notice('Falha ao conferir a Feira real.');}
       try{sniper?.observe(rows,timing);}catch{notice('Não foi possível analisar o PvP.');}
       try{upgrades?.observe(rows);}catch{notice('Não foi possível comparar a equipe.');}
       if(timing?.itemId)try{gems?.observe(rows,timing);}catch{notice('Não foi possível analisar os itens.');}
@@ -174,9 +175,12 @@
   if(buyer&&globalThis.RotomEconomyPanel)economy=RotomEconomyPanel.create({
     db,fmt,esc,time,readMarket,badge,collector:globalThis.__FeiraLabGlobalCollector,go
   });
+  if(economy&&globalThis.RotomFairPanel)fair=RotomFairPanel.create({
+    db,readMarket,find,collector:globalThis.__FeiraLabGlobalCollector,badge,paused:()=>paused,go,esc,time
+  });
   if(economy&&globalThis.RotomArenaPanel)arena=RotomArenaPanel.create({db,economy,find,matrix:data.matrix,esc,fmt,time,go});
   if(arena&&globalThis.RotomCentral)central=RotomCentral.create({
-    arena,db,go,time,esc,paused:()=>paused,collector:globalThis.__FeiraLabGlobalCollector
+    arena,db,go,time,esc,fair,paused:()=>paused,collector:globalThis.__FeiraLabGlobalCollector
   });
   if(buyer&&globalThis.RotomStrategyPanel)strategy=RotomStrategyPanel.create({db,esc,fmt,find,matrix:data.matrix,readMarket});
   if(buyer&&globalThis.RotomCollectionPanel)collection=RotomCollectionPanel.create({db,esc,fmt,time,dex:data.dex});
@@ -216,6 +220,8 @@
     });
     if(tab==='price') priceView();
     if(tab==='account')account.mount($('view'));
+    if(tab==='fair')fair.mount($('view'));
+    if(tab==='coins')economy.mount($('view'),'Coins');
     if(tab==='central')central.mount($('view'));
     if(['economy','assets','sales','ads'].includes(tab))economy.mount($('view'),tab==='economy'?'Gemas':tab);
     if(['arena','events','matches'].includes(tab))arena.mount($('view'),tab==='arena'?'sim':tab);
@@ -242,6 +248,7 @@
     if(economy)links.unshift(['economy','coin','Feira em Gemas'],['assets','feira','Economia e patrimônio']);
     if(arena)links.unshift(['arena','pvp','Evolução e competição']);
     if(collection)links.splice(1,0,['collection','guia','Gestor de coleção']);
+    if(fair)links.unshift(['fair','coin','Feira real em Coins']);
     if(central)links.unshift(['central','guia','Central de comando']);
     $('view').innerHTML=`<div class="screen" id="trainer">
       <small id="trainer-level"></small><div class="number" id="trainer-name"></div>
@@ -254,13 +261,13 @@
       b.className='shortcut';b.type='button';b.id='go-'+key;
       b.innerHTML=PiTools.icon(sprite,28)+'<span>'+label+'<small id="info-'+key+'"></small></span><b aria-hidden="true">›</b>';
       b.onclick=()=>{
-        if(['sniper','trade','farm','gems','account','collection','strategy','economy','assets','arena','central'].includes(key)){tab=key;render();return;}
+        if(['sniper','trade','farm','gems','account','collection','strategy','economy','assets','arena','central','fair'].includes(key)){tab=key;render();return;}
         if(key==='upgrades'){tab='radar';render();radar.show('upgrades');return;}
         if(buttons[key])return $(key).click();
         if(!PiTools.openTool(key,key==='bolas'?'weekly-tab':null))
           notice('Ative esse painel nos ajustes da Rotom para abrir o atalho.');
       };
-      groups[buttons[key]||['upgrades','sniper','trade','farm','gems','account','collection','strategy','economy','assets','arena','central'].includes(key)?0:1].append(b);
+      groups[buttons[key]||['upgrades','sniper','trade','farm','gems','account','collection','strategy','economy','assets','arena','central','fair'].includes(key)?0:1].append(b);
     }
     refreshHome();
   }
@@ -285,6 +292,7 @@
       set('info-economy',economy.summary());
       set('info-assets',economy.highlight()||'Bens, anúncios e vendas reais');
     }
+    if(fair)set('info-fair',fair.summary());
     if(central)set('info-central','Ganhos do dia, decisões e alertas');
     if(arena)set('info-arena','Refino, partidas e torneios');
     if(strategy)set('info-strategy','Farm, PvP, sniper e investimentos');

@@ -203,5 +203,5 @@ globalThis.RotomBuyDOM=(()=>{
     return 'Aguardando uma oferta compatível na lista aberta.';
   }
   return {account,balance,next,checkout,restock,owned,closeShop,refresh,chips,watchStock,waitMessage,
-    one,text,visible,controls,busy,surface,pokemon};
+    one,text,visible,controls,busy,surface,pokemon,item};
 })();

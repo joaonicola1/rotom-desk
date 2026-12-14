@@ -99,6 +99,7 @@ globalThis.RotomEconomyPanel=(()=>{
           ${pair('Lucro simulado',amount(w.profit))}${small('Inicial '+amount(w.initial)+' · até '+amount(w.cap)+' por lote')}
           ${small('Estoque a custo · '+amount(w.open.reduce((s,p)=>s+p.cost,0))+' · '+w.open.length+' de 3 vagas')}
           ${unit==='Gemas'?small('Pensão à parte · '+money(w.pension,'Coins')):''}</article>
+          ${unit==='Coins'?'<button id="ec-real">Configurar Feira real em Coins</button>':''}
           <div class="ec-line"><b>Margem mínima de 15%</b><button id="ec-switch">${w.enabled?'Pausar':'Retomar'}</button></div>
           ${small(!w.enabled?'Simulação pausada.':!collector.status().enabled||!collector.status().history?.enabled?'Ative a coleta e o histórico da Feira.':
             w.at?'Última análise · '+time(w.at)+' · '+w.checked+' ofertas examinadas':'Aguardando coleta.')}
@@ -111,6 +112,7 @@ globalThis.RotomEconomyPanel=(()=>{
             ${small(time(p.at)+(p.kind==='pokemon'&&result.now-p.at>=86400000?' · pensão vencida, capital preso':''))}</article>`).join('')}
           <h3>Saídas simuladas</h3>${w.closed.length?'':small('Sem saídas confirmadas na simulação.')}
           ${w.closed.map(p=>`<article>${pair(p.name,amount(p.profit))}${small('Custo '+amount(p.cost)+' · saída '+amount(p.exit*p.quantity)+' · '+time(p.sold))}</article>`).join('')}`;
+        if($('real'))$('real').onclick=()=>go('fair');
         const reset=tile('<summary>Reiniciar carteira virtual</summary>'+small('Apaga só a simulação em '+unit+' e deixa a carteira pausada.')+
           '<button>Confirmar reinício</button>','details');
         $('body').append(reset);

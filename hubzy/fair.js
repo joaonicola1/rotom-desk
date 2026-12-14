@@ -1,0 +1,260 @@
+'use strict';
+
+globalThis.RotomFairPanel=(()=>{
+  const F=RotomFair,M=RotomBook,B=RotomBuyDOM,D=RotomSniperDOM;
+  const labels={pokemon:'Só Pokémon',item:'Só itens',all:'Pokémon e itens'};
+  const coins=n=>n.toLocaleString('pt-BR')+' Coins';
+  const scope=p=>p.once?'Uma tentativa de até '+coins(p.cap):
+    'Até '+coins(p.budget)+' no total · '+coins(p.cap)+' por lote';
+  function create({db,readMarket,find,collector,badge,paused,go,esc,time}){
+    let nick='',state,epoch=0,loading=false,working=false,stopping=false,offline=false,closed=false;
+    let view,notice='',last=0,checked=0,attempting='',error=false;
+    const queue=new Map(),tried=new Set();
+    const account=()=>B.account();
+    const locked=(n,fn)=>navigator.locks.request(F.key(n),fn);
+    const read=async n=>(await db.get(F.key(n)))[F.key(n)];
+    const write=p=>db.set({[F.key(p.nick)]:p});
+    const env=()=>({nick:account(),level:D.trainer(),now:Date.now(),balance:B.balance('Coins'),find,moves:RotomMoves});
+    const active=()=>!closed&&!error&&!loading&&!stopping&&nick===account()&&F.available(state,nick)>0;
+    const status=()=>{
+      const s=collector.status();
+      if(!navigator.locks)return 'Sem bloqueio exclusivo para comprar.';
+      if(offline||D.taken()||!navigator.onLine)return 'Aguardando conexão com o jogo.';
+      if(paused())return 'Radar de mercado pausado.';
+      if(!s.enabled||!s.history?.enabled)return 'Ative a coleta e o histórico da Feira.';
+      if(document.hidden)return 'Aguardando o jogo ficar visível.';
+      if(!B.balance('Coins')||!D.trainer())return 'Aguardando saldo e nível.';
+      return '';
+    };
+    const summary=()=>active()?'Ligada · restam '+coins(F.available(state,nick)):
+      nick===account()&&state?.orders?.length?'Teste encerrado · confira os pedidos':'Desligada · compras em Coins';
+    const update=()=>{badge();view?.refresh();};
+    function reset(){
+      queue.clear();tried.clear();last=checked=0;notice='';attempting='';error=false;
+    }
+    async function sync(){
+      const n=account(),g=++epoch;
+      state=null;nick=n;reset();loading=!!n;update();
+      if(!n)return;
+      try{
+        const stored=await read(n);
+        if(g===epoch&&account()===n&&stored?.nick===n)state=stored;
+      }catch{if(g===epoch)error=true;}
+      finally{if(g===epoch){loading=false;update();}}
+    }
+    async function change(n,expected,proposal){
+      if(!n||account()!==n||n!==nick||!navigator.locks||loading||stopping)return;
+      const g=++epoch;
+      stopping=true;queue.clear();update();
+      try{
+        await locked(n,async()=>{
+          const old=await read(n);
+          if(g!==epoch||n!==account()||closed)return;
+          if(proposal){
+            if(status()||old?.enabled||old?.pending||old?.token!==expected||working)throw Error();
+            await write(proposal);
+          }else if(old?.nick===n&&old.token===expected&&old.enabled){
+            await write({...old,enabled:false});
+          }
+        });
+      }catch{
+        if(g===epoch){error=true;notice='Falha ao salvar. Confira a autorização antes de recarregar.';}
+      }finally{
+        stopping=false;
+        if(g===epoch&&!error)await sync();else update();
+      }
+    }
+    // Only new automatic pages can initiate a search. Never replay cached
+    // stock, manually opened RMT screens or a virtual wallet's history.
+    function observe(rows,timing){
+      if(!active()||timing?.manual||timing?.currency!=='Coins'||!Array.isArray(rows)||status())return;
+      const now=Date.now(),e=env();
+      last=now;
+      for(const row of rows){
+        if(!row||row.currency!=='Coins')continue;
+        const r={...row,lastSeenAt:now};
+        queue.delete(r.listingId);
+        if(state.kind==='all'||r.kind===state.kind)checked++;
+        const wake=Math.max(now,r.retainedUntil||0);
+        if(!tried.has(r.listingId)&&F.eligible(state,r,{...e,now:wake}))queue.set(r.listingId,r);
+      }
+      view?.refresh();
+      void process();
+    }
+    async function process(){
+      if(working||!active()||!queue.size||status()||!D.free())return;
+      const now=Date.now(),batch=[];
+      for(const [id,r] of queue){
+        if(now-r.lastSeenAt>=120000){queue.delete(id);continue;}
+        if(r.retainedUntil>now)continue;
+        batch.push(r);queue.delete(id);
+      }
+      if(!batch.length)return;
+      const n=nick,g=epoch,grant=state;
+      const current=()=>g===epoch&&n===account()&&!closed&&!stopping&&!error&&!status();
+      working=true;
+      try{
+        const [[offers,sales],data]=await Promise.all([readMarket(),db.get(M.key(n))]);
+        if(!current()||!active()||!D.free())return;
+        const groups=M.index(offers,sales,data[M.key(n)],Date.now());
+        const h=F.choose(grant,batch,{...env(),groups});
+        if(!h)return;
+        const record='feira-lab:global:v1:listing:'+h.listingId;
+        const valid=()=>current()&&F.eligible(grant,h,env());
+        await RotomBuyer.exclusive(n,async safe=>{
+          if(!safe()||!valid()||!D.free())return;
+          const op=D.operation(()=>safe()&&current());
+          attempting=h.name;tried.add(h.listingId);notice='Conferindo '+h.name+' no RMT…';update();
+          try{
+            const item=h.kind==='item';
+            const prepared=item?await op.prepareItem(h):await op.prepare(h,{mark(){}});
+            if(!prepared||!op.valid()||!valid()||prepared.plan.total!==h.cost||
+              prepared.plan.units!==h.quantity||prepared.plan.currency!=='Coins')throw Error();
+            await locked(n,async()=>{
+              const k=F.key(n),snapshot=await db.get([k,record,'rotom:radarPaused']);
+              const stored=snapshot[k],latest=snapshot[record];
+              if(!op.valid()||!valid()||snapshot['rotom:radarPaused']||
+                 JSON.stringify(stored)!==JSON.stringify(grant)||!F.same(h,latest)||!F.eligible(stored,latest,env()))throw Error();
+              const held=F.debit(stored,grant.token,h,env());
+              if(!held)throw Error();
+              await write(held);
+              if(g===epoch)state=held;
+              // A partial write, navigation or interruption leaves this grant
+              // disabled. Only one synchronous checkout can use this debit.
+              let sent=false;
+              try{
+                if(op.valid()&&valid())sent=item?op.submitItem(h,prepared):op.submit(h,prepared);
+              }finally{
+                const next=F.finish(held,sent===true);
+                if(!current())next.enabled=false;
+                await write(next);
+                if(g===epoch){
+                  state=next;
+                  notice=sent?'Pedido enviado. Confira a entrega no jogo.':'Confirmação divergente. Teste interrompido.';
+                }
+              }
+            });
+          }catch{
+            if(g===epoch)notice='Conferência interrompida. Confira o estado dos pedidos no jogo.';
+          }finally{
+            const restored=op.release();
+            if(!restored&&g===epoch)notice+=' Confira os filtros do RMT.';
+          }
+        });
+      }catch{if(g===epoch)notice='Falha de leitura. Aguardando nova página.';}
+      finally{
+        working=false;attempting='';
+        if(g===epoch){
+          try{
+            const p=await read(n);
+            if(g===epoch)state=p?.nick===n?p:null;
+          }catch{if(g===epoch)error=true;}
+        }
+        update();
+      }
+    }
+    function mount(host){
+      const n=account(),root=document.createElement('section');
+      root.id='fair-real';host.replaceChildren(root);
+      const live=()=>root.isConnected&&n&&account()===n&&n===nick;
+      const $=id=>root.querySelector('#fr-'+id);
+      const small=s=>`<small>${esc(s)}</small>`;
+      const style=`<style>
+        #fair-real{color:#fff2de;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+        #fair-real header{display:flex;justify-content:space-between;align-items:center;gap:6px}
+        #fair-real article{margin:9px 0;border:1px solid #845964;border-radius:8px;background:#3c2837;padding:10px}
+        #fair-real .fr-live{border-color:#f6b467;background:#493222}
+        #fair-real small{display:block;font-size:12px;color:#f5d5c2;margin:5px 0;line-height:1.42}
+        #fair-real b{color:#ffdc93}#fair-real strong{font-size:17px;color:#ffe3ac;display:block}
+        #fair-real select,#fair-real button{font-size:12px;max-width:100%;min-width:0}
+        #fair-real button{padding:7px 9px}#fair-real .fr-action{width:100%;margin-top:8px}
+        #fair-real #fr-stop{background:#ab3038;color:#fff}
+        #fair-real #fr-check{display:flex;gap:8px;align-items:center;font-size:13px}
+        #fair-real #fr-ack{flex:none;width:17px;height:17px}
+      </style>`;
+      let lastState='';
+      function refresh(){
+        if(!root.isConnected){if(view?.refresh===refresh)view=null;return;}
+        if(!live()){root.textContent='Conta alterada. Reabra a Feira real.';return;}
+        const p=state,on=!!p?.enabled;
+        const signature=JSON.stringify([p,loading,stopping,error]);
+        if(lastState!==signature){
+          lastState=signature;
+          root.innerHTML=style+`<header><b>Feira real · Coins</b><button id="fr-sim">Simulação</button></header>
+            ${small('Treinador · '+n)}<div id="fr-msg" role="status"></div>`;
+          $('sim').onclick=()=>go('coins');
+          if(loading||stopping){root.append('Conferindo a autorização…');return;}
+          if(on){
+            root.insertAdjacentHTML('beforeend',`<article class="fr-live"><strong>Restam ${coins(F.available(p,n))}</strong>
+              ${small(scope(p))}${small(labels[p.kind]+' · sem reinvestir')}
+              <div id="fr-live"></div><button class="fr-action" id="fr-stop">Desligar Feira real</button></article>`);
+            $('stop').onclick=e=>{if(e.isTrusted&&live())void change(n,p.token,null);};
+          }
+          root.insertAdjacentHTML('beforeend',small('Margem estimada mínima de 15% após a comissão e um dia de pensão para Pokémon. Revenda manual. Pode haver prejuízo.')+
+            small('O saldo do jogo não fica reservado. A autorização continua após recarregar até parar ou atingir o limite. Sem Gemas.')+
+            (p?.orders?.length?`<h3>Pedidos do teste</h3>${p.orders.slice().reverse().map(r=>`<article>
+              <b>${esc(r.name)} × ${r.quantity} · ${coins(r.cost)}</b>
+              ${small(time(r.at)+' · '+(r.status==='sent'?'Enviado, confira a entrega':r.status==='blocked'?'Confirmação bloqueada':'Interrompido, confira no jogo'))}
+              ${small('Alvo por unidade · '+coins(r.exit)+' · ganho estimado '+coins(r.profit))}</article>`).join('')}`:''));
+          if(!on&&!error&&!p?.pending){
+            root.insertAdjacentHTML('beforeend',`<article>
+              <b>Compras desligadas</b>
+              <label>Operação<select id="fr-plan">${F.presets.map((v,i)=>`<option value="${i}">${v.once?'Uma de até '+coins(v.cap):'5 milhões · até 1 milhão por lote'}</option>`).join('')}</select></label>
+              <label>Ofertas permitidas<select id="fr-kind">${Object.entries(labels).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>
+              <div id="fr-review"></div>
+              <label id="fr-check"><input type="checkbox" id="fr-ack">Autorizo gastar Coins do jogo com essas compras.</label>
+              <button class="fr-action" id="fr-arm" disabled>Ativar Feira real</button></article>`);
+            let accepted='';
+            const selection=()=>$('plan').value+'|'+$('kind').value;
+            const preview=()=>{
+              accepted='';$('ack').checked=false;$('arm').disabled=true;
+              $('review').innerHTML=small(scope(F.presets[+$('plan').value])+' · '+labels[$('kind').value]+'. Sem reinvestir.');
+            };
+            $('kind').onchange=$('plan').onchange=preview;preview();
+            $('ack').onchange=e=>{
+              accepted=e.isTrusted&&$('ack').checked?selection():'';
+              $('arm').disabled=!accepted;
+            };
+            $('arm').onclick=e=>{
+              if(!e.isTrusted||!live()||accepted!==selection()||!$('ack').checked||$('arm').disabled||working)return;
+              if(status()){notice=status();refresh();return;}
+              const grant=F.initial(n,+$('plan').value,$('kind').value,crypto.randomUUID(),Date.now());
+              if(grant)void change(n,p?.token,grant);
+            };
+          }
+        }
+        if($('msg'))$('msg').textContent=error?'Autorização indisponível. Verifique o armazenamento.':
+          state?.pending?'Ordem interrompida. Compras bloqueadas. Confira o histórico do jogo.':notice;
+        if($('live'))$('live').innerHTML=small(status()||(attempting?'Conferindo '+attempting:
+          checked?checked+' ofertas lidas · '+time(last):'Aguardando novas ofertas em Coins.'));
+      }
+      view={refresh};refresh();
+    }
+    chrome.storage.onChanged.addListener((changes,area)=>{
+      if(area!=='local'||!nick||working||stopping||loading)return;
+      if(changes[F.key(nick)])void sync();
+    });
+    window.addEventListener('pagehide',()=>{closed=true;queue.clear();epoch++;});
+    window.addEventListener('pageshow',()=>{if(closed){closed=false;void sync();}});
+    window.addEventListener('feira-lab:bridge-status',e=>{
+      try{
+        const s=JSON.parse(e.detail).state;
+        if(['connecting','disconnected','error'].includes(s))offline=true;
+        if(s==='ready')offline=false;
+      }catch{offline=true;}
+      if(offline)queue.clear();
+    });
+    window.addEventListener('keydown',e=>{
+      if(e.isTrusted&&e.key==='Escape'&&attempting&&state?.enabled)void change(nick,state.token,null);
+    },true);
+    setInterval(()=>{
+      if(closed)return;
+      if(nick!==account()){void sync();return;}
+      if(!active()||status())queue.clear();else void process();
+      view?.refresh();
+    },1000);
+    void sync();
+    return {observe,mount,summary,active};
+  }
+  return {create};
+})();

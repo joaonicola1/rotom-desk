@@ -43,6 +43,7 @@ globalThis.RotomCentral=(()=>{
       if(x.account.sniper.aligned===false)lines.push('Confira a referência do PvP no Sniper.');
     }else lines.push('Sniper desligado.');
     if(state.refill)lines.push(state.refill);
+    if(state.fair)lines.push('Feira real · '+state.fair);
     if(!x.view.teams.fetchedAt||x.now-x.view.teams.fetchedAt>300000)lines.push('PvP sem leitura de partidas nos últimos 5 min.');
     if(Object.values(x.wallets).some(w=>w.open.some(p=>p.kind==='pokemon'&&x.now-p.at>=86400000)))
       lines.push('Há capital virtual preso com pensão vencida.');
@@ -87,10 +88,10 @@ globalThis.RotomCentral=(()=>{
         links:[['events','Conferir opções'],['sniper','Sniper']]},
       {title:'Como melhorar nos torneios?',lines:events.length?events:['Abra as inscrições no jogo para conferir cada modalidade.'],
         links:[['events','Torneios'],['matches','Partidas']]},
-      {title:'Como estão as automações?',lines:automation(x,state),links:[['buy','Reposição'],['ads','Anúncios'],['economy','Feira em Gemas']]}
+      {title:'Como estão as automações?',lines:automation(x,state),links:[['fair','Feira real'],['buy','Reposição'],['ads','Anúncios'],['economy','Feira em Gemas']]}
     ];
   }
-  function create({arena,db,go,time,esc,paused,collector}){
+  function create({arena,db,go,time,esc,fair,paused,collector}){
     async function status(nick){
       const B=RotomBuyer,k=B.preference(nick),saved=(await db.get(k))[k];
       const {session:s}=B.snapshot();
@@ -101,7 +102,7 @@ globalThis.RotomCentral=(()=>{
         else refill='Pedido avulso do RMT ativo.';
       }else if(saved?.enabled&&saved.account===nick)refill='Reposição configurada, sem sessão ativa.';
       const current=collector.status();
-      return {online:navigator.onLine,collecting:current.enabled,history:current.history?.enabled,refill,paused:paused()};
+      return {online:navigator.onLine,collecting:current.enabled,history:current.history?.enabled,refill,fair:fair?.summary(),paused:paused()};
     }
     function mount(host){
       const root=document.createElement('section'),nick=trainer();

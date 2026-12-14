@@ -103,6 +103,50 @@ globalThis.RotomSniperDOM=(()=>{
       field.dispatchEvent(new Event('input',{bubbles:true}));
       return until(()=>card(hit),4400);
     }
+    // Whole commodity lot, never a box, special serial or partial purchase.
+    function itemCandidate(hit){
+      const list=one('#modal:not(.hidden) #cm-lista.cm-lista-itens:not(.cm-lista-leilao)');
+      if(!valid()||!owned()||!visible(list)||busy()||hit.currency!=='Coins'||
+         !one('.cm-filtro.on[data-tipo="item"]',surface())||
+         !one('.cmi-linha.on[data-item="'+hit.itemId+'"]',list))return null;
+      const line=one('button.cmv-comprar[data-anuncio="'+hit.listingId+'"]',list)?.closest('.cmv-linha');
+      if(!line||line.querySelector('.cm-retencao,[data-retido-ate],.cm-retido'))return null;
+      const data=D.item(line),balance=D.balance('Coins');
+      if(!data||!balance||balance<hit.cost)return null;
+      const r=data.row;
+      if(r.currency!=='Coins'||r.listingId!==hit.listingId||r.itemName!==hit.name||r.price!==hit.price||
+        r.quantity!==hit.quantity||r.quantity*r.price!==hit.cost||!r.seller||
+        RotomGuide.normalize(r.seller)===RotomGuide.normalize(D.account()))return null;
+      return {...data,plan:{name:hit.name,currency:'Coins',price:r.price,units:r.quantity,total:hit.cost,
+        balance,left:balance-hit.cost}};
+    }
+    async function prepareItem(hit){
+      if(!Number.isSafeInteger(hit.itemId)||hit.itemId<1||!/^[1-9]\d{0,19}$/.test(hit.listingId)||
+          hit.currency!=='Coins'||!await open('community','#cm-lista'))return null;
+      filters=RotomSniperFilters.capture(surface());
+      if(!filters)return null;
+      for(const selector of ['.cm-filtro[data-tipo="item"]:not(.on)','#cm-limpar:not(.hidden)']){
+        if(!valid()||!owned()||busy())return null;
+        const el=controls(selector,surface());
+        if(el){el.click();await wait(180);}
+      }
+      const choice=await until(()=>owned()&&!busy()&&controls('#cm-lista.cm-lista-itens .cmi-linha[data-item="'+hit.itemId+'"]',surface()),3000);
+      if(!choice||text('.cmi-nome b',choice)!==hit.name||!valid())return null;
+      if(!choice.classList.contains('on'))choice.click();
+      const gold=await until(()=>owned()&&!busy()&&text('.cmi-painel.aberto .cmp-tit b',surface())===hit.name&&
+        controls('.cmi-painel.aberto .cmp-switch button[data-swmoeda="gold"]',surface()),2200);
+      if(!gold||!valid())return null;
+      if(!gold.classList.contains('on'))gold.click();
+      return until(()=>itemCandidate(hit),3600);
+    }
+    function submitItem(hit,prepared){
+      const live=itemCandidate(hit);
+      if(!live||live.button!==prepared.button||JSON.stringify(live.row)!==JSON.stringify(prepared.row))return false;
+      const confirm=D.checkout(live,null,valid);
+      if(!confirm||!valid()||!owned()||!one('#modal .cm-folha')?.contains(confirm))return false;
+      confirm.click();
+      return true;
+    }
     function checkPower(el,hit){
       const ficha=one('#ficha.hidden');
       const button=controls('button.cm-ficha',el);
@@ -168,7 +212,7 @@ globalThis.RotomSniperDOM=(()=>{
       confirm.click();
       return true;
     }
-    return {valid,release,capture,prepare,submit,interrupted:()=>manual};
+    return {valid,release,capture,prepare,submit,prepareItem,submitItem,interrupted:()=>manual};
   }
   return {readTeam,free,trainer,operation,taken};
 })();
