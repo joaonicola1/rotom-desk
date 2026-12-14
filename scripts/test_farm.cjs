@@ -194,8 +194,68 @@ const fixture=`<!doctype html><meta charset="utf-8">
   await until('!!ui("cp-save")');
   await page.evaluate(()=>document.querySelector('#tr-nick').textContent='Outro');
   await until('!ui("cp-save")&&!ui("cp-detail").textContent.includes("2.700")');
+  // Separate boxes and real, trusted clicks on disposable fixture controls.
+  await page.evaluate(()=>{
+    document.querySelector('#tr-nick').textContent='Caixa';
+    document.body.insertAdjacentHTML('beforeend','<section id="centro-depot-modal"><h2>Depot</h2>'+
+      '<button role="tab" aria-selected="true">Depot 0</button><button role="tab">Coleção 2</button>'+
+      '<p>Estes entram na venda do Market NPC. Nada guardado</p><div id="depot-guardados"></div></section>');
+    window.picks=0;
+  });
+  const bookKey='rotom:collection:v1:Caixa';
+  await until('chrome.storage.local.get("'+bookKey+'").then(v=>v["'+bookKey+'"]?.depot?.count===0)');
+  await page.evaluate(()=>{
+    const d=document.querySelector('#centro-depot-modal');
+    d.querySelector('h2').textContent='Coleção';
+    d.querySelector('p').textContent='Fora da venda ao NPC.';
+    d.querySelectorAll('[role=tab]').forEach((el,i)=>el.setAttribute('aria-selected',String(i===1)));
+    d.querySelector('#depot-guardados').innerHTML=[1,4].map((power,i)=>
+      '<div><div class="pl-nome">Barboach <span class="pl-lv">Nv '+(110+10*i)+'</span></div>'+
+      '<span>P'+power+'</span><span>IV '+(110+10*i)+'</span><span>Q 1,'+(i?800:400)+'</span><span>N 3,'+(i?700:510)+'</span>'+
+      '<button class="move" title="Devolver ao Depot — volta para a venda ao NPC">Mover</button></div>').join('');
+    d.onclick=()=>window.picks++;
+  });
+  await until('chrome.storage.local.get("'+bookKey+'").then(v=>v["'+bookKey+'"]?.collection?.rows.length===2)');
+  await run('ui("home").click();ui("go-collection").click()');
+  await until('ui("cl-list").textContent.includes("Barboach")');
+  assert.match(await run('ui("cl-status").textContent'),/PvP/);
+  await run('ui("cl-refresh").click()');
+  await until('ui("cl-list").querySelectorAll("article").length===7');
+  await run('ui("cl-source").value="collection";ui("cl-source").dispatchEvent(new Event("change"))');
+  assert.equal(await run('ui("cl-list").querySelectorAll("article").length'),2);
+  for(const width of [320,1280]){
+    await page.setViewportSize({width,height:860});
+    assert.ok(await run('ui("collection").scrollWidth<=ui("collection").clientWidth+1'));
+    await shot('collection-'+width);
+  }
+  await run('(()=>{const el=ui("cl-list").querySelector("select");el.value="reserve";el.dispatchEvent(new Event("change"));})()');
+  await until('ui("cl-list").textContent.includes("Plano escolhido por você")');
+  await run('ui("close").click()');
+  const warnings=[];
+  page.on('dialog',async d=>{warnings.push(d.message());await d.dismiss();});
+  await page.locator('.move').first().click({timeout:3000});
+  assert.equal(await page.evaluate(()=>window.picks),0);
+  assert.match(warnings[0],/Reserva[\s\S]*Depot/);
+  await page.evaluate(()=>{
+    document.querySelector('#depot-guardados').lastElementChild.remove();
+    document.body.insertAdjacentHTML('beforeend','<div class="cm-folha">Qual pokemon?'+
+      '<button id="pick">Barboach Nv 110 · Coleção P1 IV 110</button><button id="inspect" title="Ver ficha">i</button></div>');
+    document.querySelector('#pick').onclick=()=>window.picks++;
+    document.querySelector('#inspect').onclick=()=>window.inspected=true;
+  });
+  await page.locator('#pick').click({timeout:3000});
+  await page.locator('#inspect').click({timeout:3000});
+  assert.equal(warnings.length,2);assert.match(warnings[1],/RMT/);
+  assert.ok(await page.evaluate(()=>window.inspected&&window.picks===0));
+  await until('chrome.storage.local.get("'+bookKey+'").then(v=>v["'+bookKey+'"]?.collection?.partial===true)');
+  assert.equal(await run('chrome.storage.local.get("'+bookKey+'").then(v=>v["'+bookKey+'"].collection.rows.length)'),2);
+  await page.evaluate(()=>{document.querySelector('#tr-nick').textContent='Nova';});
+  await run('ui("toggle").click()');
+  await until('ui("cl-stats").textContent.includes("Coleção")&&!ui("cl-list").textContent.includes("Barboach")');
+  await until('chrome.storage.local.get("rotom:collection:v1:Nova").then(v=>!!v["rotom:collection:v1:Nova"]?.farm)');
+  assert.equal(await run('chrome.storage.local.get("rotom:collection:v1:Nova").then(v=>v["rotom:collection:v1:Nova"].collection)'),undefined);
   assert.ok(!await page.evaluate(()=>window.changedGame));
   assert.deepEqual(errors,[]);assert.deepEqual(messages,[]);
-  console.log('OK: farm, goals, reload, pause, trainer, Gemas, empty pages, 320/1280 px, no traffic');
+  console.log('OK: farm, Gemas, boards, collection, plans, switch, RMT/Depot protection, 320/1280 px, no traffic');
  }finally{await ctx.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
