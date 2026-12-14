@@ -10,7 +10,7 @@ globalThis.RotomBuyerPanel=(()=>{
     #purchase{font-variant-numeric:tabular-nums}
     #purchase .bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
     #purchase .bar h3{margin:0}
-    #purchase .link{background:transparent;box-shadow:none;color:var(--accent);padding:5px 1px;font-size:12px}
+    #purchase .link{background:transparent;border-color:transparent;box-shadow:none;color:var(--accent);padding:5px 1px;font-size:12px}
     #purchase .link:hover{text-decoration:underline}
     #purchase .shortcut{width:100%;padding:13px 11px;font-size:14px}
     #purchase .shortcut small{font-size:12px}
@@ -119,12 +119,12 @@ globalThis.RotomBuyerPanel=(()=>{
       const notice=message||(last?.account===account?last.text:'');
       host.innerHTML=heading+`${notice?'<div id="buy-last" class="result" role="status">'+esc(notice)+'</div>':''}
         ${screen('Coins disponíveis',coins==null?'—':fmt(coins),'Gemas disponíveis',gems==null?'—':fmt(gems))}
-        <h3 class="choice">O que você quer fazer?</h3>
+        <h3 class="choice">Compras com saldo do jogo</h3>
         <div class="shortcuts">
-          <button class="shortcut" id="buy-shop">${icon(true)}<span>Reposição contínua<small>Bolas, poções e revives · sem prazo</small></span><b aria-hidden="true">›</b></button>
-          <button class="shortcut" id="buy-market">${icon(false)}<span>Comprar no RMT<small>Uma compra de Pokémon ou item</small></span><b aria-hidden="true">›</b></button>
+          <button class="shortcut" id="buy-shop">${icon(true)}<span>Reposição contínua<small>Loja · defina o mínimo e até quanto repor</small></span><b aria-hidden="true">›</b></button>
+          <button class="shortcut" id="buy-market">${icon(false)}<span>Comprar no RMT<small>Uma tentativa para um Pokémon ou item</small></span><b aria-hidden="true">›</b></button>
         </div>
-        <div class="bar choice"><small>Quer testar os valores?</small><button id="buy-sim" class="link">Simular reposição ›</button></div>
+        <div class="bar choice"><small>Sem gastar saldo</small><button id="buy-sim" class="link">Simular reposição ›</button></div>
         <div class="bar"><h3>Alertas do Radar</h3><button id="buy-radar" class="link">${paused?'Retomar no Radar':'Ver Radar'} ›</button></div>
         ${paused?'<small>Radar pausado. Retome os alertas para comprar no RMT.</small>':
           eligible.length?eligible.slice(0,3).map(({rule:r,i})=>`<button class="offer" id="buy-rule-${i}">

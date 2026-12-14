@@ -4,7 +4,7 @@
 // permitted outgoing slots and the displayed filters. No catalog replay.
 globalThis.RotomSniper=(()=>{
   const S=RotomSniperCore,D=RotomSniperDOM,B=RotomBuyDOM;
-  function create({db,find,matrix,fmt,esc,onBadge,collector,openUpgrades,onManual,onTeam}){
+  function create({db,find,matrix,fmt,esc,onBadge,collector,openUpgrades,openMatches,onManual,onTeam}){
     const money=(n,currency)=>fmt(n)+(currency==='Gemas'?' Gemas':' Coins');
     const orderCurrency=()=>S.armed(cfg)?S.unitOf(cfg.order):null;
     const orderLimit=()=>money(S.cap(cfg,orderCurrency()),orderCurrency());
@@ -368,7 +368,9 @@ globalThis.RotomSniper=(()=>{
           <div class="sn-stack"><button class="action" id="sn-arm"></button><button class="action" id="sn-arm-gems"></button></div></details>`}`:''}
         </details>
         <div id="sn-list"></div>
-        ${on&&openUpgrades?'<button id="sn-review">Ver descartes no radar</button>':''}
+        ${on?`<div class="fields">
+          ${openUpgrades?'<button id="sn-review">Ver descartes no radar</button>':''}
+          ${openMatches?'<button id="sn-matches">Partidas PvP</button>':''}</div>`:''}
         <details id="sn-past"><summary>Avisos sem compra</summary>
         <small>Últimos 40 alertas sem autorização aplicável. Depois de 2 min, confira a oferta no RMT. Uma leitura antiga não significa venda.</small>
         <div id="sn-alerts"></div></details>
@@ -382,6 +384,7 @@ globalThis.RotomSniper=(()=>{
         const bind=(id,fn)=>{if($(id))$(id).onclick=e=>{if(e.isTrusted&&!loading&&B.account()===nick)fn();};};
         bind('read',read);
         bind('review',openUpgrades);
+        bind('matches',openMatches);
         bind('cancel',()=>save({...cfg,order:null}));
         bind('stop',()=>save({...cfg,enabled:false,order:null}));
         const form=()=>({v:1,nick,enabled:true,team,limit:$('cap').valueAsNumber,

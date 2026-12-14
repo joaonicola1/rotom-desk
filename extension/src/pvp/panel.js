@@ -51,7 +51,7 @@
     </style>
     <button id="toggle" type="button" aria-expanded="false"></button>
     <section id="ranking" class="panel" hidden aria-label="Top 2.000 PvP">
-      <div class="head">Rotom Desk <small>PvP mensal</small><button id="close" aria-label="Fechar">×</button></div>
+      <div class="head">PvP mensal <small>Rotom Desk</small><button id="close" aria-label="Fechar">×</button></div>
       <div class="inside">
         <div class="pair screen">
           <div data-sprite="pvp"><small>Seu PR mensal</small><b data-value="player">—</b><time id="you"></time></div>

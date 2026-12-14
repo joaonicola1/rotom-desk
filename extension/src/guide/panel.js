@@ -13,7 +13,10 @@
     .replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;");
   const factor = x => '×' + x.toLocaleString('pt-BR',{maximumFractionDigits:2});
   const time = t => new Date(t).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
-  const saved = await db.get([PLAN,RULES,LOG,PAUSED]);
+  const D=RotomDirectory;
+  const saved = await db.get([PLAN,RULES,LOG,PAUSED,D.preference]);
+  const trail=[];
+  let directory;
   let plan = saved[PLAN] || {pool:[],rivals:[]};
   let rules = saved[RULES] || [], log = saved[LOG] || {seen:[],hits:[]};
   let radar, upgrades, sniper, gems, account, competition, collection, strategy, economy, arena, central, fair, paused=!!saved[PAUSED];
@@ -25,40 +28,42 @@
   const buttons = {...(standalone?{}:{home:'Início'}),team:'Time',price:'Preços',radar:'Radar',...(buyer?{buy:'Compras'}:{})};
   root.innerHTML = `
   <style>${PiTools.css}
-    .standalone{position:static;width:100%;max-height:none}
+    .standalone{position:static;width:100%;max-height:none;overflow:visible;background:var(--wood);padding-top:7px}
     .standalone .inside{overflow:visible}
-    #rd-perf{margin:10px 0 2px;padding:9px;border:1px solid #845964;border-radius:8px;color:#fff2de;background:#382633;font-size:12px}
-    #rd-perf summary{cursor:pointer;color:#ffda88;font-weight:700}
-    #rd-perf p{margin:6px 0 0;line-height:1.45;overflow-wrap:anywhere}
-    .inside{padding:12px}
-    input:not([type=checkbox]),select,textarea{width:100%;min-width:0;color:#fff1d6;font:inherit;background:#241720;border:1px solid #936057;border-radius:5px;padding:7px;margin:3px 0}
+    ${standalone?'':D.css}
+    .standalone .head{display:none}
+    .standalone #guide-nav{position:sticky;top:0;z-index:5;background:var(--deep);border-radius:6px 6px 0 0}
+    .standalone #guide-nav button{font-size:14px;padding:10px}
+    #guide-nav button{min-width:0;padding-inline:2px}
+    #guide-nav:has(#buy){display:grid;grid-template-columns:1fr .9fr 1.05fr 1fr 1.35fr}
+    #guide-nav button:hover:not([aria-pressed=true]){background:var(--raised);color:var(--text)}
+    #guide-nav #buy.live{box-shadow:inset 0 -3px #44c99a}
+    .head:has(#guide-back:not([hidden])) .lens{display:none}
+    #guide-title{min-width:0;font-size:14px;overflow-wrap:anywhere}
+    @media(max-width:380px){#guide-title{font-size:12px}}
+    #guide-title:focus{outline:none}
+    #guide-nav #radar.has-hit{box-shadow:inset 0 -3px #58dcac}
+    #guide:not(:has(#home[aria-pressed=true])) #toast{display:none}
+    #toast{width:100%;margin:0 0 10px;background:#183d37;border-color:#477f6d;color:#b3f4da;text-align:left}
+    #message:not(:empty){color:var(--accent);margin:0 0 9px}
+    #message:empty{display:none}
     textarea{resize:vertical;min-height:52px}
     .fields{margin:6px 0;align-items:end}
-    .line{display:flex;align-items:center;justify-content:space-between;gap:7px;border-bottom:1px solid #633748;padding:8px 1px}
+    .line{display:flex;align-items:center;justify-content:space-between;gap:7px;border-bottom:1px solid var(--edge);padding:8px 1px}
     .line small{display:block}.line button{flex:none}
-    #message{color:var(--accent);margin:4px 0}#message:empty{display:none}
     .result{border-left:3px solid #87d7af;background:#432b38;padding:8px;margin:6px 0}
     .chart{display:flex;gap:3px;align-items:end;height:74px;padding:8px;background:#281822;border-radius:6px}
     .chart i{background:#90d9bb;flex:1;min-height:2px;border-radius:3px 3px 0 0}
     .chart i.empty{background:#714655}
-    #toast{position:fixed;bottom:15px;left:12px;z-index:2147483560;max-width:min(330px,90vw);text-align:left;padding:12px;background:#463046;border:2px solid #ffdb87}
     .board{display:grid;gap:3px;margin:6px 0}.board div{display:flex;gap:6px;padding:5px 7px;background:#4b303e;border-radius:4px}
-    .board span{min-width:74px;color:#efbe99}
-    details{margin:8px 0}summary{font-weight:bold;color:#ffe2a3}
-    label{display:block;font-size:12px;color:#f4d7c5}
-    .tabs button{font-size:12px;padding:6px 2px}
-    #guide-nav:has(#buy){display:grid;grid-template-columns:1fr .92fr 1.05fr 1fr 1.27fr}
-    #guide-nav:has(#buy) button{min-width:0;padding-inline:1px}
-    #guide-nav:has(#buy) button::before{display:none}
-    #guide-nav #buy:not([aria-pressed=true]){color:#ffdb87}
+    .board span{min-width:74px}
+    details{margin:8px 0}
+    label{font-size:12px;color:var(--muted)}
     .shortcuts{display:grid;gap:6px}
     .shortcut{display:grid;grid-template-columns:30px 1fr 12px;align-items:center;gap:9px;text-align:left;padding:8px 10px}
-    .shortcut b{font-size:21px;color:var(--accent)}.shortcut small{display:block;font-size:11px;line-height:1.4;font-weight:500;color:#f0cebe;margin-top:2px}
+    .shortcut b{font-size:21px;color:var(--accent)}.shortcut small{display:block;font-size:12px;line-height:1.4;font-weight:500;color:var(--muted);margin-top:2px}
     .market-search label{display:flex;align-items:center;justify-content:space-between}
     .market-search select{width:60%}
-    #go-central{background:#20443f;border-color:#699787;color:#dbffec}
-    #go-central small{color:#bce6db}#go-central:hover{background:#29564f}
-    #trainer .number{margin:1px 0 3px}
     .intro{margin:3px 0 10px;color:var(--muted);font-size:12px}
     .types{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0}
     .types span{border:1px solid #895865;border-radius:4px;background:#452639;color:#ffdaad;padding:3px 7px}
@@ -72,11 +77,12 @@
     .buttons button{flex:auto}
   </style>
   <button type="button" id="toggle" aria-expanded="false" ${standalone?'hidden':''}></button>
-  <button id="toast" role="status" hidden></button>
   <section id="guide" aria-label="Guia do treinador" class="panel ${standalone?'standalone':'hidden'}">
-    <div class="head">Guia <small>PokéIdle</small><button id="close" aria-label="Fechar" ${standalone?'hidden':''}>×</button></div>
+    <div class="head"><button id="guide-back" aria-label="Voltar" title="Voltar" hidden>←</button>
+      <span id="guide-title" role="heading" aria-level="2" tabindex="-1">Guia do treinador</span><button id="close" aria-label="Fechar" ${standalone?'hidden':''}>×</button></div>
+    <nav class="tabs" id="guide-nav" aria-label="Guia">${Object.entries(buttons).map(([k,v])=>`<button id="${k}">${v}</button>`).join('')}</nav>
     <div class="inside">
-      <div class="tabs" id="guide-nav">${Object.entries(buttons).map(([k,v])=>`<button id="${k}">${v}</button>`).join('')}</div>
+      <button id="toast" aria-live="polite" hidden></button>
       <div id="message" role="status"></div>
       <div id="view">Carregando o guia…</div>
     </div>
@@ -94,10 +100,16 @@
   }
   $('toggle').onclick=()=>setOpen(!open());
   $('close').onclick=()=>setOpen(false);
-  $('toast').onclick=()=>{
+  function clearHit(){
     $('toast').hidden=true;
-    tab='radar';
-    if(!open()) $('toggle').click(); else render();
+    $('toggle').classList.remove('has-hit');
+    clearTimeout(timer);
+    badge();
+  }
+  $('toast').onclick=()=>{
+    clearHit();
+    if(!open())$('toggle').click();
+    go('radar');
     radar?.show('events');
   };
   function badge() {
@@ -105,8 +117,12 @@
     if(!standalone){
       const activity=buyer?.label(),upgrade=upgrades?.label(),watch=sniper?.label();
       const opportunity=!paused&&gems?.highlight(),cheaper=!paused&&economy?.highlight();
-      $('pi-mini').textContent=sniper?.highlight()||cheaper||opportunity|| (upgrade&&/^\d+ op/.test(upgrade)?upgrade:activity||upgrade||(paused?'Radar pausado':n?n+(n===1?' alerta':' alertas'):'Início'));
-      $('toggle').title=(activity?'Guia · '+activity+' · Abra Compras para parar':'Rotom Desk · Guia do treinador')+
+      if(buyer)$('buy').classList.toggle('live',buyer.active());
+      const hit=!$('toast').hidden;
+      $('radar').classList.toggle('has-hit',hit);
+      $('radar').title=hit?$('toast').textContent:'Radar de mercado';
+      $('pi-mini').textContent=hit?'Novo alerta':sniper?.highlight()||cheaper||opportunity|| (upgrade&&/^\d+ op/.test(upgrade)?upgrade:activity||upgrade||(paused?'Radar pausado':n?n+(n===1?' alerta':' alertas'):'Início'));
+      $('toggle').title=hit?$('toast').textContent:(activity?'Guia · '+activity+' · Abra Compras para parar':'Rotom Desk · Guia do treinador')+
         (upgrade?' · Upgrades · '+upgrade:'')+(watch?' · Sniper PvP · '+watch:'')+(opportunity?' · Itens · '+opportunity:'')+
         (cheaper?' · Meu mercado · '+cheaper:'')+(fair?.active()?' · Feira real · '+fair.summary():'');
     }
@@ -114,7 +130,39 @@
   if(!standalone) PiTools.mount(host,root,'guia','Guia','Rotom Desk · Guia do treinador');
   if(buyer)buyer.onStatus(badge);
   badge();
-  for(const key of Object.keys(buttons)) $(key).onclick=()=>{tab=key;render();};
+  for(const key of Object.keys(buttons))$(key).onclick=()=>{
+    if(key==='radar'&&!$('toast').hidden)$('toast').click();
+    else go(key);
+  };
+  $('guide-back').onclick=()=>{
+    const last=trail.pop()||{key:'home'};
+    tab=last.key;
+    render(undefined,true);
+    if(last.pane)radar?.show(last.pane);
+    if(tab==='home'&&$(last.focus))$(last.focus).focus({preventScroll:true});
+    else $('guide-title').focus({preventScroll:true});
+  };
+  function go(key,seed){
+    if(!data)return;
+    if(['bolas','feira','pvp'].includes(key)){
+      if(!PiTools.openTool(key,key==='bolas'?'weekly-tab':null)){
+        notice('Ative esse painel nos ajustes da Rotom para abrir o atalho.');
+        $('message').scrollIntoView({block:'nearest'});
+      }
+      return;
+    }
+    const next=key==='upgrades'?'radar':key;
+    if(!standalone&&next!==tab&&next!=='home'){
+      if(tab==='home')directory.remember();
+      const pane=tab==='radar'&&root.querySelector('#market-radar button[id^="show-"][aria-pressed=true]')?.id.slice(5);
+      trail.push({key:tab,pane,focus:root.activeElement?.id});
+      if(trail.length>12)trail.shift();
+    }
+    if(next==='home')trail.length=0;
+    tab=next;render(seed);
+    if(key==='upgrades')radar.show('upgrades');
+    if(!standalone)$('guide-title').focus({preventScroll:true});
+  }
 
   // Only the isolated collector passes validated, public listing rows here.
   if (!standalone) globalThis.RotomRadar = {
@@ -139,7 +187,8 @@
         (alerts.length>1?' e mais '+(alerts.length-1):'')+' · Ver radar';
       $('toast').hidden=false;
       clearTimeout(timer);
-      timer=setTimeout(()=>$('toast').hidden=true,10000);
+      $('toggle').classList.add('has-hit');badge();
+      timer=setTimeout(clearHit,15000);
     }
   };
   chrome.storage.onChanged.addListener((changes,area)=>{
@@ -179,11 +228,10 @@
     collector:globalThis.__FeiraLabGlobalCollector,rules:()=>paused?[]:rules});
   if(!standalone&&globalThis.__FeiraLabGlobalCollector&&globalThis.RotomUpgradePanel){
     upgrades=RotomUpgradePanel.create({db,data,find,fmt,esc,time,readListings:recentListings,
-      profile:()=>sniper?.profile(),monitor:()=>sniper?.warning(),openSniper:()=>{tab='sniper';render();},
+      profile:()=>sniper?.profile(),monitor:()=>sniper?.warning(),openSniper:()=>go('sniper'),
       collector:globalThis.__FeiraLabGlobalCollector,onBadge:badge});
   }
   if(buyer&&globalThis.RotomAccountPanel)account=RotomAccountPanel.create({db,esc,fmt,time,dex:data.dex});
-  const go=key=>{tab=key;render();};
   if(buyer&&globalThis.RotomEconomyPanel)economy=RotomEconomyPanel.create({
     db,fmt,esc,time,readMarket:recentMarket,badge,collector,go
   });
@@ -197,26 +245,40 @@
   if(buyer&&globalThis.RotomStrategyPanel)strategy=RotomStrategyPanel.create({db,esc,fmt,find,matrix:data.matrix,readMarket:recentMarket});
   if(buyer&&globalThis.RotomCollectionPanel)collection=RotomCollectionPanel.create({db,esc,fmt,time,dex:data.dex});
   if(buyer&&globalThis.RotomCompetitionPanel)competition=RotomCompetitionPanel.create({
-    db,find,matrix:data.matrix,fmt,esc,time,readMarket:recentMarket,openSniper:()=>{tab='sniper';render();}
+    db,find,matrix:data.matrix,fmt,esc,time,readMarket:recentMarket,openSniper:()=>go('sniper')
   });
   if(buyer&&globalThis.RotomSniper){
     sniper=RotomSniper.create({db,find,matrix:data.matrix,fmt,esc,onBadge:badge,
       onTeam:team=>account?.recordTeam(team),onManual:rows=>upgrades?.observe(rows,true),
-      openUpgrades:()=>{tab='radar';render();radar.show('upgrades');upgrades.select('excluded');},
+      openMatches:arena?()=>go('matches'):null,
+      openUpgrades:()=>{go('upgrades');upgrades.select('excluded');},
       collector:globalThis.__FeiraLabGlobalCollector});
   }
   const selection=key=>plan[key].map(find).filter(Boolean);
-  function openBuyer(seed){
-    tab='buy';render(seed);
-  }
-  function render(seed){
+  if(!standalone)directory=D.create({$,db,go,saved:saved[D.preference],enabled:{
+    team:true,price:true,radar:true,bolas:true,feira:true,pvp:true,
+    buy:buyer,central,account,strategy,farm,collection,arena,matches:arena,events:arena,
+    upgrades,sniper,gems,trade:globalThis.RotomTrade,economy,assets:economy,ads:economy,sales:economy,coins:economy,fair
+  }});
+  const openBuyer=seed=>go('buy',seed);
+  function render(seed,returning=false){
     if(!data) return;
+    $('guide-back').hidden=standalone||tab==='home';
+    const section=['assets','sales','ads','coins','economy'].includes(tab)?'Mercado':D.category(tab);
+    $('guide-title').textContent=tab==='home'?'Guia do treinador':buttons[tab]?D.title(tab):'Guia · '+section;
+    $('guide-back').title='Voltar para '+(D.title(trail.at(-1)?.key)||'Início');
+    $('guide-back').setAttribute('aria-label',$('guide-back').title);
     notice('');
     for(const key of Object.keys(buttons)) $(key).setAttribute('aria-pressed',String(key===tab));
     radar=null;
     $('view').replaceChildren();
     root.querySelector('.inside').scrollTop=0;
-    if(tab==='home')homeView();
+    if(tab==='home'){
+      const scroll=directory.mount(collector?.metrics,returning);
+      if($('rd-perf'))$('rd-perf').ontoggle=refreshHome;
+      refreshHome();
+      root.querySelector('.inside').scrollTop=scroll;
+    }
     if(tab==='team'){
       roster();teamView();competition?.mount($('view'));
       if($('add-rivals'))$('add-rivals').onclick=()=>{$('roster').open=true;$('rivals').click();$('lookup').focus();};
@@ -228,7 +290,7 @@
     });
     if(tab==='buy')buyer.mount($('view'),{
       state:()=>({rules,paused}),marketPicker,fmt,esc,seed,isPokemon:name=>!!find(name),
-      openRadar:k=>{tab='radar';render();radar.show(k);}
+      openRadar:k=>{go('radar');radar.show(k);}
     });
     if(tab==='price') priceView();
     if(tab==='account')account.mount($('view'));
@@ -243,47 +305,6 @@
     if(tab==='farm')farm.mount($('view'));
     if(tab==='gems')gems.mount($('view'));
     if(tab==='trade')RotomTrade.mount($('view'),{db,esc,fmt,readMarket:recentMarket});
-  }
-  function homeView(){
-    const links=[
-      ['team','guia','Montar time'],['price','coin','Consultar preços'],['radar','feira','Radar de mercado'],
-      ['bolas','ultra','Top Catch'],['feira','feira','Feira virtual'],['pvp','pvp','PvP mensal']
-    ];
-    if(buyer)links.splice(2,0,['buy','coin','Compras e reposição']);
-    if(upgrades)links.splice(1,0,['upgrades','pvp','Radar de upgrades']);
-    if(sniper)links.unshift(['sniper','pvp','Sniper de upgrades PvP']);
-    if(buyer&&globalThis.RotomTrade)links.splice(1,0,['trade','feira','Meu mercado']);
-    if(farm)links.unshift(['farm','ultra','Farm inteligente']);
-    if(account)links.unshift(['account','guia','Minha conta']);
-    if(gems)links.splice(1,0,['gems','coin','Radar de itens em Gemas']);
-    if(strategy)links.unshift(['strategy','guia','Relatório diário']);
-    if(economy)links.unshift(['economy','coin','Feira em Gemas'],['assets','feira','Economia e patrimônio']);
-    if(arena)links.unshift(['arena','pvp','Evolução e competição']);
-    if(collection)links.splice(1,0,['collection','guia','Gestor de coleção']);
-    if(fair)links.unshift(['fair','coin','Feira real em Coins']);
-    if(central)links.unshift(['central','guia','Central de comando']);
-    $('view').innerHTML=`<div class="screen" id="trainer">
-      <small id="trainer-level"></small><div class="number" id="trainer-name"></div>
-      <small id="trainer-tip"></small></div>
-      <h3>Planejar</h3><div class="shortcuts"></div>
-      <h3>Acompanhar</h3><div class="shortcuts"></div>
-      ${collector?.metrics?'<details id="rd-perf"><summary>Desempenho da Rotom · 3.2</summary><p id="rd-cache"></p><p id="rd-reads"></p><p id="rd-memory"></p></details>':''}`;
-    if($('rd-perf'))$('rd-perf').ontoggle=refreshHome;
-    const groups=root.querySelectorAll('.shortcuts');
-    for(const [i,[key,sprite,label]] of links.entries()){
-      const b=document.createElement('button');
-      b.className='shortcut';b.type='button';b.id='go-'+key;
-      b.innerHTML=PiTools.icon(sprite,28)+'<span>'+label+'<small id="info-'+key+'"></small></span><b aria-hidden="true">›</b>';
-      b.onclick=()=>{
-        if(['sniper','trade','farm','gems','account','collection','strategy','economy','assets','arena','central','fair'].includes(key)){tab=key;render();return;}
-        if(key==='upgrades'){tab='radar';render();radar.show('upgrades');return;}
-        if(buttons[key])return $(key).click();
-        if(!PiTools.openTool(key,key==='bolas'?'weekly-tab':null))
-          notice('Ative esse painel nos ajustes da Rotom para abrir o atalho.');
-      };
-      groups[buttons[key]||['upgrades','sniper','trade','farm','gems','account','collection','strategy','economy','assets','arena','central','fair'].includes(key)?0:1].append(b);
-    }
-    refreshHome();
   }
   function refreshHome(){
     if(tab!=='home'||!open()||!$('trainer')||document.hidden)return;
@@ -304,20 +325,28 @@
     }
     set('trainer-level',level?'TREINADOR · NV. '+fmt(level):'GUIA DO TREINADOR');
     set('trainer-name',nick&&nick!=='—'?nick:'PokéIdle');
-    set('trainer-tip',!plan.pool.length?'Comece adicionando a equipe que aparece no jogo.':
-      weekly?.active?'Piloto em andamento. Acompanhe os lançamentos em Bolas.':
-      !rules.length?'Consulte um preço e crie um alerta para a próxima oferta.':
-      'Confira o time salvo e os resultados dos seus painéis.');
+    const active=[buyer?.label(),fair?.active()?'Feira real':'',sniper?.armed()?'Compra PvP':'',weekly?.active?'Piloto':''].filter(Boolean);
+    set('trainer-tip',active.length?'Em uso · '+active.join(' · '):
+      paused?'Radar de mercado pausado':competition?.summary()||(plan.pool.length?plan.pool.length+' no elenco · '+plan.rivals.length+' rivais':'Adicione sua equipe em Montar time.'));
+    for(const [id,on] of [['buy',buyer?.active()],['sniper',sniper?.armed()],['fair',fair?.active()],['bolas',weekly?.active]])
+      $('go-'+id)?.toggleAttribute('data-live',!!on);
     set('info-team',competition?(competition.summary()||'PvP, torneios e elenco livre'):
       plan.pool.length?plan.pool.length+' no elenco · '+plan.rivals.length+' rivais':'Importar equipe ou buscar na Pokédex');
     set('info-price','Avaliar venda em Coins e Gemas');
     if(economy){
       set('info-economy',economy.summary());
+      set('info-sales','Receita, taxas e lucro líquido');
+      set('info-ads','Concorrência e ajustes de preço');
+      set('info-coins','Carteira simulada para revenda');
       set('info-assets',economy.highlight()||'Bens, anúncios e vendas reais');
     }
     if(fair)set('info-fair',fair.summary());
     if(central)set('info-central','Ganhos do dia, decisões e alertas');
-    if(arena)set('info-arena','Refino, partidas e torneios');
+    if(arena){
+      set('info-arena','Simular evolução e refino');
+      set('info-matches','Vitórias, derrotas e dano por equipe');
+      set('info-events','Formações e reservas por modalidade');
+    }
     if(strategy)set('info-strategy','Farm, PvP, sniper e investimentos');
     if(account)set('info-account','Patrimônio e desempenho no PvP');
     if(collection)set('info-collection',collection.summary());

@@ -54,6 +54,11 @@ globalThis.RotomMarketRadar=(()=>{
       #rule-editor[open]>summary{margin-bottom:10px}
       #market-radar .tabs{flex-wrap:wrap}
       #market-radar .tabs button{flex:1 1 auto;font-size:11px;padding:7px 4px}
+      @media(max-width:380px){
+        #market-radar>.tabs:first-of-type{display:grid;grid-template-columns:repeat(6,1fr)}
+        #market-radar>.tabs:first-of-type button{grid-column:span 3;padding-inline:1px}
+        #market-radar>.tabs:first-of-type:has(#show-upgrades) button:nth-child(-n+3){grid-column:span 2}
+      }
       #market-radar .fields{align-items:end}
       #market-radar .line>*{min-width:0}
       #market-radar .box .buttons button{font-size:11px;padding:6px}

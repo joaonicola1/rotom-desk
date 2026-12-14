@@ -173,14 +173,14 @@
         #trial-lead{font-size:16px}
         #trial-stats{font-size:12px}
         #trial-note{min-height:18px}
-        @media(max-width:420px){.tabs{display:grid;grid-template-columns:repeat(3,1fr)}}
+        @media(max-width:420px){.tabs{display:grid;grid-template-columns:repeat(6,1fr)}.tabs button{grid-column:span 2}.tabs button:nth-child(n+4){grid-column:span 3}}
         #auto-positions:empty::before{content:"Aguardando carteira…"}
         .status:empty{display:none}.history small{display:block}.wallet{background:var(--slot);padding:8px;border-radius:5px}
         .number{display:block;color:var(--accent);font-weight:bold;font-size:22px}
       </style>
       <button id="toggle" type="button" aria-expanded="false"></button>
       <section class="panel hidden" id="panel" aria-label="Rotom Desk, simulador de revenda">
-        <div class="head">Rotom Desk <small>Feira virtual</small><button id="close" aria-label="Recolher">×</button></div>
+        <div class="head">Feira virtual <small>Rotom Desk</small><button id="close" aria-label="Recolher">×</button></div>
         <div class="tabs" role="group" aria-label="Seções">
           <button data-tab="auto" aria-pressed="true">Carteira</button>
           <button data-tab="trial" aria-pressed="false">Teste</button>

@@ -1,10 +1,16 @@
 'use strict';
 const viewsKey='rotomDesk:views';
 const byId=id=>document.getElementById(id);
-const message=text=>{byId('status').textContent=text};
+const message=(text,error=false)=>{
+  byId('status').textContent=text;
+  byId('status').classList.toggle('error',error);
+};
 const tabs=['feira','bolas','pvp','guia'];
 const fieldset=document.querySelector('fieldset');
 const api=chrome.storage.local;
+const edition=document.body.dataset.edition;
+byId('edition').textContent=edition==='Hubzy'?'Hubzy · Compras opcionais':'Chrome · Somente simulação';
+for(const key of tabs)byId(key).parentElement.insertAdjacentHTML('afterbegin',PiTools.icon(key,24));
 async function load(){
   const data=await api.get([viewsKey,'cfg','feiraLab:config']);
   const views=data[viewsKey]||{};
@@ -14,15 +20,19 @@ async function load(){
   byId('alert').value=data.cfg?.alertaEstoque??300;
   byId('beast-alert').value=data.cfg?.alertaBeast??10;
   fieldset.disabled=false;
-  message('Perfil local · Somente simulação');
+  message('Ajustes locais · Salvamento automático');
 }
 fieldset.addEventListener('change',async event=>{
   const alert=byId('alert').valueAsNumber;
   const beast=byId('beast-alert').valueAsNumber;
   if([alert,beast].some(v=>!Number.isInteger(v)||v<0||v>999999)){
-    message('Informe um limite de 0 a 999.999.');return;
+    const invalid=fieldset.querySelector('input:invalid');
+    if(event.target.type==='checkbox')event.target.checked=!event.target.checked;
+    message('Use números inteiros de 0 a 999.999.',true);
+    invalid?.focus();return;
   }
   fieldset.disabled=true;
+  message('Salvando…');
   try{
     const views=Object.fromEntries(tabs.map(k=>[k,byId(k).checked]));
     const saved=await api.get(['cfg','feiraLab:config']);
@@ -33,7 +43,7 @@ fieldset.addEventListener('change',async event=>{
       patch['feiraLab:config']={...saved['feiraLab:config'],enabled:true};
     await api.set(patch);
     message('Ajustes salvos neste perfil.');
-  }catch{message('Falha ao salvar. Abra o painel novamente.')}
+  }catch{message('Falha ao salvar. Abra o painel novamente.',true)}
   finally{fieldset.disabled=false;}
 });
-load().catch(()=>message('Não foi possível ler os ajustes.'));
+load().catch(()=>message('Não foi possível ler os ajustes.',true));

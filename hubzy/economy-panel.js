@@ -71,7 +71,7 @@ globalThis.RotomEconomyPanel=(()=>{
       const live=()=>session===gen&&root.isConnected&&nick&&nick===trainer();
       let result,seq=0;
       root.innerHTML=`<style>${styles}</style><div class="ec-line"><b>Economia e Feira</b><button id="ec-update">Atualizar</button></div>
-        <nav>${[['Gemas','Feira em Gemas'],['Coins','Feira em Coins'],['assets','Patrimônio'],['ads','Anúncios'],['sales','Vendas reais']].map(([key,v])=>
+        <nav>${[['Gemas','Simular em Gemas'],['Coins','Simular em Coins'],['assets','Patrimônio'],['ads','Anúncios'],['sales','Vendas reais']].map(([key,v])=>
           `<button data-mode="${key}">${v}</button>`).join('')}<button id="ec-market">Meu mercado</button></nav>
         <small id="ec-status" role="status"></small><div id="ec-body"></div>`;
       const tiles=(rows,render)=>{

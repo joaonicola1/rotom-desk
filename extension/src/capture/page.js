@@ -80,7 +80,7 @@
       </style>
       <button class="pill" id="toggle" type="button" aria-expanded="false"></button>
       <section class="panel" id="card" hidden aria-label="Medição de bolas">
-        <div class="head">Rotom Desk <small>Bolas</small><button id="close" aria-label="Fechar">×</button></div>
+        <div class="head">Bolas <small>Rotom Desk</small><button id="close" aria-label="Fechar">×</button></div>
         <div class="inside">
           ${WeeklyPanel.markup}
           <div id="stock-panel">
