@@ -32,7 +32,7 @@ const row={currency:'Coins',kind:'pokemon',observedState:'aberto',listingId:'101
     individualIVs:{hp:31,atk:27,def:14,spatk:3,spdef:29,speed:29},shiny:false,refinement:0,zMove:false,aoeTm:false}};
 const fixture=`<!doctype html><meta charset="utf-8">
 <style>.hidden,[hidden]{display:none!important}.dir{width:340px;margin-left:auto}#modal{width:400px}</style>
-<main id="app"><span id="tr-nick">Teste</span><b id="tr-level">1.430</b><b id="tr-gold">68.000.000</b>
+<main id="app"><span id="tr-nick">Teste</span><b id="tr-level">1.430</b><b id="tr-gold">68.000.000</b><b id="tr-gemas">100</b>
 <button data-modal="pvp">PvP</button><button data-modal="community">RMT</button>
 <div id="auto-ball-opts"><button class="auto-chip" title="Ultra Ball — eficiência"><span class="q">220</span></button></div>
 <aside class="col dir"></aside></main>
@@ -69,6 +69,10 @@ $('[data-modal=community]').onclick=()=>{
     '<button id="cm-agregar" class="on">Agrupar</button><button id="cm-p5" class="on">P5</button>'+
     '<input id="cm-nivel-min" type="number" value="1005"><input id="cm-preco-max" value="90000000">'+
     '<button id="cm-limpar">Limpar</button><input id="cm-busca" value="Lucario"><section id="cm-lista"></section>';
+  if(variant.startsWith('gem')){
+    $('.cm-moeda.on').classList.remove('on');
+    $('.cm-moeda').classList.add('on');
+  }
   $('#cm-limpar').onclick=()=>{
     for(const id of ['#cm-nivel-min','#cm-preco-max','#cm-busca'])$(id).value='';
     for(const id of ['#cm-agregar','#cm-p5'])$(id).classList.remove('on');
@@ -89,6 +93,14 @@ $('[data-modal=community]').onclick=()=>{
       '<span class="pk-selo-q">Q 1,577</span><span class="pk-selo-n">N 3,610</span></div></div>'+
       '<button class="cm-ficha">Ver ficha</button><div class="cm-rodape"><span class="cm-preco" title="18.000.000"><span class="mk-moeda">18M</span></span>'+
       '<div class="cm-vend">de <b>Outro</b></div></div><div class="cm-botoes"><button class="cm-btn comprar" disabled data-retido-ate="1">Comprar</button></div></div>';
+    if(variant.startsWith('gem')){
+      window.searchUnit=$('.cm-moeda.on').dataset.moedaFiltro;
+      const price=$('.cm-preco');
+      price.classList.add('orb');price.title=price.textContent='25';
+      if(variant!=='gem-drift')$('.dlg-custo-moeda').className='dlg-custo-moeda gema';
+      $('.dlg-custo-num').textContent='25';
+      $('.saldo span').textContent='100';$('.fim b').textContent='75';
+    }
     $('.cm-ficha').onclick=()=>{calls.push('ficha');show('#ficha');};
     const bt=$('.cm-btn');
     bt.onclick=()=>{calls.push('review');show('#confirmar');if(variant==='drift')$('.dlg-custo-num').textContent='18.000.001';};
@@ -318,6 +330,68 @@ $('[data-modal=community]').onclick=()=>{
   await observe({});
   await until(async()=>!(await read()).enabled);
   assert.deepEqual(await calls(),[]);
+  // Both feeds are advisory until a trusted, currency-specific opt-in.
+  await page.reload();await open();
+  const gem={currency:'Gemas',price:25};
+  const setGem=value=>run('(()=>{const input=ui("sn-gem-cap");input.value='+JSON.stringify(value)+';input.dispatchEvent(new Event("input"))})()');
+  assert.equal(await run('ui("sn-arm-gems").hidden'),true);
+  await setGem('0');
+  assert.ok(await run('ui("sn-watch").disabled&&ui("sn-arm-gems").disabled'));
+  await setGem('30');
+  await click('#sn-watch');
+  await until(()=>run('RotomRadar.gems()&&!RotomRadar.armed()'));
+  await page.reload();await open();
+  await until(()=>run('RotomRadar.gems()'));
+  assert.equal((await read()).gemLimit,30);
+  await observe(gem);
+  await observe({listingId:'103'});
+  assert.match(await run('ui("sn-list").textContent'),/18\.000\.000 Coins.*25 Gemas/s);
+  assert.deepEqual(await calls(),[]);
+  await page.setViewportSize({width:320,height:708});
+  const compact=await run('('+summaryLayout.toString()+')()');
+  assert.ok(compact.contrast>=4.5&&!compact.overflow);
+  await shot('dual-compact');
+  await click('#sn-review');await click('#up-tab-good');await click('#up-Gemas');
+  await until(()=>run('ui("up-options").textContent.includes("25 Gemas")'));
+  assert.doesNotMatch(await run('ui("up-options").textContent'),/Coins/);
+  await shot('gem-radar');
+  await click('#up-sniper');await click('#sn-setup summary');await click('#sn-confirm summary');
+  assert.ok(await run('ui("sniper-pvp").scrollWidth<=ui("sniper-pvp").clientWidth+1'));
+  assert.match(await run('ui("sn-arm-gems").textContent'),/30 Gemas/);
+  await run('ui("sn-arm-gems").scrollIntoView({block:"center"});ui("sn-arm-gems").click()');
+  assert.equal((await read()).order,null);
+  await shot('gem-authorization');
+  await page.setViewportSize({width:1240,height:890});
+  for(const variant of ['gem-drift','gem']){
+    await click('#sn-arm-gems');
+    await until(async()=>(await read()).order?.currency==='Gemas');
+    await page.reload();await open();
+    await until(()=>run('RotomRadar.orderCurrency()==="Gemas"&&!!RotomBuyer.snapshot().session?.locked'));
+    await page.evaluate(v=>window.variant=v,variant);
+    await observe({}); // Same id and eligible in Coins.
+    await observe({...gem,price:31});
+    assert.deepEqual(await calls(),[]);
+    await observe(gem);
+    await until(async()=>(await calls()).includes('review'));
+    await until(async()=>(await history())[0]?.currency==='Gemas'&&(await read()).order===null);
+    assert.equal(await page.evaluate(()=>window.searchUnit),'orb');
+    assert.equal((await read()).receipt.currency,'Gemas');
+    if(variant==='gem-drift'){
+      assert.ok(!(await calls()).includes('confirmed'));
+      // A foreign confirmation still blocks the RMT. Never click through it to restore filters.
+      assert.match(await run('ui("sn-msg").textContent'),/restauração foi interrompida/);
+      await page.reload();await open();await click('#sn-setup summary');await click('#sn-confirm summary');
+    }else{
+      await until(async()=>(await history())[0].sent);
+      assert.deepEqual(await page.evaluate(()=>window.restored),['Lucario','1005','90000000',true,'gold',true]);
+      await observe(gem);
+      assert.deepEqual(await calls(),['market','ficha','review','confirmed']);
+      await page.reload();await open();
+      await observe(gem);
+      assert.deepEqual(await calls(),[]);
+      assert.match(await run('ui("sn-history").textContent'),/25 Gemas/);
+    }
+  }
   await page.evaluate(()=>{
     const reply=(aba,linhas)=>window.dispatchEvent(new CustomEvent('feira-lab:book-result',
       {detail:JSON.stringify(RotomBook.project({t:'market',aba,linhas}))}));
@@ -370,6 +444,6 @@ $('[data-modal=community]').onclick=()=>{
   await until(()=>run('ui("rd-trade").textContent.includes("Treinador mudou")'));
   assert.deepEqual(await calls(),[]);
   assert.deepEqual(errors,[]);
-  console.log('OK: opt-in, PvP snapshot, retention, power, one checkout across reloads, restock, drift and lineup guard');
+  console.log('OK: Coins/Gemas opt-in, PvP snapshot, retention, power, one checkout across reloads, restock, drift and lineup guard');
  }finally{await ctx.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});
