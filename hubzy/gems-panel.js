@@ -31,15 +31,15 @@ globalThis.RotomGemsPanel=(()=>{
       known.clear();pages=new Map();sales=[];loading=!!nick;signature='';draw();
       if(!nick)return;
       try{
-        const key=K.key(nick),book=M.key(nick),index='feira-lab:global:v1:index';
-        const rec=await db.get([key,book,index]);
+        const key=K.key(nick),book=M.key(nick);
+        const rec=await db.get([key,book]);
         if(g!==gen||current!==D.account())return;
         settings=K.settings(rec[key]);own=rec[book];
         if(settings.enabled){
           const [rows,history]=await Promise.all([readListings(),collector.exportHistoryRows()]);
           if(g!==gen||current!==D.account())return;
-          for(const r of rows)if(K.isItem(r)&&r.itemId&&r.itemName)known.set(r.itemId,r.itemName);
-          for(const [id,s] of K.snapshot(rows,rec[index]?.gemReads))if(!pages.has(id))pages.set(id,s);
+          for(const [id,name] of collector.itemNames())if(!known.has(id))known.set(id,name);
+          for(const [id,s] of K.snapshot(rows,collector.gemReads()))if(!pages.has(id))pages.set(id,s);
           sales=history.filter(K.isItem);
         }
       }catch{if(g===gen)problem='Não foi possível ler a Feira. Reabra o painel para tentar novamente.';}

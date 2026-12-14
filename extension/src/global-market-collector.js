@@ -16,6 +16,7 @@
   const KEEP_MS = 7 * 86400000;
   const MAX_BYTES = 50 * 1024 * 1024;
   const api = chrome.storage.local;
+  const cache = globalThis.RotomMarketCache?.create();
   // A missing callback must not leave the queue waiting indefinitely. A late
   // callback can settle only its own promise, never a later market request.
   function local(method, arg) {
@@ -118,7 +119,9 @@
     if (data.temMais == null) next.gaps++;
     await set({ ...batch, [HISTORY_INDEX_KEY]: next });
     history = next;
-    emit('sales',{rows:Object.values(batch),observedAt:now});
+    const addedRows = Object.values(batch);
+    cache?.append(addedRows.map(row => Protocol.normalizeSale(row)));
+    emit('sales',{rows:addedRows,observedAt:now});
     stats.history = historySummary(); publish();
     if (history.pagesRead % 20 === 0) await pruneSales();
   }
@@ -153,6 +156,7 @@
     }
     if (expired.length) await remove(expired.map(id => HISTORY_RECORD_PREFIX + id));
     if (expired.length) {
+      cache?.invalidate();
       history.ids = keep; await countSales(); history.bytes = keptBytes;
       await set({ [HISTORY_INDEX_KEY]: history }); publish();
     }
@@ -288,6 +292,7 @@
         }
         if (seen > 0) earliest = Math.min(earliest, seen + KEEP_MS);
         const normalized = Protocol.normalizeStoredItemRecord(value);
+        if (!initialized) cache?.put(key.slice(RECORD_PREFIX.length), normalized, now);
         if (normalized !== value) normalizedRecords[key] = normalized;
         if (normalized?.kind === 'pokemon') {
           const name = normalized.pokemon?.species || normalized.species
@@ -298,7 +303,10 @@
       if (expired.length) await remove(expired);
       if (Object.keys(normalizedRecords).length) await set(normalizedRecords);
     }
-    if (expiredIds.size) index.ids = index.ids.filter(id => !expiredIds.has(String(id)));
+    if (expiredIds.size) {
+      index.ids = index.ids.filter(id => !expiredIds.has(String(id)));
+      for (const id of expiredIds) cache?.put(id, null, now);
+    }
     nextExpiryAt = earliest;
     index.species = species; idsSet = new Set(index.ids.map(String));
     stats.ids = index.ids.length; stats.species = Object.keys(species).length;
@@ -484,6 +492,7 @@
     }
     await saveIndex();
     stats.ids = index.ids.length; stats.species = Object.keys(index.species).length;
+    for (const row of Object.values(batch)) cache?.put(String(row.listingId), row, now);
     stats.lastSuccessAt = now; index.lastSuccessAt = now;
     stats.pages = Object.values(index.pages).reduce((sum, p) => sum + (p.completed || 0), 0);
     responsesSincePrune++;
@@ -631,7 +640,18 @@
   });
 
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'local' || !changes['feiraLab:config']) return;
+    if (area !== 'local') return;
+    if (cache && initialized) {
+      for (const key of Object.keys(changes)) {
+        if (key.startsWith(RECORD_PREFIX)) {
+          const id = key.slice(RECORD_PREFIX.length);
+          if (idsSet.has(id)) cache.put(id, Protocol.normalizeStoredItemRecord(changes[key].newValue), Date.now());
+        } else if (key.startsWith(HISTORY_RECORD_PREFIX) && changes[key].oldValue) {
+          cache.invalidate();
+        }
+      }
+    }
+    if (!changes['feiraLab:config']) return;
     if (changes['feiraLab:config'].newValue?.enabled === false) {
       revision++; enabled = false; stats.enabled = false; busy = false; clearTimeout(timer);
       setState('desligada pelo controle da extensão');
@@ -678,15 +698,26 @@
     }
     return rows;
   }
+  async function recentRows() {
+    await initialLoad;
+    if (!initialized) throw Error('Catálogo ainda indisponível.');
+    return cache.listings(exportRows);
+  }
   async function exportHistoryRows() {
-    if (initialLoad) await initialLoad;
-    const rows = [];
-    for (let at = 0; at < history.ids.length; at += 250) {
-      const got = await get(history.ids.slice(at, at + 250).map(id => HISTORY_RECORD_PREFIX + id));
+    await initialLoad;
+    return cache ? cache.sales(readHistory) : readHistory();
+  }
+  async function readHistory() {
+    const rows = [], ids = history.ids;
+    for (let at = 0; at < ids.length; at += 250) {
+      const got = await get(ids.slice(at, at + 250).map(id => HISTORY_RECORD_PREFIX + id));
       for (const row of Object.values(got)) if (row && ['Coins','Gemas'].includes(row.currency) && ['pokemon','item'].includes(row.kind)) rows.push(Protocol.normalizeSale(row));
     }
-    return rows.sort((a,b) => a.at - b.at);
+    return cache ? rows : rows.sort((a,b) => a.at - b.at);
   }
   globalThis.__FeiraLabGlobalCollector = { toggle, toggleHistory, status: () => ({ ...stats, history: historySummary() }), exportRows, exportHistoryRows, pause: reason => { revision++; setState('pausada', reason); clearTimeout(timer); busy = false; } };
+  if (cache) Object.assign(globalThis.__FeiraLabGlobalCollector, {
+    recentRows, metrics: cache.metrics, itemNames: cache.itemNames, gemReads: () => ({ ...index.gemReads })
+  });
   initialLoad = load().catch(() => { stats.errors++; setState('pausada: armazenamento'); });
 })();

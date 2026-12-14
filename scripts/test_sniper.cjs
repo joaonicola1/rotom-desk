@@ -421,7 +421,7 @@ $('[data-modal=community]').onclick=()=>{
   });
   await run(`(()=>{
     const item={kind:'item',currency:'Coins',observedState:'aberto',lastSeenAt:Date.now()-4000,quantityKnown:true};
-    __FeiraLabGlobalCollector.exportRows=async()=>[
+    __FeiraLabGlobalCollector.recentRows=async()=>[
       {...item,listingId:'72',price:110000,itemName:'Leaf Stone',quantity:3},
       {...item,listingId:'73',price:120000,itemName:'Leaf Stone',quantity:5},
       {...item,listingId:'74',price:10000,itemName:'Cocoon Stone',quantity:7}];

@@ -9,9 +9,11 @@ root = Path(__file__).resolve().parents[1]
 subprocess.run([sys.executable, str(root / 'scripts/build_store.py')],check=True)
 manifest = json.loads((root/'extension/manifest.json').read_text(encoding='utf8'))
 base = manifest['version']
-version = '3.1.1'
+version = '3.2.0'
 manifest.update(version=version,description='Rotom Desk para Hubzy. Piloto de Top Catch e compras com saldo do jogo exigem ativação manual separada.')
 js = manifest['content_scripts'][-1]['js']
+cache = 'hubzy/market-cache.js'
+js.insert(js.index('src/global-market-collector.js'), cache)
 at = js.index('src/capture/weekly-panel.js')
 pilot = ['hubzy/pilot-core.js','hubzy/pilot.js']
 js[at:at] = pilot
@@ -33,7 +35,7 @@ main.insert(main.index('src/global-market-bridge.js'), 'hubzy/market-book.js')
 main.insert(main.index('src/global-market-bridge.js'), 'hubzy/sniper-feed.js')
 main.insert(main.index('src/global-market-bridge.js'), 'hubzy/farm-feed.js')
 js[at:at] = buyer + ['hubzy/moves.js'] + sniper + trade + farm + competition + collection + strategy + economy + arena + central
-extra = pilot + buyer + sniper + trade + farm + competition + collection + strategy + economy + arena + central + ['hubzy/sniper-feed.js','hubzy/farm-feed.js']
+extra = [cache] + pilot + buyer + sniper + trade + farm + competition + collection + strategy + economy + arena + central + ['hubzy/sniper-feed.js','hubzy/farm-feed.js']
 out = root.parent/f'Rotom-Desk-{version}-Hubzy.zip'
 with ZipFile(root.parent/f'Rotom-Desk-{base}-Chrome.zip') as source, ZipFile(out,'w',compression=ZIP_DEFLATED) as target:
     assert not any(n.startswith('hubzy/') for n in source.namelist())

@@ -9,7 +9,7 @@ const Scheduler = require('../extension/src/global-market-scheduler.js');
 
 class DetailEvent extends Event { constructor(type, init = {}) { super(type); this.detail = init.detail; } }
 
-function setup(values,RotomRadar) {
+function setup(values,RotomRadar,hubzy=false) {
   const timers = new Map(), delays = new Map(); let timerId = 0, changed;
   const chrome = { runtime: { lastError: null }, storage: { local: {
     get(keys, cb) { const result = {}; for (const key of (Array.isArray(keys) ? keys : [keys])) if (key in values) result[key] = structuredClone(values[key]); cb(result); },
@@ -24,6 +24,7 @@ function setup(values,RotomRadar) {
     setTimeout: (cb, ms) => { const id = ++timerId; timers.set(id, cb); delays.set(id,ms); return id; },
     clearTimeout: id => timers.delete(id), Date, structuredClone, console });
   context.globalThis = context;
+  if(hubzy)context.RotomMarketCache=require('../hubzy/market-cache');
   const src = path.join(__dirname, '../extension/src');
   for (const file of ['global-market-protocol.js','global-market-scheduler.js','global-market-collector.js'])
     vm.runInContext(fs.readFileSync(path.join(src, file), 'utf8'), context, { filename: file });
@@ -341,4 +342,32 @@ test('bridge readiness during startup waits for the persisted cursor',async()=>{
   await r.collector.exportHistoryRows();
   await r.fire();
   assert.deepEqual(r.emitted,[cursor]);
+});
+
+test('Hubzy shares recent quotes without rescanning and still exports the older catalog',async()=>{
+  const prefix='feira-lab:global:v1:listing:',now=Date.now();
+  const cursor={kind:'pokemon-page',currency:'orb',page:372};
+  const values={[globalKey]:true,[listKey]:{ids:['1','2'],species:{},pages:{},gemReads:{7:now},itemIds:[],warmupDone:true,cursor},
+    [prefix+'1']:{listingId:'1',kind:'pokemon',lastSeenAt:now},
+    [prefix+'2']:{listingId:'2',kind:'pokemon',lastSeenAt:now-3*3600000},
+    [historyKey]:{ids:['old'],itemCount:1,pokemonCount:0},
+    'feira-lab:history:v1:sale:old':{kind:'item',currency:'Coins',at:now,quantityInferred:true,itemName:'3x Revive',gross:30}};
+  const r=setup(values,undefined,true),c=r.collector;
+  const reads=[],get=r.api.get;
+  r.api.get=(keys,cb)=>{reads.push(...keys);get(keys,cb);};
+  await Promise.all([c.recentRows(),c.exportHistoryRows(),c.exportHistoryRows()]);
+  assert.equal((await c.exportHistoryRows())[0].quantity,3);
+  assert.equal(reads.filter(k=>k.startsWith(prefix)).length,2);
+  assert.equal(reads.filter(k=>k.startsWith('feira-lab:history:v1:sale:')).length,1);
+  assert.equal(c.gemReads()[7],now);
+  assert.equal((await c.recentRows()).length,1);
+  assert.equal((await c.exportRows()).length,2);
+  bridge(r.window,'ready');await r.fire();respond(r);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal((await c.recentRows()).some(x=>x.listingId==='135'),true);
+  const count=reads.length;
+  await Promise.all([c.recentRows(),c.exportHistoryRows(),c.recentRows()]);
+  assert.equal(reads.length,count);
+  r.changed({[prefix+'1']:{oldValue:values[prefix+'1']}},'local');
+  assert.equal((await c.recentRows()).some(x=>x.listingId==='1'),false);
 });

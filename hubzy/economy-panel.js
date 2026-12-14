@@ -8,20 +8,19 @@ globalThis.RotomEconomyPanel=(()=>{
     const small=s=>`<small>${esc(s)}</small>`;
     const pair=(a,b)=>`<div class="ec-line"><b>${esc(a)}</b><strong>${esc(b)}</strong></div>`;
     const $=s=>root.querySelector('#ec-'+s);
-    const index='feira-lab:global:v1:index';
-    async function read(nick,update=true){
+    async function read(nick,update=true,background=false){
       if(!nick||nick!==trainer())throw Error();
-      const at=Date.now(),range=R.period(at),bk=M.key(nick),wk=E.key(nick),ck=E.costsKey(nick);
-      const [data,[raw,sales]]=await Promise.all([db.get([...R.keys(nick,at,range),wk,ck,index]),readMarket()]);
+      const at=Date.now(),range=R.period(at),bk=M.key(nick),ck=E.costsKey(nick);
+      const keys=background?[bk]:[...R.keys(nick,at,range),ck];
+      const [data,[raw,sales]]=await Promise.all([db.get(keys),readMarket()]);
       if(nick!==trainer())throw Error();
-      const now=Date.now(),view=R.report(data,nick,now,range);
-      const book=data[bk],pages=RotomGems.snapshot(raw,data[index]?.gemReads);
+      const now=Date.now();
+      const book=data[bk],pages=RotomGems.snapshot(raw,collector.gemReads());
       const offers=raw.filter(r=>!RotomGems.isItem(r)||pages.get(r.itemId)?.at===r.lastSeenAt);
-      const groups=M.index(offers,sales,book,now),account=A.report(data,nick,now);
+      const groups=M.index(offers,sales,book,now);
       const listings=(book?.own?.rows||[]).map(r=>E.pricing(r,groups,now));
       const counter=listings.filter(r=>r.cheaper).length,latest=now-book?.at<86400000;
       const newAlert=latest&&counter?counter+' abaixo do seu preço':'';
-      const ledger=E.basis(book,data[ck]);
       const wallets=await change(nick,previous=>{
         const updated={};
         for(const unit of E.units){
@@ -35,6 +34,9 @@ globalThis.RotomEconomyPanel=(()=>{
       current=nick;alert=newAlert;
       tip=wallets.Gemas.open.length+' em estoque · '+money(wallets.Gemas.profit,'Gemas')+' de lucro virtual';
       badge();
+      if(background)return;
+      const view=R.report(data,nick,now,range),account=A.report(data,nick,now);
+      const ledger=E.basis(book,data[ck]);
       return {view,data,book,ledger,groups,listings,wallets,account,offers,sales,latest,now};
     }
     async function change(nick,fn){
@@ -205,7 +207,7 @@ globalThis.RotomEconomyPanel=(()=>{
       if(current!==nick){current=nick;alert='';tip='';badge();}
       if(!nick||busy||!collector?.status().enabled)return;
       busy=true;
-      try{await read(nick);}catch{if(nick===current){alert='';tip='Leitura pendente';}}finally{busy=false;}
+      try{await read(nick,true,true);}catch{if(nick===current){alert='';tip='Leitura pendente';}}finally{busy=false;}
     }
     setTimeout(tick,12000);setInterval(tick,90000);
     return {mount,read,highlight:()=>trainer()===current?alert:'',summary:()=>trainer()===current&&tip||'Simulação · sem compras'};

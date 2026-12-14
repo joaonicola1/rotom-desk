@@ -61,7 +61,7 @@ module.exports=async({page,run,until,click,open,shot,calls,row})=>{
   const observe=(r,manual=false)=>run(`(async()=>{
     const a={...${JSON.stringify(r)},lastSeenAt:Date.now()};
     await chrome.storage.local.set({['feira-lab:global:v1:listing:'+a.listingId]:a});
-    __FeiraLabGlobalCollector.exportRows=async()=>[a];
+    __FeiraLabGlobalCollector.recentRows=async()=>[a];
     __FeiraLabGlobalCollector.exportHistoryRows=async()=>Array.from({length:9},(_,i)=>({...a,saleId:String(i+1),
       unitPrice:a.price*2,at:Date.now()-(i+1)*120000}));
     RotomRadar.observe([a],{currency:a.currency,manual:${manual},page:0});

@@ -27,6 +27,9 @@
   <style>${PiTools.css}
     .standalone{position:static;width:100%;max-height:none}
     .standalone .inside{overflow:visible}
+    #rd-perf{margin:10px 0 2px;padding:9px;border:1px solid #845964;border-radius:8px;color:#fff2de;background:#382633;font-size:12px}
+    #rd-perf summary{cursor:pointer;color:#ffda88;font-weight:700}
+    #rd-perf p{margin:6px 0 0;line-height:1.45;overflow-wrap:anywhere}
     .inside{padding:12px}
     input:not([type=checkbox]),select,textarea{width:100%;min-width:0;color:#fff1d6;font:inherit;background:#241720;border:1px solid #936057;border-radius:5px;padding:7px;margin:3px 0}
     textarea{resize:vertical;min-height:52px}
@@ -84,6 +87,10 @@
     $('guide').classList.toggle('hidden',!on);
     $('toggle').setAttribute('aria-expanded',String(on));
     if(on && data) render();
+    // These views are recreated on open. Detach their timers and large query
+    // results immediately, leaving collection, alerts and purchases independent.
+    if(!on && buyer && ['central','arena','events','matches','strategy','trade','sales','assets','ads','coins','economy'].includes(tab))
+      $('view').replaceChildren();
   }
   $('toggle').onclick=()=>setOpen(!open());
   $('close').onclick=()=>setOpen(false);
@@ -163,29 +170,34 @@
     return;
   }
   const find=name=>names.get(G.normalize(name));
-  if(buyer&&globalThis.RotomGemsPanel)gems=RotomGemsPanel.create({db,esc,fmt,readListings,badge,
+  // Only short-window consumers can use this view. History, price lookups,
+  // the 24 h catalog, and exports still have the full set of listings.
+  const collector=globalThis.__FeiraLabGlobalCollector;
+  const recentListings=()=>collector?.recentRows?.()??readListings();
+  const recentMarket=()=>Promise.all([recentListings(),collector.exportHistoryRows()]);
+  if(buyer&&globalThis.RotomGemsPanel)gems=RotomGemsPanel.create({db,esc,fmt,readListings:recentListings,badge,
     collector:globalThis.__FeiraLabGlobalCollector,rules:()=>paused?[]:rules});
   if(!standalone&&globalThis.__FeiraLabGlobalCollector&&globalThis.RotomUpgradePanel){
-    upgrades=RotomUpgradePanel.create({db,data,find,fmt,esc,time,readListings,
+    upgrades=RotomUpgradePanel.create({db,data,find,fmt,esc,time,readListings:recentListings,
       profile:()=>sniper?.profile(),monitor:()=>sniper?.warning(),openSniper:()=>{tab='sniper';render();},
       collector:globalThis.__FeiraLabGlobalCollector,onBadge:badge});
   }
   if(buyer&&globalThis.RotomAccountPanel)account=RotomAccountPanel.create({db,esc,fmt,time,dex:data.dex});
   const go=key=>{tab=key;render();};
   if(buyer&&globalThis.RotomEconomyPanel)economy=RotomEconomyPanel.create({
-    db,fmt,esc,time,readMarket,badge,collector:globalThis.__FeiraLabGlobalCollector,go
+    db,fmt,esc,time,readMarket:recentMarket,badge,collector,go
   });
   if(economy&&globalThis.RotomFairPanel)fair=RotomFairPanel.create({
-    db,readMarket,find,collector:globalThis.__FeiraLabGlobalCollector,badge,paused:()=>paused,go,esc,time
+    db,readMarket:recentMarket,find,collector,badge,paused:()=>paused,go,esc,time
   });
   if(economy&&globalThis.RotomArenaPanel)arena=RotomArenaPanel.create({db,economy,find,matrix:data.matrix,esc,fmt,time,go});
   if(arena&&globalThis.RotomCentral)central=RotomCentral.create({
     arena,db,go,time,esc,fair,paused:()=>paused,collector:globalThis.__FeiraLabGlobalCollector
   });
-  if(buyer&&globalThis.RotomStrategyPanel)strategy=RotomStrategyPanel.create({db,esc,fmt,find,matrix:data.matrix,readMarket});
+  if(buyer&&globalThis.RotomStrategyPanel)strategy=RotomStrategyPanel.create({db,esc,fmt,find,matrix:data.matrix,readMarket:recentMarket});
   if(buyer&&globalThis.RotomCollectionPanel)collection=RotomCollectionPanel.create({db,esc,fmt,time,dex:data.dex});
   if(buyer&&globalThis.RotomCompetitionPanel)competition=RotomCompetitionPanel.create({
-    db,find,matrix:data.matrix,fmt,esc,time,readMarket,openSniper:()=>{tab='sniper';render();}
+    db,find,matrix:data.matrix,fmt,esc,time,readMarket:recentMarket,openSniper:()=>{tab='sniper';render();}
   });
   if(buyer&&globalThis.RotomSniper){
     sniper=RotomSniper.create({db,find,matrix:data.matrix,fmt,esc,onBadge:badge,
@@ -230,7 +242,7 @@
     if(tab==='sniper')sniper.mount($('view'));
     if(tab==='farm')farm.mount($('view'));
     if(tab==='gems')gems.mount($('view'));
-    if(tab==='trade')RotomTrade.mount($('view'),{db,esc,fmt,readMarket});
+    if(tab==='trade')RotomTrade.mount($('view'),{db,esc,fmt,readMarket:recentMarket});
   }
   function homeView(){
     const links=[
@@ -254,7 +266,9 @@
       <small id="trainer-level"></small><div class="number" id="trainer-name"></div>
       <small id="trainer-tip"></small></div>
       <h3>Planejar</h3><div class="shortcuts"></div>
-      <h3>Acompanhar</h3><div class="shortcuts"></div>`;
+      <h3>Acompanhar</h3><div class="shortcuts"></div>
+      ${collector?.metrics?'<details id="rd-perf"><summary>Desempenho da Rotom · 3.2</summary><p id="rd-cache"></p><p id="rd-reads"></p><p id="rd-memory"></p></details>':''}`;
+    if($('rd-perf'))$('rd-perf').ontoggle=refreshHome;
     const groups=root.querySelectorAll('.shortcuts');
     for(const [i,[key,sprite,label]] of links.entries()){
       const b=document.createElement('button');
@@ -272,13 +286,22 @@
     refreshHome();
   }
   function refreshHome(){
-    if(tab!=='home'||!open()||!$('trainer'))return;
+    if(tab!=='home'||!open()||!$('trainer')||document.hidden)return;
     const nick=document.querySelector('#tr-nick')?.textContent.trim();
     const level=Number(document.querySelector('#tr-level')?.textContent.replace(/\D/g,''))||0;
     const weekly=globalThis.RotomWeeklySummary?.(nick);
     const market=globalThis.RotomMarketSummary?.();
     const pvp=globalThis.RotomPvpSummary?.(nick);
     const set=(id,text)=>{if($(id).textContent!==text)$(id).textContent=text;};
+    if($('rd-perf')?.open){
+      const m=collector.metrics();
+      set('rd-cache',m.overflow?'Catálogo grande. Consultando o histórico completo.':
+        'Últimas 2 h · '+fmt(m.offers)+' anúncios em memória');
+      set('rd-reads',fmt(m.reads)+' consultas nesta sessão · '+(m.history===null?'carregando vendas':
+        fmt(m.history)+' vendas em memória')+' · cargas do histórico '+fmt(m.loads));
+      set('rd-memory',m.heapMiB==null?'O navegador não informou a memória JavaScript.':
+        'JavaScript da aba · ≈ '+fmt(m.heapMiB)+' MiB · pico observado '+fmt(m.peakMiB)+' MiB. Inclui o jogo e as extensões.');
+    }
     set('trainer-level',level?'TREINADOR · NV. '+fmt(level):'GUIA DO TREINADOR');
     set('trainer-name',nick&&nick!=='—'?nick:'PokéIdle');
     set('trainer-tip',!plan.pool.length?'Comece adicionando a equipe que aparece no jogo.':
