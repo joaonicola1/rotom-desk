@@ -1,0 +1,107 @@
+'use strict';
+// Reuse the offline arena and restock in test_sniper. Only the fixture has
+// an RMT button here. No Hubzy profile, live requests or game account.
+const assert=require('node:assert/strict');
+module.exports=async({page,run,until,click,open,shot,calls,row})=>{
+  const key='rotom:fair:coins:v1:Teste';
+  const read=()=>run('chrome.storage.local.get("'+key+'").then(d=>d["'+key+'"])');
+  const mon={...row,price:1000000,pokemon:{...row.pokemon,speciesId:149,extrasKnown:true,attributesComplete:true}};
+  const item={kind:'item',currency:'Coins',itemName:'Leaf Stone',itemId:49,listingId:'200',price:10000,
+    observedState:'aberto',quantityKnown:true,quantity:7};
+  async function setup(){
+    await until(()=>run('!!RotomBuyer.snapshot().session?.locked'));
+    await run('__FeiraLabGlobalCollector.status=()=>({enabled:true,history:{enabled:true}});ui("home").click();ui("go-fair").click()');
+    await page.evaluate(()=>{
+      const market=document.querySelector('[data-modal=community]'),old=market.onclick;
+      market.onclick=()=>{
+        old();
+        const $=s=>document.querySelector(s);
+        const input=$('#cm-busca'),before=input.oninput;
+        input.oninput=()=>{
+          before();
+          const price=$('.cm-preco');
+          if(price)price.title='1.000.000';
+          $('.dlg-custo-num').textContent='1.000.000';
+          $('.fim b').textContent='67.000.000';
+        };
+        const poke=$('[data-tipo=pokemon]'),list=$('#cm-lista');
+        const items=document.createElement('button');
+        items.className='cm-filtro';items.dataset.tipo='item';items.textContent='Items';poke.after(items);
+        poke.onclick=()=>{items.classList.remove('on');poke.classList.add('on');};
+        items.onclick=()=>{
+          poke.classList.remove('on');items.classList.add('on');
+          list.className='cm-lista-itens';
+          list.innerHTML='<button class="cmi-linha" data-item="49"><span class="cmi-nome"><b>Leaf Stone</b></span></button>';
+          $('.cmi-linha').onclick=()=>{
+            $('.cmi-linha').classList.add('on');
+            list.insertAdjacentHTML('beforeend','<aside class="cmi-painel aberto"><div class="cmp-tit"><b>Leaf Stone</b></div>'+
+              '<div class="cmp-switch" data-moeda="gold"><button class="on" data-swmoeda="gold">Coins</button></div>'+
+              '<div class="cmv-linha"><span class="cmv-quem">Outro<i>7 d</i></span><span class="cmv-qtd">7× unidades</span>'+
+              '<span class="cmv-preco"><span class="cm-preco"><span class="mk-moeda">10.000</span></span></span>'+
+              '<button class="cmv-comprar" data-anuncio="200">Comprar</button></div></aside>');
+            $('.cmv-comprar').onclick=()=>{
+              window.calls.push('lot');
+              const sheet=document.createElement('div');
+              sheet.className='cm-folha';
+              sheet.innerHTML='<div class="cm-folha-corpo"><span class="dlg-ator-nome">Leaf Stone</span>'+
+                '<div class="dlg-vendedor"><b>Outro</b></div><div id="cm-qtd-host">'+
+                '<input id="qtd-barra" type="range" min="1" max="7" value="1"><input id="qtd-num" type="number" min="1" max="7" value="1"></div>'+
+                '<div class="dlg-custo"><img class="dlg-custo-moeda ouro"><span class="dlg-custo-num">70.000</span>'+
+                '<div class="saldo"><span>68.000.000</span></div><div class="fim"><b>67.930.000</b></div></div>'+
+                '<button id="cm-confirmar">Comprar</button></div>';
+              $('#modal').append(sheet);
+              $('#qtd-num').oninput=e=>{$('#qtd-barra').value=e.target.value;};
+              $('#cm-confirmar').onclick=()=>{window.calls.push('item:'+$('#qtd-num').value);sheet.remove();};
+            };
+          };
+        };
+      };
+    });
+  }
+  const observe=(r,manual=false)=>run(`(async()=>{
+    const a={...${JSON.stringify(r)},lastSeenAt:Date.now()};
+    await chrome.storage.local.set({['feira-lab:global:v1:listing:'+a.listingId]:a});
+    __FeiraLabGlobalCollector.exportRows=async()=>[a];
+    __FeiraLabGlobalCollector.exportHistoryRows=async()=>Array.from({length:9},(_,i)=>({...a,saleId:String(i+1),
+      unitPrice:a.price*2,at:Date.now()-(i+1)*120000}));
+    RotomRadar.observe([a],{currency:a.currency,manual:${manual},page:0});
+  })()`);
+  await setup();
+  await until(()=>run('!!ui("fr-ack")'));
+  await observe(mon);assert.equal(await read(),undefined);
+  await run('ui("fr-plan").value="2";ui("fr-kind").value="all";ui("fr-kind").dispatchEvent(new Event("change"));ui("fr-ack").click();ui("fr-arm").click()');
+  assert.equal(await read(),undefined);
+  await run('ui("fr-ack").checked=false');
+  await click('#fr-ack');
+  await shot('fair-approval');
+  await click('#fr-arm');
+  await until(()=>run('!!ui("fr-stop")'));
+  assert.equal((await read()).budget,5000000);
+  assert.equal((await read()).kind,'all');
+  await page.setViewportSize({width:320,height:760});
+  assert.ok(await run('ui("fair-real").scrollWidth<=ui("fair-real").clientWidth+1'));
+  await shot('fair-320');
+  await page.setViewportSize({width:1240,height:890});
+  await run('ui("close").click()');
+  await observe({...mon,currency:'Gemas'});await observe({...mon,price:1000001});await observe(mon,true);
+  assert.deepEqual(await calls(),[]);
+  await observe(mon);
+  await until(async()=>(await read())?.orders[0]?.status==='sent');
+  assert.deepEqual(await calls(),['market','ficha','review','confirmed']);
+  await page.reload();await open();await setup();
+  await until(()=>run('ui("fair-real").textContent.includes("4.000.000 Coins")'));
+  await observe(mon);assert.deepEqual(await calls(),[]);
+  await observe(item);
+  await until(async()=>(await read())?.orders[1]?.status==='sent');
+  assert.deepEqual(await calls(),['market','lot','item:7']);
+  await until(()=>run('ui("fair-real").textContent.includes("3.930.000 Coins")'));
+  await shot('fair-live');
+  await click('#fr-stop');
+  await until(async()=>(await read())?.enabled===false);
+  await page.reload();await open();await setup();
+  await until(()=>run('!!ui("fr-arm")'));
+  await observe({...item,listingId:'201'});
+  assert.deepEqual(await calls(),[]);
+  assert.equal((await read()).orders.length,2);
+  console.log('Fair OK: scoped opt-in, whole lot and Pokémon, reload, no replay, independent stop.');
+};

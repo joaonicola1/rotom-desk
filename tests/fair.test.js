@@ -1,0 +1,65 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const F=require('../hubzy/fair-core'),M=require('../hubzy/market-book');
+const {find}=require('../mcp/combat.cjs'),moves=require('../mcp/moves.json');
+const now=1797196354724;
+const p=F.initial('Teste',2,'all','token',now-90000);
+const env={now,balance:90000000,level:1430,nick:'Teste',find,moves};
+const pokemon={species:'Dragonite',speciesId:149,level:1091,power:3,quality:1.577,note:3.61,ivTotal:133,
+  individualIVs:{hp:31,atk:27,def:14,spatk:3,spdef:29,speed:29},shiny:false,refinement:0,zMove:false,
+  aoeTm:false,extrasKnown:true,attributesComplete:true};
+const mon={listingId:'11',kind:'pokemon',pokemon,currency:'Coins',price:1000000,lastSeenAt:now-1000,
+  observedState:'aberto',quantity:1};
+const item={listingId:'12',kind:'item',itemName:'Leaf Stone',itemId:49,price:10000,quantity:100,
+  quantityKnown:true,currency:'Coins',lastSeenAt:now-900,observedState:'aberto'};
+const sales=(r,value)=>Array.from({length:8},(_,i)=>({...r,saleId:String(i+1),unitPrice:value,at:now-(i+1)*120000}));
+function select(r,price=r.price*2,grant=p,ctx=env,history=sales(r,price),row=r){
+  return F.choose(grant,[r],{...ctx,groups:M.index([row],history,null,now)});
+}
+test('only separate trainer consent for the exact Coins scope can authorize real trades',()=>{
+  assert.equal(F.available(p,'Teste'),5000000);
+  assert.equal(F.available(p,'Outra'),0);
+  for(const c of [null,{},RotomEconomy.wallet(null,'Coins'),{...p,currency:'Gemas'},{...p,margin:10},
+    {...p,cap:1100000},{...p,budget:5000001},{...p,token:''},{...p,enabled:false},{...p,pending:true}])
+    assert.equal(F.available(c,'Teste'),0);
+  assert.equal(select(mon,2000000,F.initial('Teste',2,'item','id',now-1500)),null);
+  assert.equal(select(item,20000,F.initial('Teste',2,'pokemon','id',now-1500)),null);
+  assert.equal(select(mon,2000000,p,{...env,balance:1099999}),null);
+});
+test('whole lot must fit; freshness and evidence apply independently to both categories',()=>{
+  const a=select(mon),b=select(item);
+  assert.equal(a.pvp,30039);assert.equal(a.profit,600000);assert.equal(a.pension,100000);
+  assert.equal(b.profit,700000);assert.equal(b.quantity,100);
+  for(const r of [mon,item]){
+    for(const change of [{currency:'Gemas'},{price:r.price+1},{lastSeenAt:now-90001},{lastSeenAt:now+1},
+      {own:true},{auction:true},{retainedUntil:now+1},{quantity:0},{listingId:'bad'},{observedState:'retido'}])
+      assert.equal(select({...r,...change}),null);
+    assert.equal(select(r,2*r.price,p,env,sales(r,2*r.price).slice(0,5)),null);
+    assert.equal(select(r,2*r.price,p,env,undefined,{...r,price:r.price-1}),null);
+    assert.equal(select(r,r.price),null);
+  }
+  assert.equal(select({...item,quantity:101}),null);
+  assert.equal(select({...item,quantityKnown:false}),null);
+  for(const change of [{shiny:true},{note:3.4},{level:1431},{speciesId:1},{individualIVs:null},{extrasKnown:false}])
+    assert.equal(select({...mon,pokemon:{...pokemon,...change}}),null);
+  assert.equal(select(mon,1470588),null);
+  assert.equal(select(mon,1470589).profit,150000);
+});
+test('debit survives interrupted confirmation, cannot replay, never reinvests or exceeds 5M',()=>{
+  const s=select(mon);
+  assert.equal(F.debit(p,'outro',s,env),null);
+  assert.equal(F.debit(p,'token',{...s,profit:s.profit+1},env),null);
+  let state=p;
+  for(let i=0;i<5;i++){
+    const h={...s,listingId:String(50+i)};
+    const reserved=F.debit(state,'token',h,env);
+    assert.equal(F.available(JSON.parse(JSON.stringify(reserved)),'Teste'),0);
+    assert.equal(F.available(F.finish(reserved,false),'Teste'),0);
+    state=F.finish(reserved,true);
+    assert.equal(F.debit(state,'token',h,env),null);
+    assert.equal(F.available(state,'Teste'),(4-i)*1000000);
+  }
+  assert.equal(state.enabled,false);assert.equal(F.debit(state,'token',s,env),null);
+  const once=F.initial('Teste',0,'pokemon','one',now-5000);
+  assert.equal(F.finish(F.debit(once,'one',s,env),true).enabled,false);
+});
