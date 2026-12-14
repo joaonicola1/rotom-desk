@@ -15,7 +15,7 @@ globalThis.RotomResale=(()=>{
     for(const pool of groups.values()){
       if(pool.offers[0]?.currency!==currency)continue;
       const mon=pool.offers[0].kind==='pokemon';
-      if(kind!=='all'&&kind!==pool.offers[0].kind||mon&&currency!=='Coins')continue;
+      if(kind!=='all'&&kind!==pool.offers[0].kind)continue;
       const rows=mon?pool.offers:[pool.offers.reduce((a,b)=>price(a)<=price(b)?a:b)];
       for(const row of rows){
         const name=G.label(row),p=row.pokemon,q=row.quantity;
@@ -36,7 +36,12 @@ globalThis.RotomResale=(()=>{
         // Recent, matched public transactions, not listing disappearance.
         const daily=report.countDay,volume=report.volumeDay;
         const liquidity=daily>=5&&volume>=2*q?'alto':daily>=2&&volume>=q?'médio':'baixo';
-        const signal={name,id:row.listingId,kind:row.kind,currency,q,unit:price(row),exit,floor,mid,cost,profit,roi,
+        // A Pokémon listed in Gemas still incurs pension in Coins. Never
+        // convert it to Gemas or treat a stale / untradeable lead as profit.
+        if(mon&&currency==='Gemas'&&(now-row.lastSeenAt>=fresh||row.retainedUntil>now||
+           liquidity==='baixo'||!['alta','média'].includes(report.confidence)))continue;
+        const signal={name,id:row.listingId,kind:row.kind,currency,q,unit:price(row),
+          traits:mon?{level:p.level,power:p.power,iv:p.ivTotal,shiny:p.shiny}:null,exit,floor,mid,cost,profit,roi,
           fee:proceeds.fee,pension:proceeds.pension,liquid:proceeds.liquid,liquidity,daily,volume,
           confidence:report.confidence,count:report.count,at:row.lastSeenAt,release:row.retainedUntil,
           stale:now-row.lastSeenAt>=fresh,ceiling:Math.floor(min?proceeds.liquid*100/((100+min)*q):(proceeds.liquid-1)/q)};

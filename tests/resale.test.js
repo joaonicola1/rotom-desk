@@ -45,3 +45,16 @@ test('Pokémon require an affordable matching card with one day of pension deduc
   for(const change of [{power:3},{shiny:true},{extrasKnown:false},{note:4.0}])
     assert.equal(scan([{...mon,pokemon:{...pokemon,...change}}],sales,options).hits.length,0);
 });
+test('Pokémon in Gemas keep Coins pension separate and require fresh liquid evidence',()=>{
+  const pokemon={species:'Charizard',power:1,level:300,ivTotal:121,quality:1.651,shiny:false,note:3.6,
+    zMove:false,aoeTm:false,refinement:0,attributesComplete:true,extrasKnown:true};
+  const options={kind:'pokemon',currency:'Gemas',balance:25};
+  const offer={...row,...options,itemName:null,price:25,quantity:1,pokemon};
+  const sales=sold.map(r=>({...r,kind:'pokemon',currency:'Gemas',pokemon,quantity:1,unitPrice:40}));
+  const [hit]=scan([offer],sales,options).hits;
+  assert.deepEqual([hit.exit,hit.profit,hit.pension,hit.fee],[40,9,100000,6]);
+  for(const extra of [{lastSeenAt:now-900000},{retainedUntil:now+1},{own:true},{auction:true},{price:26}])
+    assert.equal(scan([{...offer,...extra}],sales,options).hits.length,0);
+  assert.equal(scan([offer],sales.slice(0,5),options).hits.length,0);
+  assert.equal(scan([offer],sales.map(x=>({...x,currency:'Coins'})),options).hits.length,0);
+});

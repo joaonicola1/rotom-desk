@@ -79,8 +79,6 @@ globalThis.RotomTrade=(()=>{
     }
     function resale(){
       const currency=$('unit').value,gems=currency==='Gemas',balance=D.balance(currency);
-      if(gems)$('kind').value='item';
-      $('kind').disabled=gems;
       const min=Number($('min').value),unit=n=>money(n,currency);
       const result=RotomResale.scan(groups,{now,balance,level:RotomSniperDOM.trainer(),currency,min,kind:$('kind').value});
       const {hits,watch,priced,checked,blocked}=result;
@@ -89,17 +87,18 @@ globalThis.RotomTrade=(()=>{
         return `<article>
           <div class="trd-row"><b>${esc(h.name)} · ${fmt(h.q)}×</b><strong>+${unit(h.profit)} · ${percent}%</strong></div>
           <small class="${h.stale?'trd-note':''}">#${esc(h.id)} · ${h.stale?'Reconfirmar no RMT · ':''}Visto ${age(now,h.at)}${h.release>now?' · Retido até '+date(h.release):''}</small>
+          ${h.traits?`<small>${h.traits.shiny?'Shiny · ':''}Nv. ${fmt(h.traits.level)} · P${fmt(h.traits.power)} · IV ${fmt(h.traits.iv)} · Pensão ${money(h.pension,'Coins')}/dia</small>`:''}
           <small>Entrada ${fmt(h.unit)} → saída ${unit(h.exit)} por unidade</small>
           <small>Giro ${h.liquidity} · ${fmt(h.daily)} ${h.daily===1?'venda':'vendas'} · ${fmt(h.volume)} un. em 24 h</small>
           <details><summary>Como chegamos ao lucro</summary>
           <small>Compra do lote · ${unit(h.cost)}</small>
-          <small>Taxa · ${unit(h.fee)}${h.pension?' · Pensão '+unit(h.pension):''}</small>
+          <small>Taxa · ${unit(h.fee)}${h.pension?' · Pensão '+money(h.pension,'Coins'):''}</small>
           <small>Venda líquida · ${unit(h.liquid)}</small>
           <small>Mediana · ${unit(h.mid)} · ${fmt(h.count)} vendas · Confiança ${h.confidence}</small>
           <small>${h.floor?'Próximo preço · '+unit(h.floor):'Sem outro preço comparável.'}</small>
           </details></article>`;
       };
-      return (gems?'<small>Em Gemas, apenas itens. A pensão dos Pokémon é em Coins.</small>':'')+
+      return (gems?'<small>Pokémon em Gemas exigem vendas comparáveis recentes e confiança média ou alta. A margem em Gemas desconta a comissão. Reserve a pensão em Coins à parte.</small>':'')+
         (!book||now-book.at>7200000?'<small class="trd-note">Atualize seu RMT para excluir seus anúncios recentes.</small>':'')+
         '<div class="trd-bars"><div><small>Com referência</small><b>'+fmt(priced)+' de '+fmt(checked)+'</b></div><div><small>Com margem</small><b>'+fmt(hits.length)+'</b></div></div>'+
         (!balance?'<p>Saldo indisponível ou zerado em '+currency+'.</p>':
