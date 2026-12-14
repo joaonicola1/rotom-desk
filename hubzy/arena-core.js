@@ -65,6 +65,12 @@ globalThis.RotomArena=(()=>{
       opponents:[...opponents.values()].filter(x=>x.losses).sort((a,b)=>b.losses-a.losses||a.wins-b.wins),
       damage:[...damage.values()].sort((a,b)=>b.damage-a.damage)};
   }
+  function replacement(entry,out){
+    if(!out)return entry.name;
+    if(entry.name!==out.name)return entry.name+' no lugar de '+out.name;
+    const label=p=>'Nv. '+p.level.toLocaleString('pt-BR')+(entry.level===out.level?' ('+p.power.toLocaleString('pt-BR')+' poder)':'');
+    return entry.name+' · '+label(out)+' → '+label(entry);
+  }
   const stats=['HP','Ataque','Defesa','Atq. esp.','Def. esp.','Velocidade'];
   const distribute=n=>G.ivStats.map((_,i)=>Math.floor(n/6)+Number(i<n%6));
   const zeros=()=>[0,0,0,0,0];
@@ -152,6 +158,6 @@ globalThis.RotomArena=(()=>{
     }
     return {paths,simulate,projects,compare,advice};
   }
-  return {key,history,performance,record,cost,distribute,stats,engine};
+  return {key,replacement,history,performance,record,cost,distribute,stats,engine};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.RotomArena;

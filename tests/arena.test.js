@@ -65,6 +65,7 @@ test('each event uses its own bench, expiry and lock',()=>{
   const boards=[{...b,mode:'showdown'},{...b,mode:'amador',lock:now},{...b,mode:'mundial'}];
   const view={wallet,at:now,teams:{boards},sniper:{units:[]}};
   const results=lab.advice({view,now,offers:[],sales:[]},{showdown:book,amador:book,mundial:{...book,edition:4}});
+  assert.match(A.replacement(results[0].swap.entry,results[0].swap.out),/Lucario · Nv. 100 → Nv. 150/);
   assert.equal(results[0].swap.delta,1190);assert.match(results[1].reason,/travou/);
   assert.ok(!results[2].available);assert.ok(!results[2].swap);
 });

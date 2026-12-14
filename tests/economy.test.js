@@ -73,6 +73,10 @@ test('wealth uses independent currency scenarios and competitor alerts ignore st
   const group=make();
   const model=E.wealth(view,group,now);
   assert.equal(model.totals.Gemas.value,40);assert.equal(model.totals.Coins.value,0);
+  const thin=E.wealth(view,make([row],sold.slice(0,1)),now);
+  assert.equal(thin.totals.Gemas.value,0);assert.equal(thin.totals.Gemas.asking,20);
+  assert.equal(thin.rows[0].quotes.Gemas.last,40);
+  assert.equal(E.wealth(view,make([{...row,retainedUntil:now+1}],[]),now).totals.Gemas.asks,0);
   const own={...row,listingId:'2',price:50,name:'Charizard'};
   const p=E.pricing(own,group,now);
   assert.equal(p.cheaper,true);assert.equal(p.target,40);assert.equal(p.hours,6);

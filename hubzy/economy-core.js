@@ -59,18 +59,31 @@ globalThis.RotomEconomy=(()=>{
     const items=inventory.filter(g=>g.source==='Mochila'&&now-g.at<day)
       .flatMap(g=>g.rows.filter(r=>nat(r.stock)&&r.stock).map(r=>({name:r.name,quantity:r.stock,source:'Mochila',kind:'item'})));
     const totals={},cards=[...view.collection.rows.map(p=>({...p,kind:'pokemon',quantity:1})),...items];
-    for(const c of units)totals[c]={cash:view.wallet?.[c==='Coins'?'coins':'gems']??null,quoted:0,value:0};
+    for(const c of units)totals[c]={cash:view.wallet?.[c==='Coins'?'coins':'gems']??null,
+      quoted:0,value:0,asks:0,asking:0};
+    const used=new Set();
     const rows=cards.map(p=>{
       const mon=p.kind==='pokemon',quotes={};
       for(const c of units){
         const query={kind:p.kind,name:p.name,quantity:p.quantity,currency:c,pokemon:mon?
           {level:p.level,power:p.power,ivTotal:p.iv,note:p.note,quality:p.quality,shiny:p.shiny}:null};
-        const report=M.compare(query,groups,now);
+        const pool=groups.get(M.group(query)),sales=pool?.sales||[],sold=U.indexSales(sales,now,2*3600000);
+        const live=(pool?.offers||[]).filter(o=>o.observedState==='aberto'&&!(o.retainedUntil>now)&&
+          !U.laterSale(o,sold)&&!used.has(c+'|'+o.listingId)&&
+          (mon?o.quantity===1&&o.pokemon?.attributesComplete:o.quantityKnown&&o.quantity>=p.quantity));
+        const report=V.evaluate({...query.pokemon,kind:p.kind,name:p.name,quantity:p.quantity},sales,live,now)[c];
         const allowed=!mon||(!p.shiny||c==='Gemas')&&(p.shiny||p.power===5||p.level>=50&&p.note>=3.5);
         const value=report.prices?.[1]??null;
         const included=!!(allowed&&value&&(!mon||p.role!=='review'&&p.iv&&p.level&&p.power&&p.quality&&p.note));
-        quotes[c]={value,count:report.count,confidence:report.confidence,included,allowed};
+        const ask=report.offers[0],asking=ask?price(ask):null;
+        const reference=allowed&&!value&&asking&&(!mon||p.role!=='review'&&p.iv&&p.level&&p.power&&p.quality&&p.note);
+        const last=report.examples[0]?.unitPrice;
+        quotes[c]={value,count:report.count,confidence:report.confidence,included,allowed,asking,last,seen:ask?.lastSeenAt};
         if(included){totals[c].quoted++;totals[c].value+=value*p.quantity;}
+        if(reference){
+          used.add(c+'|'+ask.listingId);
+          totals[c].asks++;totals[c].asking+=asking*p.quantity;
+        }
       }
       return {name:p.name,level:p.level,source:p.source,quantity:p.quantity,quotes};
     });

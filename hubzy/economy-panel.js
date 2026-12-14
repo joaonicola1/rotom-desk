@@ -134,14 +134,21 @@ globalThis.RotomEconomyPanel=(()=>{
         if(E.units.includes(mode))return wallet(mode,wallets[mode]);
         if(mode==='assets'){
           const {totals,rows}=E.wealth(view,groups,now,account.assets.inventory);
-          $('body').innerHTML=small('Dois cenários independentes. Não some as moedas. Valores brutos parciais, sem anúncios ou itens sem cotação.')+
-            E.units.map(c=>{const x=totals[c];return `<article class="ec-main">${pair(c,x.cash==null?'—':money(x.cash+x.value,c))}
-              ${small('Saldo '+money(x.cash,c)+' · bens '+money(x.value,c)+' · '+x.quoted+'/'+rows.length+' fichas')}</article>`;}).join('')+
-            small('Equipe, Coleção, Depot e Mochila observados. Confira restrições e melhorias. Uma referência não garante venda.')+
+          $('body').innerHTML=small('Cenários parciais e independentes. Não some as moedas. Cada total usa o saldo e as medianas das vendas.')+
+            E.units.map(c=>{const x=totals[c];return `<article class="ec-main">${pair(x.quoted?'Total em '+c:'Só saldo',x.cash==null?'—':money(x.cash+x.value,c))}
+              ${small('Saldo '+money(x.cash,c)+' · bens '+money(x.quoted?x.value:null,c)+' · '+x.quoted+'/'+rows.length+' fichas')}
+              ${x.asks?small('Fora do total · '+money(x.asking,c)+' pedidos por '+x.asks+' fichas sem mediana.'):''}</article>`;}).join('')+
+            small('Confira restrições e melhorias. Preços pedidos são os menores anúncios comparáveis lidos nas últimas 2 h. Não garantem venda.')+
             (view.collection.recheck.length?small('Atualize · '+view.collection.recheck.join(', ')):'');
           tiles(rows,p=>tile(`<summary>${esc(p.name)} · ${p.level?'Nv. '+fmt(p.level):fmt(p.quantity)+' un.'}</summary>`+
-            small(p.source)+E.units.map(c=>{const q=p.quotes[c];return small(c+' · '+(!q.allowed?'fora do corte comum':q.value?
-              money(q.value,c)+' por unidade · '+q.confidence+(q.included?'':' · fora do total'):'sem cotação')+' · '+q.count+' vendas');}).join(''),'details'));
+            small(p.source)+E.units.map(c=>{
+              const q=p.quotes[c];
+              if(!q.allowed)return small(c+' · fora do corte comum');
+              return small(c+' · '+(q.value?money(q.value,c)+' por unidade · '+q.confidence+(q.included?'':' · fora do total'):
+                'sem mediana')+' · '+q.count+' vendas')+
+                (!q.value&&q.last?small('Última venda comparável · '+money(q.last,c)):'')+
+                (q.asking?small('Pedido por unidade · '+money(q.asking,c)+' · '+time(q.seen)):'');
+            }).join(''),'details'));
         }else if(mode==='ads'){
           $('body').innerHTML=small(latest?'RMT lido em '+time(book.at):'Abra Meu mercado e use Ler meu RMT para atualizar seus anúncios.')+
             small('Prazo aproximado pelo volume das últimas 24 h e fila observada. Reajuste manual, com piso no primeiro quartil.')+

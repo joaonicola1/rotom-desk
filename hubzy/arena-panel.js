@@ -26,9 +26,9 @@ globalThis.RotomArenaPanel=(()=>{
           ${txt(rules[b.mode])}
           ${b.seed?txt('Seed '+fmt(b.seed)+' de '+fmt(b.count)+(b.lock?' · trava em '+time(b.lock):' · início '+time(b.start))):''}
           ${b.inherited?txt('Usa a equipe ranqueada. Verifique o vínculo antes de mudar o PvP.'):''}
-          ${swap?pair(swap.entry.name+' por '+swap.out.name,change(swap.delta))+txt('Priorize esta reserva. Custo de compra zero.'):
+          ${swap?pair(A.replacement(swap.entry,swap.out),change(swap.delta))+txt('Priorize esta reserva. Custo de compra zero.'):
             available===false?txt('Abra o editor desta modalidade para ler os reservas.'):available?txt('Sem ganho seguro no banco lido.') :''}
-          ${options.map(h=>pair(h.name+' por '+h.out,change(h.delta))+
+          ${options.map(h=>pair(A.replacement(h,b.team.find(p=>p.name===h.out)),change(h.delta))+
             txt('Nv. '+fmt(h.level)+' · '+fmt(h.price)+' '+h.currency+' · +'+ratio(h.gain)+'% · '+time(h.at))).join('')}
           ${reason?txt(reason):''}</article>`).join('')+
         txt('Ofertas abertas há menos de 15 min, limitadas ao saldo e aos tetos disponíveis. O poder não prevê o vencedor.')+
