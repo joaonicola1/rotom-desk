@@ -45,6 +45,7 @@
   }
 
   const weekly=globalThis.RotomCatchObserver?.((type,data)=>emit('weekly-result',{type,data}));
+  const farm=globalThis.RotomFarmFeed?.(sample=>emit('farm',sample));
   let lastWeekly=-Infinity;
   window.addEventListener('feira-lab:weekly-read',event=>{
     if(!weekly)return;
@@ -66,6 +67,7 @@
     const expectedProtocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
     if (!(ws instanceof WebSocket) || socketUrl.host !== location.host || socketUrl.protocol !== expectedProtocol) return;
     weekly?.reset();
+    farm?.reset();
     socket = ws;
     emit('bridge-status', { state: ws.readyState === WebSocket.OPEN ? 'ready' : 'connecting' });
     ws.addEventListener('open', () => { if (socket === ws) emit('bridge-status', { state: 'ready' }); });
@@ -79,9 +81,13 @@
         if (data?.t === 'pvpMensal') monthly(data);
         return;
       }
-      if(weekly && (/"t"\s*:\s*"(?:welcome|estado)"/.test(event.data) ||
-        (weekly.active() && /"t"\s*:\s*"(?:batalha|topCatch|ranking)"/.test(event.data)))){
-        try{weekly.read(JSON.parse(event.data));}catch{/* Ignore partial game frames. */}
+      if((weekly||farm) && (/"t"\s*:\s*"(?:welcome|estado)"/.test(event.data) ||
+        (farm && /"t"\s*:\s*"batalha"/.test(event.data)) ||
+        (weekly?.active() && /"t"\s*:\s*"(?:batalha|topCatch|ranking)"/.test(event.data)))){
+        let frame;
+        try{frame=JSON.parse(event.data);}catch{return;}
+        try{weekly?.read(frame);}catch{/* Ignore partial game frames. */}
+        try{farm?.read(frame);}catch{farm?.reset();}
         return;
       }
       if (book && /"aba"\s*:\s*"(?:meus|historico)"/.test(event.data)) {

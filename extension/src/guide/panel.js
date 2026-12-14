@@ -20,6 +20,8 @@
   let data, names, tab = standalone?'team':'home', timer;
   const save = () => db.set({[PLAN]:plan}).catch(()=>notice('Não foi possível salvar este plano.'));
   const buyer=!standalone&&globalThis.RotomBuyerPanel;
+  const farm=!standalone&&globalThis.RotomFarmPanel?.create({db,esc,fmt,time,
+    history:()=>globalThis.__FeiraLabGlobalCollector.exportHistoryRows()});
   const buttons = {...(standalone?{}:{home:'Início'}),team:'Time',price:'Preços',radar:'Radar',...(buyer?{buy:'Compras'}:{})};
   root.innerHTML = `
   <style>${PiTools.css}
@@ -189,6 +191,7 @@
     });
     if(tab==='price') priceView();
     if(tab==='sniper')sniper.mount($('view'));
+    if(tab==='farm')farm.mount($('view'));
     if(tab==='trade')RotomTrade.mount($('view'),{db,esc,fmt,readMarket});
   }
   function homeView(){
@@ -200,6 +203,7 @@
     if(upgrades)links.splice(1,0,['upgrades','pvp','Radar de upgrades']);
     if(sniper)links.unshift(['sniper','pvp','Sniper de upgrades PvP']);
     if(buyer&&globalThis.RotomTrade)links.splice(1,0,['trade','feira','Meu mercado']);
+    if(farm)links.unshift(['farm','ultra','Farm inteligente']);
     $('view').innerHTML=`<div class="screen" id="trainer">
       <small id="trainer-level"></small><div class="number" id="trainer-name"></div>
       <small id="trainer-tip"></small></div>
@@ -211,13 +215,13 @@
       b.className='shortcut';b.type='button';b.id='go-'+key;
       b.innerHTML=PiTools.icon(sprite,28)+'<span>'+label+'<small id="info-'+key+'"></small></span><b aria-hidden="true">›</b>';
       b.onclick=()=>{
-        if(key==='sniper'||key==='trade'){tab=key;render();return;}
+        if(key==='sniper'||key==='trade'||key==='farm'){tab=key;render();return;}
         if(key==='upgrades'){tab='radar';render();radar.show('upgrades');return;}
         if(buttons[key])return $(key).click();
         if(!PiTools.openTool(key,key==='bolas'?'weekly-tab':null))
           notice('Ative esse painel nos ajustes da Rotom para abrir o atalho.');
       };
-      groups[buttons[key]||key==='upgrades'||key==='sniper'||key==='trade'?0:1].append(b);
+      groups[buttons[key]||key==='upgrades'||key==='sniper'||key==='trade'||key==='farm'?0:1].append(b);
     }
     refreshHome();
   }
@@ -237,6 +241,7 @@
       'Confira o time salvo e os resultados dos seus painéis.');
     set('info-team',plan.pool.length?plan.pool.length+' no elenco · '+plan.rivals.length+' rivais':'Importar equipe ou buscar na Pokédex');
     set('info-price','Avaliar venda em Coins e Gemas');
+    if(farm)set('info-farm',farm.summary());
     if(sniper)set('info-sniper',sniper.label()||'Comparar o poder no tabuleiro');
     if($('info-trade'))set('info-trade','Anúncios, vendas e oportunidades de revenda');
     if(upgrades)set('info-upgrades',upgrades.label()||'Comparar ofertas com a equipe atual');

@@ -9,7 +9,7 @@ root = Path(__file__).resolve().parents[1]
 subprocess.run([sys.executable, str(root / 'scripts/build_store.py')],check=True)
 manifest = json.loads((root/'extension/manifest.json').read_text(encoding='utf8'))
 base = manifest['version']
-version = '2.1.0'
+version = '2.2.0'
 manifest.update(version=version,description='Rotom Desk para Hubzy. Piloto de Top Catch e compras com saldo do jogo exigem ativação manual separada.')
 js = manifest['content_scripts'][-1]['js']
 at = js.index('src/capture/weekly-panel.js')
@@ -20,11 +20,13 @@ at = js.index('src/guide/radar.js')
 sniper = ['hubzy/combat.js', 'hubzy/sniper-core.js', 'hubzy/sniper-filters.js', 'hubzy/sniper-dom.js', 'hubzy/sniper-history.js', 'hubzy/sniper.js']
 sniper += ['hubzy/upgrade-intel.js','hubzy/upgrade-board.js']
 trade = ['hubzy/market-book.js', 'hubzy/market-read.js', 'hubzy/resale.js', 'hubzy/trade.js']
+farm = ['hubzy/farm-core.js', 'hubzy/farm-panel.js']
 main = manifest['content_scripts'][0]['js']
 main.insert(main.index('src/global-market-bridge.js'), 'hubzy/market-book.js')
 main.insert(main.index('src/global-market-bridge.js'), 'hubzy/sniper-feed.js')
-js[at:at] = buyer + ['hubzy/moves.js'] + sniper + trade
-extra = pilot + buyer + sniper + trade + ['hubzy/sniper-feed.js']
+main.insert(main.index('src/global-market-bridge.js'), 'hubzy/farm-feed.js')
+js[at:at] = buyer + ['hubzy/moves.js'] + sniper + trade + farm
+extra = pilot + buyer + sniper + trade + farm + ['hubzy/sniper-feed.js','hubzy/farm-feed.js']
 out = root.parent/f'Rotom-Desk-{version}-Hubzy.zip'
 with ZipFile(root.parent/f'Rotom-Desk-{base}-Chrome.zip') as source, ZipFile(out,'w',compression=ZIP_DEFLATED) as target:
     assert not any(n.startswith('hubzy/') for n in source.namelist())
