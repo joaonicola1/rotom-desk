@@ -8,6 +8,8 @@ Abra **Guia → Meu mercado** com o jogo conectado. **Ler meu RMT** abre as tela
 
 ## Revenda
 
+Para acompanhar só itens em Gemas com o Guia fechado, use o [Radar de itens em Gemas](farm-e-itens.md#radar-de-itens-em-gemas). Ele acompanha a página mais recente de cada item e separa ofertas com margem das que ainda precisam de conferência.
+
 Em **Guia → Meu mercado → Revenda**, selecione moeda, categoria e retorno mínimo. O filtro começa em 5%. O painel só simula. O saldo e a autorização do sniper de PvP continuam independentes da simulação. Com o painel visível, as comparações são atualizadas a cada 90 segundos se os detalhes estiverem fechados. Para atualizar seus anúncios e vendas, use **Ler meu RMT** novamente.
 
 - A entrada considera o lote inteiro da oferta mais barata de cada item. Pokémon são comparados por ficha e nível disponível. A simulação só considera ofertas que cabem no saldo. Em Gemas, inclui apenas itens para não misturar pensão em Coins com lucro em Gemas.

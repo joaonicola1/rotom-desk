@@ -11,7 +11,7 @@
 
 ## Instalar ou atualizar no Hubzy
 
-No Hubzy 2.1, veja [Farm, PvP e descartes no radar de upgrades](sniper-hubzy.md#radar-de-upgrades), [Meu mercado e revenda](meu-mercado.md) e [velocidade e histórico do sniper de PvP](sniper-hubzy.md#velocidade-de-detecção).
+No Hubzy 2.2, veja [Farm inteligente e Radar de itens em Gemas](farm-e-itens.md), [Farm, PvP e descartes no radar de upgrades](sniper-hubzy.md#radar-de-upgrades), [Meu mercado e revenda](meu-mercado.md) e [velocidade e histórico do sniper de PvP](sniper-hubzy.md#velocidade-de-detecção).
 
 1. Extraia o ZIP em uma pasta permanente. No Hubzy, abra **Extensões** e selecione a opção de carregar uma extensão local.
 2. Escolha a pasta que contém o arquivo `manifest.json`. O pacote com compras e piloto é gerado por `python3 scripts/build_hubzy.py`. Extraia o ZIP de sufixo `Hubzy`. A pasta [extension](../extension/) corresponde à edição comum.
@@ -34,7 +34,7 @@ Na barra do jogo, **Importar equipe** inclui as espécies reconhecidas na equipe
 
 <img src="img/seletor.png" width="360" alt="Busca por tipo Elétrico, com os Pokémon selecionados e o filtro de equipe visível">
 
-Para comparar locais de caça e XP, use o `/hunt` do jogo. A Rotom Desk não envia comandos ao chat.
+No Hubzy, compare suas medições por objetivo em [Farm inteligente](farm-e-itens.md#farm-inteligente). Para consultar locais de caça e XP no jogo, use `/hunt`. A Rotom Desk não envia comandos ao chat.
 
 **Time** escolhe até cinco integrantes desse elenco. Inclua até cinco espécies rivais para comparar tipos, conferir o posicionamento por alcance e rodar 200 duelos aproximados. A escalação não altera a equipe do jogo.
 
