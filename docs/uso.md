@@ -11,7 +11,7 @@
 
 ## Instalar ou atualizar no Hubzy
 
-No Hubzy 2.4, veja [Farm inteligente e Radar de itens em Gemas](farm-e-itens.md), [Farm, PvP e descartes no radar de upgrades](sniper-hubzy.md#radar-de-upgrades), [Meu mercado e revenda](meu-mercado.md) e [velocidade e histórico do sniper de PvP](sniper-hubzy.md#velocidade-de-detecção).
+No Hubzy 2.5, veja [Montar time e torneios](#montar-time-no-hubzy-25), [Farm inteligente e Radar de itens em Gemas](farm-e-itens.md), [Farm, PvP e descartes no radar de upgrades](sniper-hubzy.md#radar-de-upgrades), [Meu mercado e revenda](meu-mercado.md) e [velocidade e histórico do sniper de PvP](sniper-hubzy.md#velocidade-de-detecção).
 
 1. Extraia o ZIP em uma pasta permanente. No Hubzy, abra **Extensões** e selecione a opção de carregar uma extensão local.
 2. Escolha a pasta que contém o arquivo `manifest.json`. O pacote com compras e piloto é gerado por `python3 scripts/build_hubzy.py`. Extraia o ZIP de sufixo `Hubzy`. A pasta [extension](../extension/) corresponde à edição comum.
@@ -54,7 +54,7 @@ Veja a [comparação funcional com o Rotom Sniper](referencia-sniper.md) e o rot
 
 ### Sniper de upgrades PvP no Hubzy
 
-No Hubzy 2.4, abra **Guia → Sniper de upgrades PvP** para comparar o tabuleiro, receber avisos ou autorizar uma única tentativa em Coins ou Gemas. Cada moeda tem seu limite. Para acompanhar só Coins, deixe **Até (Gemas)** vazio. Veja [como configurar o sniper e cancelar a autorização](sniper-hubzy.md).
+No Hubzy 2.5, abra **Guia → Sniper de upgrades PvP** para comparar o tabuleiro, receber avisos ou autorizar uma única tentativa em Coins ou Gemas. Cada moeda tem seu limite. Para acompanhar só Coins, deixe **Até (Gemas)** vazio. Veja [como configurar o sniper e cancelar a autorização](sniper-hubzy.md).
 
 ### Radar de upgrades
 
@@ -68,9 +68,24 @@ Ao iniciar e a cada nova venda pública coletada, o radar confere os anúncios c
 
 Em **Vendas do CSV oficial**, escolha a planilha da Tabela de preços do jogo filtrada por Pokémon em Coins, no formato brasileiro. Ela substitui a importação anterior e complementa o histórico local antes das primeiras vendas coletadas. O arquivo pode conter até 5.000 vendas. Só as últimas duas semanas contam para os preços. A estimativa de revenda usa o [avaliador](#avaliar-venda) e desconta 15% e um dia de pensão. Confira sempre no RMT se a oferta continua disponível.
 
+### Montar time no Hubzy 2.5
+
+Em **Guia → Time**, escolha **PvP**, **Amador**, **Showdown** ou **Elenco livre**. Cada modalidade competitiva tem seu próprio plano por treinador. O Elenco livre mantém o treino por espécies e rivais.
+
+1. Em **Sniper de upgrades PvP**, leia a equipe para registrar o ranqueado. As partidas desta semana são atribuídas pelo horário da leitura, com possíveis lacunas. Não se soma desempenho de equipes diferentes.
+2. No jogo, abra **Torneio** e a edição em que se inscreveu. Deixe a tela com a sua classificação e os titulares visível por alguns segundos. A Rotom guarda a última leitura. Repita ao mudar o tabuleiro, a inscrição ou a edição.
+3. Abra **Editar tabuleiro** para incluir as reservas visíveis. O Guia usa os poderes exibidos pelo jogo na modalidade e pode perder opções se houver filtros. Em **Simular escalação**, teste trocas e use **Guardar no plano** para manter a simulação. O plano local não altera o tabuleiro, o Sniper ou a inscrição. Uma nova escalação ou edição invalida o plano anterior.
+4. Em **Testar reforços da Feira**, defina moeda e teto de simulação. A comparação usa os titulares lidos, o saldo visível e ofertas abertas na última hora. Exige mais poder sem perda de tipos cobertos ou de quantidade de atacantes à distância. Fichas desconhecidas, com refino ou incompletas podem ficar de fora. Confira preços e disponibilidade no RMT. Não há botão de compra.
+
+### Torneios e chances
+
+O Amador ordena os inscritos por PR mensal e trava o time uma hora antes das lutas. O Showdown usa o ranqueado, limita o nível a 150 e tem restrições adicionais. Use um plano específico para comparar o banco de cada edição. Enquanto o jogo indicar que a equipe é herdada, mudanças no ranqueado podem afetar a inscrição.
+
+A posição é provisória antes de fechar a chave. A simulação distribui as posições por espelhamento em uma chave de eliminação dupla com folgas para os primeiros colocados, cruzamentos invertidos na repescagem e final única. O controle de vitória por partida começa em 50% como hipótese. As probabilidades de chegar à final e conquistar o título são condicionais a esse valor, constante em todas as partidas. Elas não são calibradas pela posição, pelo poder ou pelo aproveitamento do PvP. A chave real e os adversários podem diferir.
+
 ### Minha conta
 
-No Hubzy 2.4, abra **Guia → Início → Minha conta**. A extensão registra o último saldo visível de cada hora por até sete dias. A variação compara a leitura mais recente com a primeira disponível e inclui gastos e receitas de todas as atividades. Coins e Gemas ficam separados.
+No Hubzy 2.5, abra **Guia → Início → Minha conta**. A extensão registra o último saldo visível de cada hora por até sete dias. A variação compara a leitura mais recente com a primeira disponível e inclui gastos e receitas de todas as atividades. Coins e Gemas ficam separados.
 
 - Para registrar a **Mochila** ou o **Depósito**, abra cada tela no jogo por alguns segundos. Confira a data da leitura. O inventário é parcial e o mesmo consumível pode aparecer na mochila e no consumo. Para ver os anúncios, use **Ler meu RMT** em **Meu mercado**. Os preços brutos ficam fora do saldo.
 - Após salvar uma formação no jogo, use **Atualizar equipe do PvP** no Sniper. A leitura dos cinco inicia a medição. Repetir a leitura com os mesmos exemplares mantém o período. A troca de um exemplar inicia outro período, mesmo se a espécie for igual. Salve também a referência de avisos do Sniper.
