@@ -35,7 +35,9 @@ $('.caidos-bola[title="Ultra Ball"]').onclick=e=>{
   $('.caidos-bola.on').classList.remove('on');
   e.target.classList.add('on');
 };
+window.throwTimes=[];
 for(const el of document.querySelectorAll('.caido'))el.onclick=()=>{
+ window.throwTimes.push(performance.now());
  game.send(JSON.stringify({mock:'throw',ball:$('.caidos-bola.on').title,slot:el.dataset.slot}));
  const stock=$('.auto-chip .q');stock.textContent=String(Number(stock.textContent)-1);
  if(stock.textContent==='302'){
@@ -58,7 +60,6 @@ for(const el of document.querySelectorAll('.caido'))el.onclick=()=>{
     if(u.endsWith('favicon.ico'))return r.fulfill({status:204});
     errors.push(u);return r.abort();
   });
-  const throws=[];
   let here='onix',stock=304,score=5;
   await ctx.routeWebSocket(/.*/,ws=>{
     if(ws.url()!=='wss://pokeidle.io/mock'){errors.push(ws.url());return ws.close();}
@@ -78,7 +79,6 @@ for(const el of document.querySelectorAll('.caido'))el.onclick=()=>{
         if(m.mock==='travel'){
           here=m.slug;send({t:'estado',estado:state()});
         }else{
-          throws.push(Date.now());
           stock--;
           const ok=stock===301;
           const ev=[{k:'bola',slot:m.slot,ballId:3,sucesso:ok}];
@@ -137,7 +137,7 @@ for(const el of document.querySelectorAll('.caido'))el.onclick=()=>{
   await strip.locator('.readout').click();
   assert.equal(await read('#weekly','hidden'),false);
   await read('#toggle','click()');
-  await wait(()=>throws.length===3,14000);
+  await wait(()=>actions.filter(a=>a.mock==='throw').length===3,14000);
   await wait(async()=> (await read('#pilot-state')).includes('Feche o menu'),5500);
   assert.equal(actions.length,4);
   await page.locator('#close').click();
@@ -145,8 +145,11 @@ for(const el of document.querySelectorAll('.caido'))el.onclick=()=>{
   await wait(async()=> (await read('#pilot-state')).includes('Meta atingida'),5500);
   assert.deepEqual(actions,[{mock:'travel',slug:'char'},{mock:'throw',ball:'Ultra Ball',slot:'old'},
     {mock:'throw',ball:'Ultra Ball',slot:'wild:3'},{mock:'throw',ball:'Ultra Ball',slot:'old'},{mock:'travel',slug:'onix'}]);
+  // Measure the clicks themselves. Delivery to the Node mock may be batched.
+  const throws=await page.evaluate(()=>window.throwTimes);
   assert.equal(throws.length,3);
-  assert.ok(throws.slice(1).every((t,i)=>t-throws[i]>=1200));
+  const intervals=throws.slice(1).map((t,i)=>t-throws[i]);
+  assert.ok(intervals.every(ms=>ms>=1200),JSON.stringify(intervals));
   assert.match(await read('#pilot-counts'),/3 alvos vistos · 3 Ultra confirmadas/);
   assert.match(await read('#pilot-history'),/Chegada confirmada · Charmander/);
   assert.match(await read('#pilot-history'),/Aguardando Charmander no chão/);
