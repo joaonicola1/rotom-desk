@@ -79,7 +79,7 @@ async function extract(temp) {
     const offers = await records(db, list, LIST + ':listing:', protocol.normalizeStoredItemRecord);
     const sales = await records(db, history, HISTORY + ':sale:', protocol.normalizeSale);
     return {
-      offers, sales, readAt: Date.now(), collectedAt: list?.lastSuccessAt, historyAt: history?.lastSuccessAt,
+      offers, sales, gemReads: list?.gemReads ?? {}, readAt: Date.now(), collectedAt: list?.lastSuccessAt, historyAt: history?.lastSuccessAt,
       enabled: collecting === true, historyEnabled: collectingSales === true,
       missing: (list?.ids.length || 0) - offers.length + (history?.ids.length || 0) - sales.length,
       gaps: history?.gaps || 0

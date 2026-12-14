@@ -30,6 +30,10 @@ const tools = [
   ['rotom_vendas', 'Consultar vendas públicas concluídas na amostra local. Retorna quantidade e preço médio por unidade, com filtro de espécie ou item.', {
     ...filters, nome: name, dias: z.int().min(1).max(30).default(7)
   }, market.sales],
+  ['rotom_revenda_itens', 'Simular a revenda de lotes em Gemas com a última página por item, comissão, saldo informado e volume vendido. Não lê o saldo da conta. Use incluirDescartes para consultar motivos de exclusão.', {
+    saldo: z.int().nonnegative(), retornoMin: z.union([z.literal(0), z.literal(5), z.literal(10), z.literal(20)]).default(5),
+    nome: name.optional(), incluirDescartes: z.boolean().default(false), ...paging
+  }, market.gemResale],
   ['rotom_upgrades', 'Comparar ofertas em Coins com os cinco Pokémon informados. Retorna cada exemplar por cobertura de tipos, perdas e preço, com poder estimado e vendas comparáveis. Saldo e níveis são parâmetros da simulação.', {
     equipe: z.array(z.object({ nome: name, nivel: level }).strict()).length(5),
     vagas: z.array(name).min(1).max(5).optional().describe('Titulares que podem sair. Por padrão usa as duas vagas do critério automático do radar.'),

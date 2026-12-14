@@ -52,18 +52,48 @@ async function temp(t) {
   return folder;
 }
 
-test('read-only MCP has four bounded tools and rejects extra properties before reading', async t => {
+test('read-only MCP has five bounded tools and rejects extra properties before reading', async t => {
   let calls = 0;
   const {client, call} = await session(t, async () => { calls++; return state; });
   const {tools} = await client.listTools();
-  assert.deepEqual(tools.map(t => t.name).sort(), ['rotom_ofertas','rotom_status','rotom_upgrades','rotom_vendas']);
+  assert.deepEqual(tools.map(t => t.name).sort(), ['rotom_ofertas','rotom_revenda_itens','rotom_status','rotom_upgrades','rotom_vendas']);
   assert.ok(tools.every(x => x.annotations.readOnlyHint && !x.annotations.openWorldHint));
   for (const args of [{path:'/tmp'}, {inicio:-1}, {limite:41}, {minutos:10081}, {tipo:'item',ivMin:100},
     {moeda:'USDT'}, {nivelMin:5,nivelMax:4}, {tipo:'item',ordem:'pvp'}]) {
     assert.equal((await client.callTool({ name:'rotom_ofertas', arguments:args })).isError, true);
   }
+  for (const args of [{}, {saldo: -1}, {saldo: 600, retornoMin: 1}, {saldo: 700, comprar: true}]) {
+    assert.equal((await client.callTool({name:'rotom_revenda_itens',arguments:args})).isError, true);
+  }
   assert.equal(calls, 0);
   assert.equal((await call('rotom_status')).coletaRecente,true);
+});
+
+test('item resale uses the last Gemas page, rejects stale quotes and projects no private fields', async t => {
+  const item = {kind:'item',currency:'Gemas',itemId:70080,itemName:'Common Bicycle',
+    listingId:'123',quantityKnown:true,quantity:1,observedState:'aberto',lastSeenAt:now-1000,price:600,seller:'PRIVATE'};
+  const sales = Array.from({length:8},(_,i)=>({kind:'item',currency:'Gemas',itemName:'Common Bicycle #000'+i,
+    quantity:1,unitPrice:900,gross:900,saleId:String(i+1),at:now-60000*(i+1),buyer:'PRIVATE'}));
+  const data = {...state,sales,gemReads:{70080:item.lastSeenAt},offers:[item,
+    {...item,price:500,listingId:'124',lastSeenAt:now-2000},{...item,listingId:'125',price:851}]};
+  const {call}=await session(t,data);
+  const scan=args=>call('rotom_revenda_itens',{saldo:600,...args});
+  const args={tipo:'item',moeda:'Gemas',nome:'Common Bicycle'};
+  const result=await scan();
+  assert.equal(result.total,1);
+  assert.equal(result.resultados[0].anuncio,'123');
+  assert.equal(result.resultados[0].estimativa.lucro,122);
+  assert.equal(result.resultados[0].equilibrioUnitario,706);
+  assert.equal((await scan({saldo:599})).total,0);
+  assert.equal((await scan({nome:'Uncommon Bicycle'})).total,0);
+  assert.equal((await call('rotom_ofertas',args)).total,2);
+  data.readAt+=900000;
+  assert.equal((await scan()).total,0);
+  assert.equal((await scan({incluirDescartes:true})).resultados[0].motivoDescarte,'Leitura antiga');
+  data.gemReads[70080]=data.readAt;
+  assert.equal((await scan({incluirDescartes:true})).total,0);
+  assert.equal((await call('rotom_ofertas',args)).total,0);
+  assert.equal((await call('rotom_ofertas',{...args,anuncio:'124'})).total,1);
 });
 
 test('copies a locked database without changing it or exporting unrelated keys, then sees new data', async t => {

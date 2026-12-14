@@ -17,18 +17,25 @@ Este servidor MCP local consulta os registros da **Feira** no Hubzy para macOS. 
 | Quando a Feira atualizou a base? | `rotom_status` |
 | Quais Lucario custam até 90 milhões de Coins? | `rotom_ofertas` |
 | Qual a média das Water Stones vendidas em sete dias? | `rotom_vendas` |
+| Quais lotes em Gemas cobrem a comissão e deixam ao menos 5%? | `rotom_revenda_itens` |
 | Quem pode substituir um dos titulares sem piorar a cobertura total? | `rotom_upgrades` |
 
 As buscas por nome são exatas e ignoram acentos e maiúsculas. A moeda padrão é Coins. Use `"moeda":"Gemas"` para a outra moeda. Ofertas e vendas de itens usam preço por unidade. A média das vendas divide o total negociado pela quantidade. As janelas são calculadas na leitura, em tempo corrido, e os horários de saída usam UTC. Para paginar, envie `proximoInicio` como `inicio`. O limite padrão é 10, com máximo de 40 por página.
 
 ```sh
 node mcp/query.cjs rotom_status
+node mcp/query.cjs rotom_revenda_itens '{"saldo":1000,"retornoMin":5}'
+node mcp/query.cjs rotom_revenda_itens '{"saldo":1000,"nome":"Common Bicycle","incluirDescartes":true}'
 node mcp/query.cjs rotom_ofertas '{"nome":"Lucario","teto":90000000,"nivelMin":800,"ivMin":120,"ordem":"pvp"}'
 node mcp/query.cjs rotom_vendas '{"tipo":"item","nome":"Water Stone","dias":7}'
 node mcp/query.cjs rotom_upgrades '{"equipe":[{"nome":"Venusaur","nivel":1400},{"nome":"Charizard","nivel":400},{"nome":"Tyranitar","nivel":620},{"nome":"Garchomp","nivel":355},{"nome":"Gyarados","nivel":460}],"vagas":["Gyarados"],"nivelTreinador":1400,"saldo":100000000,"minutos":1440}'
 ```
 
 **A equipe, as vagas, o saldo e o nível do treinador são entradas da simulação.** O exemplo é ilustrativo. O radar usa o mesmo motor da extensão e retorna uma linha por anúncio com a melhor vaga permitida. Ordena pela variação de cobertura, tipos perdidos, preço e nota. O poder estimado é uma coluna independente. O padrão de upgrades é uma hora, 100 milhões de Coins, nível mínimo 800, nota mínima 3,5 e IV mínimo 100. A busca geral de ofertas cobre 24 horas. Ambas aceitam até sete dias. O histórico cobre até 30 dias, conforme os dados locais disponíveis.
+
+A consulta `rotom_revenda_itens` usa o [radar de Gemas](../docs/farm-e-itens.md#radar-de-itens-em-gemas) com o saldo de simulação informado. Aceita retorno mínimo de 0 (qualquer lucro positivo), 5, 10 ou 20 por cento. O padrão é 5%. A opção `incluirDescartes` mostra também os motivos de exclusão. A consulta usa apenas dados públicos e exclui anúncios marcados como próprios pelo jogo. O painel do Hubzy também considera a lista de **Meu mercado**. Para carregar a nova ferramenta, o cliente precisa iniciar uma nova conexão MCP.
+
+A partir do Hubzy 2.2, quando há uma leitura mais nova do item em Gemas, `rotom_ofertas` deixa de listar os anúncios ausentes dessa página. Para consultar um anúncio antigo pelo número, use o parâmetro `anuncio` dentro da janela de tempo desejada.
 
 ## Limitações e privacidade
 

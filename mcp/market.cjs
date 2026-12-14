@@ -3,6 +3,7 @@
 const G = require('../extension/src/guide/engine');
 const U = require('../extension/src/guide/upgrades');
 const V = require('../extension/src/guide/valuation');
+const Gems = require('../hubzy/gems');
 const { estimate, find, matrix, stats, validIVs } = require('./combat.cjs');
 const { SourceError } = require('./source.cjs');
 
@@ -54,6 +55,9 @@ function candidates(s, args) {
   const sales = U.indexSales(s.sales, s.readAt, args.minutos * minute);
   const list = [];
   for (const r of s.offers) {
+    // A newer item page, even an empty one, supersedes the old listing.
+    // Keep explicit ID lookups available for auditing the observation.
+    if (!args.anuncio && Gems.isItem(r) && s.gemReads?.[r.itemId] > r.lastSeenAt) continue;
     if (!matches(r, args, price(r)) || !Number.isSafeInteger(price(r))
         || !/^\d{1,24}$/.test(r.listingId) || (args.anuncio && args.anuncio !== String(r.listingId))
         || !validTime(r.lastSeenAt, s.readAt, args.minutos * minute) || r.own || r.auction
@@ -127,6 +131,31 @@ function sales(s, args) {
   };
 }
 
+function gemResale(s, args) {
+  const pages = Gems.snapshot(s.offers, s.gemReads);
+  const { market } = Gems.scan(pages, s.sales, null, {
+    now: s.readAt, balance: args.saldo, min: args.retornoMin
+  });
+  const rows = market.filter(x => /^\d{1,24}$/.test(x.id) && safeName(x.name)
+    && (!args.nome || G.normalize(x.name) === G.normalize(args.nome)));
+  const selected = page(rows.filter(x => args.incluirDescartes || !x.why), args);
+  return {
+    ...selected, moeda: 'Gemas', lidoEm: iso(s.readAt), retornoMin: args.retornoMin,
+    itensObservados: rows.length, itensRecentes: rows.filter(x => validTime(x.at, s.readAt, 15 * minute)).length,
+    coletaHabilitada: !!s.enabled, historicoHabilitado: !!s.historyEnabled,
+    aviso: 'Simulação local. Saldo informado e histórico parcial. Confira titularidade, quantidade e preço no RMT. O cálculo só exclui anúncios próprios identificados na coleta pública.',
+    resultados: selected.resultados.map(({ id, name, at, unit, q, cost, breakEven, why, h }) => ({
+      anuncio: String(id), nome: safeName(name), observadoEm: iso(at), motivoDescarte: why || null,
+      unidades: q, precoUnitario: unit, custoLote: cost, equilibrioUnitario: breakEven,
+      estimativa: h ? {
+        saidaUnitaria: h.exit, tetoUnitario: h.ceiling, comissao: h.fee, liquido: h.liquid,
+        lucro: h.profit, retornoPct: Math.round(h.roi * 10000) / 100, confianca: h.confidence,
+        giro: h.liquidity, vendas24h: h.daily, unidades24h: h.volume, vendas14d: h.count, mediana: h.mid
+      } : null
+    }))
+  };
+}
+
 function upgrades(s, options) {
   const args = { ...options, tipo: 'pokemon', moeda: 'Coins' };
   const team = U.lineup(args.equipe.map(t => ({ name: t.nome, level: t.nivel })), find);
@@ -156,4 +185,4 @@ function upgrades(s, options) {
   };
 }
 
-module.exports = { offers, sales, upgrades, status };
+module.exports = { offers, sales, upgrades, status, gemResale };
