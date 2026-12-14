@@ -85,6 +85,16 @@ globalThis.RotomEconomyPanel=(()=>{
       const tile=(s,tag='article')=>{const el=document.createElement(tag);el.innerHTML=s;return el;};
       function wallet(unit,w){
         const amount=n=>money(n,unit);
+        const scan=E.signals(unit,result.groups,result.now,RotomSniperDOM.trainer());
+        const signals=scan.hits.slice(0,6).map(h=>{
+          const why=w.seen.includes(h.id)?'Entrada já simulada':h.cost>w.cap?'Acima do teto virtual':
+            result.now-h.at>120000?'Mais de 2 min desde a leitura':'Confira a próxima simulação';
+          const traits=h.traits?'Nv. '+fmt(h.traits.level)+' · P'+h.traits.power+' · IV '+h.traits.iv:h.q+' un.';
+          return tile(pair(h.name,amount(h.cost))+small(traits+' · mediana por unidade '+amount(h.mid))+
+            small('Saída por unidade '+amount(h.exit)+' · ganho estimado '+amount(h.profit)+' ('+fmt(h.roi*100)+'%)')+
+            small(h.daily+' vendas em 24 h · '+time(h.at)+' · '+why)+
+            (unit==='Gemas'&&h.pension?small('Pensão adicional · '+money(h.pension,'Coins')):'')).outerHTML;
+        }).join('');
         $('body').innerHTML=`<article class="ec-main">${pair('Saldo virtual',amount(w.cash))}
           ${pair('Lucro simulado',amount(w.profit))}${small('Inicial '+amount(w.initial)+' · até '+amount(w.cap)+' por lote')}
           ${small('Estoque a custo · '+amount(w.open.reduce((s,p)=>s+p.cost,0))+' · '+w.open.length+' de 3 vagas')}
@@ -93,6 +103,9 @@ globalThis.RotomEconomyPanel=(()=>{
           ${small(!w.enabled?'Simulação pausada.':!collector.status().enabled||!collector.status().history?.enabled?'Ative a coleta e o histórico da Feira.':
             w.at?'Última análise · '+time(w.at)+' · '+w.checked+' ofertas examinadas':'Aguardando coleta.')}
           ${small('Sem ordens reais. Uma entrada virtual pressupõe que foi possível comprar. A saída exige outra venda pública compatível depois de 2 min.')}
+          <details><summary>Ofertas com margem · ${scan.hits.length}</summary>
+            ${small('Inclui lotes acima do teto. Últimos 15 min · '+scan.priced+' com preço de referência em '+scan.checked+' examinados.')}
+            ${signals||small('Nenhuma oferta atingiu a margem com confiança e giro suficientes.')}</details>
           <h3>Estoque virtual</h3>${w.open.length?'':small('Nenhuma entrada pendente.')}
           ${w.open.map(p=>`<article>${pair(p.name,amount(p.cost))}${small('Alvo por unidade · '+amount(p.exit)+' · mediana '+amount(p.mid))}
             ${small(time(p.at)+(p.kind==='pokemon'&&result.now-p.at>=86400000?' · pensão vencida, capital preso':''))}</article>`).join('')}

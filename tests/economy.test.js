@@ -22,7 +22,9 @@ test('wallet separates Gemas, pension and receipts and never invents a sale',()=
   }
   for(const x of [next(0),next(119999),next(86400000),next(120000,{unitPrice:39}),
     next(120000,{currency:'Coins'}),next(120000,{pokemon:{...pokemon,shiny:true}})])assert.equal(x.profit,0);
-  const exit=next(120000);
+  const {extrasKnown,attributesComplete,aoeTm,...history}=pokemon;
+  assert.equal(next(120000,{pokemon:history}).profit,0);
+  const exit=next(120000,{pokemon:{...history,tmAoe:aoeTm}});
   assert.equal(exit.open.length,0);assert.equal(exit.profit,14);assert.equal(exit.cash,74);
   assert.equal(exit.closed[0].sold,now+120000);
   assert.equal(w.open.length,1);
@@ -35,6 +37,8 @@ test('refuses held, stale, own, expensive, sold and unsupported leads and respec
   assert.equal(start(make([row],sold,now,{own:{rows:[row]}})).open.length,0);
   assert.equal(start(make([row],[...sold,{...sold[0],saleId:'99',at:now-1,unitPrice:20}])).open.length,0);
   assert.equal(start(make(),{...E.wallet(null,'Gemas'),enabled:false}).open.length,0);
+  const above=E.signals('Gemas',make([{...row,price:21}]),now,500);
+  assert.equal(above.hits[0].cost,21);
   const coins=E.simulate(null,'Coins',make(),now,500);
   assert.equal(coins.cash,5000000);assert.equal(coins.open.length,0);
 });

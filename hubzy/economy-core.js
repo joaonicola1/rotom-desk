@@ -83,8 +83,16 @@ globalThis.RotomEconomy=(()=>{
   function settle(w,groups,now){
     for(const pos of w.open){
       const pool=groups.get(M.group(pos));
-      const later=(pool?.sales||[]).filter(r=>r.at>=pos.at+2*minute&&r.unitPrice>=pos.exit&&
-        (pos.kind!=='pokemon'||r.pokemon?.extrasKnown&&G.validIVs(r.pokemon)));
+      // The history projection has tmAoe and explicit fields, but unlike a
+      // listing it does not carry the extrasKnown flag.
+      const later=(pool?.sales||[]).filter(r=>{
+        if(r.at<pos.at+2*minute||r.unitPrice<pos.exit)return false;
+        if(pos.kind!=='pokemon')return true;
+        if(!G.validIVs(r.pokemon))return false;
+        const p=V.features(r.pokemon);
+        return typeof p.shiny==='boolean'&&typeof p.zMove==='boolean'&&
+          typeof p.aoeTm==='boolean'&&nat(p.refinement);
+      });
       const sales=V.evaluate({...pos.pokemon,name:pos.name,quantity:pos.quantity,kind:pos.kind},
         later,[],now,{examplesLimit:Infinity})[w.currency];
       const sorted=sales.examples.sort((a,b)=>a.at-b.at);
@@ -102,27 +110,31 @@ globalThis.RotomEconomy=(()=>{
     w.open=w.open.filter(p=>!p.sold);
     w.closed=w.closed.slice(0,40);w.used=w.used.slice(0,500);
   }
-  function simulate(old,currency,groups,now,level){
-    const w=wallet(old,currency);
-    if(!w.enabled||!defaults[currency])return w;
-    if(!w.start)w.start=now;
-    settle(w,groups,now);
+  function signals(currency,groups,now,level){
     const candidates=new Map();
     for(const [k,pool] of groups){
       if(pool.offers[0]?.currency!==currency||pool.sales.length<6)continue;
       const offers=pool.offers.filter(o=>now-o.lastSeenAt<15*minute&&o.observedState==='aberto'&&
         !(o.retainedUntil>now)&&!o.own&&!o.auction);
-      if(offers.some(o=>price(o)*o.quantity<=Math.min(w.cash,w.cap))){
+      if(offers.length){
         const sold=U.indexSales(pool.sales,now);
         const current=offers.filter(o=>!U.laterSale(o,sold));
         if(current.length)candidates.set(k,{...pool,offers:current});
       }
     }
-    const scan=R.scan(candidates,{now,level,balance:Math.min(w.cash,w.cap),currency,min:15});
-    w.checked=scan.checked;w.at=now;
-    for(const h of scan.hits){
-      if(h.cost>w.cash||w.open.length>=3||w.seen.includes(h.id)||h.liquidity==='baixo'||
-        !['média','alta'].includes(h.confidence)||w.open.some(p=>p.name===h.name))continue;
+    const scan=R.scan(candidates,{now,level,balance:Number.MAX_SAFE_INTEGER,currency,min:15});
+    const hits=scan.hits.filter(h=>h.liquidity!=='baixo'&&['média','alta'].includes(h.confidence));
+    return {hits,checked:scan.checked,priced:scan.priced,candidates};
+  }
+  function simulate(old,currency,groups,now,level){
+    const w=wallet(old,currency);
+    if(!w.enabled||!defaults[currency])return w;
+    if(!w.start)w.start=now;
+    settle(w,groups,now);
+    const {checked,hits,candidates}=signals(currency,groups,now,level);
+    w.checked=checked;w.at=now;
+    for(const h of hits){
+      if(h.cost>Math.min(w.cash,w.cap)||w.open.length>=3||w.seen.includes(h.id)||w.open.some(p=>p.name===h.name))continue;
       const pool=candidates.get(M.group(h));
       const offer=pool?.offers.find(o=>o.listingId===h.id);
       if(!offer||now-h.at>2*minute||offer.kind==='pokemon'&&!G.validIVs(offer.pokemon))continue;
@@ -139,6 +151,6 @@ globalThis.RotomEconomy=(()=>{
     w.seen=w.seen.slice(0,500);
     return w;
   }
-  return {key,costsKey,basis,receipts,wealth,pricing,simulate,wallet,units,defaults};
+  return {key,costsKey,basis,receipts,wealth,pricing,signals,simulate,wallet,units,defaults};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.RotomEconomy;
