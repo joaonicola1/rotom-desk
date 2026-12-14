@@ -464,8 +464,17 @@ $('[data-modal=community]').onclick=()=>{
   await click('#ac-share');
   await until(sharing);
   await until(()=>run('!ui("ac-share").disabled'));
+  const strategy=()=>popup.evaluate(async()=>(
+    await chrome.storage.local.get('rotom:account:v1:Teste'))['rotom:account:v1:Teste']?.strategy);
+  assert.equal(await strategy(),false);
+  await run('ui("ac-strategy").click()');
+  assert.equal(await strategy(),false);
+  await click('#ac-strategy');
+  await until(strategy);
+  await until(()=>run('!ui("ac-strategy").disabled'));
   await click('#ac-share');
   await until(async()=>!(await sharing()));
+  assert.equal(await strategy(),false);
   await run('ui("home").click();ui("go-trade").click()');
   await until(()=>run('!!ui("trd-sync")&&!ui("trd-sync").disabled'));
   await page.evaluate(()=>document.querySelector('#tr-nick').textContent='Outra');

@@ -97,7 +97,25 @@ const fixture=`<!doctype html><meta charset="utf-8">
     assert.ok(await run('ui("rd-farm").scrollWidth<=ui("rd-farm").clientWidth+1'));
     await shot('farm-'+width);
   }
+  await run('ui("home").click();ui("go-strategy").click()');
+  await until('!!ui("st-period")');
+  await run('ui("st-period").value="8";ui("st-period").dispatchEvent(new Event("change"))');
+  await until('ui("st-result").textContent.includes("Barboach")&&!ui("st-message").textContent.includes("Lendo")');
+  assert.match(await run('ui("st-result").textContent'),/161 abates/);
+  for(const width of [320,1280]){
+    await page.setViewportSize({width,height:860});
+    assert.ok(await run('ui("strategy").scrollWidth<=ui("strategy").clientWidth+1'));
+    await shot('strategy-'+width);
+  }
+  await run('ui("st-period").value="custom";ui("st-period").dispatchEvent(new Event("change"));ui("st-from").value=ui("st-to").value;ui("st-refresh").click()');
+  await until('ui("st-message").textContent.includes("Verifique")&&!ui("st-result").textContent');
+  await run('ui("st-period").value="8";ui("st-period").dispatchEvent(new Event("change"))');
+  await until('!ui("st-sim").hidden');
+  await run('ui("st-sim").open=true;ui("st-budget").value=100000000;ui("st-run").click()');
+  await until('ui("st-options").textContent.includes("Releia")||ui("st-options").textContent.includes("Atualize o saldo")');
   await page.evaluate(()=>document.querySelector('#tr-nick').textContent='Outra');
+  await until('ui("strategy").textContent.includes("Treinador mudou")&&!ui("st-result")');
+  await run('ui("home").click();ui("go-farm").click()');
   await until('ui("fm-data").hidden');
   await run('ui("home").click();ui("go-gems").click()');
   await until('!!ui("gm-on")&&!ui("gm-on").disabled');

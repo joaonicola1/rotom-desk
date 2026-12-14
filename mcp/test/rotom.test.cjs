@@ -52,11 +52,11 @@ async function temp(t) {
   return folder;
 }
 
-test('read-only MCP has six bounded tools and rejects extra properties before reading', async t => {
+test('read-only MCP has seven bounded tools and rejects extra properties before reading', async t => {
   let calls = 0;
   const {client, call} = await session(t, async () => { calls++; return state; });
   const {tools} = await client.listTools();
-  assert.deepEqual(tools.map(t => t.name).sort(), ['rotom_conta','rotom_ofertas','rotom_revenda_itens','rotom_status','rotom_upgrades','rotom_vendas']);
+  assert.deepEqual(tools.map(t => t.name).sort(), ['rotom_conta','rotom_estrategia','rotom_ofertas','rotom_revenda_itens','rotom_status','rotom_upgrades','rotom_vendas']);
   assert.ok(tools.every(x => x.annotations.readOnlyHint && !x.annotations.openWorldHint));
   for (const args of [{path:'/tmp'}, {inicio:-1}, {limite:41}, {minutos:10081}, {tipo:'item',ivMin:100},
     {moeda:'USDT'}, {nivelMin:5,nivelMax:4}, {tipo:'item',ordem:'pvp'}]) {
@@ -223,7 +223,7 @@ test('account MCP requires explicit per-trainer consent, isolates concurrent rea
   const db=new ClassicLevel(dir,{valueEncoding:'json'});
   await db.open();
   t.after(()=>db.close());
-  const read=reader(async()=>dir);
+  const read=reader(async()=>dir,'Exato');
   const {client,call}=await session(t,read);
   const key=A.key('Exato'),at=Date.now();
   const args={treinador:'Exato'};
@@ -242,4 +242,57 @@ test('account MCP requires explicit per-trainer consent, isolates concurrent rea
   }
   await db.put(key,record);
   await rejected(args);
+});
+
+test('server binds one local trainer even with two consenting accounts in the same profile',async t=>{
+  const A=require('../../hubzy/account-core'),C=require('../../hubzy/collection-core'),T=require('../../hubzy/competition-core');
+  const dir=await temp(t),db=new ClassicLevel(dir,{valueEncoding:'json'});
+  await db.open();
+  t.after(()=>db.close());
+  const at=Date.now()-100;
+  for(const [name,coins] of [['Azul',3000],['Verde',200]]){
+    const team=equipe.map(({nome,nivel},i)=>({id:String(i+1),name:nome,level:nivel,pvp:1000+i}));
+    await db.put(A.key(name),A.record(null,{at,coins,gems:60,level:1200,team,share:true,strategy:true}));
+    const species=name==='Azul'?'Barboach':'PRIVATE';
+    const card={name:species,level:40,power:4,ivTotal:140,quality:1.8,note:3.7,shiny:false,token:'PRIVATE'};
+    await db.put(C.key(name),{collection:{at,rows:[card],count:1}});
+    await db.put(C.plans(name),{[C.identity(card)]:'project'});
+    await db.put(T.key(name),{amador:{edition:3,start:at+3600000,at,seed:10,count:512,
+      team:team.map(p=>({...p,power:p.pvp,token:'PRIVATE'})),extra:'PRIVATE'}});
+  }
+  const read=reader(async()=>dir,'Azul');
+  const {call,client}=await session(t,read);
+  const denied=async(name,args)=>assert.equal((await client.callTool({name,arguments:args})).isError,true);
+  for(const name of ['rotom_conta','rotom_estrategia']){
+    await denied(name,{treinador:'Verde'});
+    await denied(name,{treinador:'azul'});
+    await denied(name,{treinador:'Azul',particao:'acc_outra'});
+  }
+  const unpaired=reader(async()=>{throw Error('must not touch data');},'');
+  await assert.rejects(unpaired('Azul'),/ROTOM_TRAINER/);
+  await assert.rejects(unpaired('',{area:'diario'}),/ROTOM_TRAINER/);
+  const [local,green,report,boxes]=await Promise.all([call('rotom_conta'),reader(async()=>dir,'Verde')(''),
+    call('rotom_estrategia'),call('rotom_estrategia',{area:'colecao',funcao:'project',nome:'Barboach'})]);
+  assert.equal(local.saldo.coins,3000);assert.equal(green.assets.balances[0].coins,200);
+  assert.equal(report.saldo.coins,3000);assert.equal(report.times.boards[1].edition,3);
+  assert.equal(boxes.resultados[0].plan,'Planejar evolução');assert.equal(boxes.proximoInicio,null);
+  for(const area of ['farm','times','sniper','oportunidades']){
+    assert.ok((await call('rotom_estrategia',{area}))[area]);
+  }
+  for(const args of [{de:1},{ate:Date.now()+100000},{area:'investimento'},{orcamento:-2},{comprar:true},{area:'diario',nome:'X'}]){
+    await denied('rotom_estrategia',args);
+  }
+  const list='feira-lab:global:v1:';
+  await db.put(list+'index',{ids:['40'],lastSuccessAt:at});
+  await db.put(list+'listing:40',{...offer,quantity:1,observedState:'aberto',lastSeenAt:at,lastPrice:1500});
+  const investment=await call('rotom_estrategia',{area:'investimento',orcamento:5000});
+  assert.equal(investment.investimento.budget,3000);
+  const old=await db.get(A.key('Azul'));
+  await db.put(A.key('Azul'),{...old,strategy:false});
+  await denied('rotom_estrategia',{});
+  assert.equal((await call('rotom_conta')).saldo.coins,3000);
+  await db.put(A.key('Azul'),{...old,share:false});
+  await denied('rotom_estrategia',{});
+  await denied('rotom_conta',{});
+  assert.equal((await call('rotom_status')).ofertas.Coins.pokemon.quantidade,1);
 });
