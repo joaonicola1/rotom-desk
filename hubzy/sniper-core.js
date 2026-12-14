@@ -10,22 +10,27 @@ globalThis.RotomSniperCore=(()=>{
   const lifetime=120000;
   const prepareAhead=18000,priorityAhead=prepareAhead+3000;
   const historyKey=nick=>'rotom:sniper:history:v1:'+encodeURIComponent(nick);
-  // Only automatic Pokémon pages in Coins prove that this feed is advancing.
-  function connection({taken,offline,enabled,hidden,manual,lastAuto,since,now}){
+  const cap=(c,unit)=>unit==='Coins'?c.limit:unit==='Gemas'?c.gemLimit:null;
+  const funds=(env,unit)=>unit==='Coins'?env.balance:unit==='Gemas'?env.gems:null;
+  const units=c=>pos(c?.gemLimit)?['Coins','Gemas']:['Coins'];
+  // v1 orders without a currency were exclusively for Coins.
+  const unitOf=order=>order?.currency===undefined?'Coins':order.currency;
+  // A successful page in one currency cannot clear a warning in the other.
+  function connection({taken,offline,enabled,hidden,manual,lastAuto,since,now,currency='Coins'}){
     if(taken)return {short:'Jogo pausado',detail:'Conta aberta em outra sessão. Retome no jogo para voltar a monitorar.'};
     if(offline)return {short:'Sem conexão',detail:'Aguardando reconexão com o jogo.'};
     if(!enabled)return {short:'Coleta pausada',detail:'Retome a coleta da Feira.'};
     if(hidden)return {short:'Aba oculta',detail:'Volte à aba do jogo para permitir a conferência.'};
     if(manual)return {short:'RMT manual',detail:'Feche o RMT para retomar a busca automática.'};
-    if(now-(lastAuto||since)>=lifetime)return {short:'Sem leituras',detail:'Há 2 min ou mais sem novas fichas automáticas em Coins. Confira a conexão e a Feira.'};
-    if(!lastAuto)return {short:'Iniciando',detail:'Aguardando a primeira leitura automática de Pokémon em Coins.'};
+    if(now-(lastAuto||since)>=lifetime)return {short:'Sem leituras',detail:'Há 2 min ou mais sem novas fichas automáticas em '+currency+'. Confira a conexão e a Feira.'};
+    if(!lastAuto)return {short:'Iniciando',detail:'Aguardando a primeira leitura automática de Pokémon em '+currency+'.'};
     return null;
   }
-  const opportunity=h=>[h.listingId,h.price,h.retainedUntil||0].join('|');
+  const opportunity=h=>[h.currency,h.listingId,h.price,h.retainedUntil||0].join('|');
   function queue(leads,order,tried,now){
     let ready=null,wake=Infinity,priority=false;
     if(order)for(const h of leads){
-      if(tried.has(h.listingId)||order.listing&&order.listing!==h.listingId)continue;
+      if(h.currency!==unitOf(order)||tried.has(h.listingId)||order.listing&&order.listing!==h.listingId)continue;
       // A retained offer may be prepared, never submitted from this clock.
       if(h.observedState!=='aberto'&&!(h.retainedUntil&&['retido','retencao'].includes(G.normalize(h.observedState))))continue;
       const left=(h.retainedUntil||0)-now;
@@ -51,7 +56,7 @@ globalThis.RotomSniperCore=(()=>{
       },
       finish(reason,sent=false){
         const end=clock.now();
-        return {at,name:hit.name,listingId:hit.listingId,price:hit.price,slot:hit.out.name,
+        return {at,name:hit.name,listingId:hit.listingId,price:hit.price,currency:hit.currency,slot:hit.out.name,
           manual:timing?.manual===true,lead:hit.retainedUntil?hit.retainedUntil-at:null,
           reason,sent,stages:{...stages},total:ms(end-start),
           reaction:sent&&readyAt!=null?ms(end-readyAt):null};
@@ -67,34 +72,42 @@ globalThis.RotomSniperCore=(()=>{
   function valid(c,nick,find){
     return !!nick&&c?.v===1&&c.nick===nick&&typeof c.enabled==='boolean'&&validTeam(c.team,find)&&
       Array.isArray(c.slots)&&c.slots.length>0&&c.slots.length<=5&&c.slots.every(id=>c.team.some(t=>t.id===id))&&
-      pos(c.limit)&&pos(c.gain)&&c.gain<=1000;
+      pos(c.limit)&&(c.gemLimit==null||pos(c.gemLimit))&&pos(c.gain)&&c.gain<=1000;
   }
-  const fingerprint=c=>JSON.stringify([c.nick,signature(c.team),c.slots,c.limit,c.gain]);
+  function fingerprint(c,currency=unitOf(c.order)){
+    const scope=[c.nick,signature(c.team),c.slots,c.limit,c.gain];
+    if(currency!=='Coins'||c.gemLimit!=null)scope.push(currency,c.gemLimit);
+    return JSON.stringify(scope);
+  }
   function armed(c){
     const a=c?.order;
-    return !!(c?.enabled&&a&&typeof a.token==='string'&&a.token&&a.scope===fingerprint(c)&&
+    return !!(c?.enabled&&a&&pos(cap(c,unitOf(a)))&&typeof a.token==='string'&&a.token&&a.scope===fingerprint(c)&&
       (a.listing===null||id(a.listing)));
   }
   function consume(c,token,hit,at){
-    if(!armed(c)||c.order.token!==token||(c.order.listing!==null&&c.order.listing!==hit.listingId))return null;
-    return {...c,order:null,receipt:{at,name:hit.name,price:hit.price,listingId:hit.listingId}};
+    if(!armed(c)||c.order.token!==token||hit.currency!==unitOf(c.order)||
+       !pos(hit.price)||hit.price>cap(c,hit.currency)||!id(hit.listingId)||
+       (c.order.listing!==null&&c.order.listing!==hit.listingId))return null;
+    return {...c,order:null,receipt:{at,name:hit.name,currency:hit.currency,price:hit.price,listingId:hit.listingId}};
   }
   function rank(a,b){
+    if(a.currency&&b.currency&&a.currency!==b.currency)return a.currency==='Coins'?-1:1;
     return a.price/a.delta-b.price/b.delta||b.delta-a.delta||a.price-b.price||a.listingId.localeCompare(b.listingId);
   }
   // Review uses the same slot math as live scoring. Only score() accepts a
   // fresh observation for the queue. Review can also explain a failed filter.
   function compare(c,r,env,review){
-    const {now,level,balance,find,matrix,estimate,nick}=env;
+    const {now,level,find,matrix,estimate,nick}=env;
+    const balance=funds(env,r?.currency);
     if(!valid(c,nick,find)||!c.enabled||!pos(level)||!pos(balance)||!pos(now)||
-       r?.kind!=='pokemon'||r.currency!=='Coins'||!id(r.listingId)||r.own||r.auction||
+       r?.kind!=='pokemon'||!pos(cap(c,r.currency))||!id(r.listingId)||r.own||r.auction||
        !pos(r.price)||!pos(r.at)||r.at>now||
        (r.quantity!=null&&r.quantity!==1)||!['aberto','desconhecido','retido','retencao'].includes(G.normalize(r.observedState))||
        (r.retainedUntil!=null&&!pos(r.retainedUntil)))return null;
     const p=r.pokemon,mon=find(p?.species);
     if(!mon||mon.name!==p.species||!pos(p.level))return null;
     const reasons=[];
-    if(r.price>c.limit)reasons.push('limit');
+    if(r.price>cap(c,r.currency))reasons.push('limit');
     if(r.price>balance)reasons.push('balance');
     if(p.level>level)reasons.push('level');
     if(!review&&reasons.length)return null;
@@ -130,7 +143,7 @@ globalThis.RotomSniperCore=(()=>{
   const review=(c,r,env)=>compare(c,r,env,true)??[];
   function matches(hit,row){
     const p=hit.pokemon,q=row?.pokemon;
-    return row?.listingId===hit.listingId&&row.currency==='Coins'&&row.kind==='pokemon'&&row.price===hit.price&&
+    return row?.listingId===hit.listingId&&['Coins','Gemas'].includes(hit.currency)&&row.currency===hit.currency&&row.kind==='pokemon'&&row.price===hit.price&&
       q&&['species','level','power','ivTotal','shiny','aoeTm','zMove','refinement'].every(k=>p[k]===q[k])&&
       ['quality','note'].every(k=>Number.isFinite(p[k])&&Number(p[k].toFixed(3))===q[k]);
   }
@@ -149,7 +162,7 @@ globalThis.RotomSniperCore=(()=>{
         previous=start;
       }
       for(const h of leads){
-        const key=h.listingId+'|'+h.price+'|'+(h.retainedUntil||0);
+        const key=opportunity(h);
         if(seen.has(key))continue;
         seen.add(key);
         if(seen.size>1000)seen.delete(seen.values().next().value);
@@ -163,7 +176,7 @@ globalThis.RotomSniperCore=(()=>{
       gap:percentile(gaps,.5),hits,early,last});
     return {record,report};
   }
-  return {key,valid,validTeam,signature,total,fingerprint,armed,consume,rank,score,review,matches,lifetime,meter,
+  return {cap,funds,units,unitOf,key,valid,validTeam,signature,total,fingerprint,armed,consume,rank,score,review,matches,lifetime,meter,
     historyKey,opportunity,queue,trace,prepareAhead,connection};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.RotomSniperCore;

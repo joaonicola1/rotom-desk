@@ -83,13 +83,14 @@ globalThis.RotomSniperDOM=(()=>{
       return visible(el)?el:null;
     }
     async function search(hit){
-      if(!await open('community','#cm-lista'))return null;
+      const filter=hit.currency==='Gemas'?'orb':hit.currency==='Coins'?'gold':null;
+      if(!filter||!await open('community','#cm-lista'))return null;
       filters=RotomSniperFilters.capture(surface());
       if(!filters)return null;
       // Clearing the RMT filters also turns off grouping. Search a specific
       // species to avoid depending on its position on the unfiltered page.
       for(const selector of ['.cm-filtro[data-tipo="pokemon"]:not(.on)','#cm-limpar:not(.hidden)',
-        '#cm-agregar.on','.cm-moeda[data-moeda-filtro="gold"]:not(.on)']){
+        '#cm-agregar.on','.cm-moeda[data-moeda-filtro="'+filter+'"]:not(.on)']){
         if(!valid()||!owned()||busy())return null;
         const el=controls(selector,surface());
         if(el){el.click();await wait(180);}
@@ -97,7 +98,7 @@ globalThis.RotomSniperDOM=(()=>{
       if(!valid()||!owned()||busy())return null;
       const field=controls('input#cm-busca',surface());
       if(!field||field.readOnly||!one('.cm-filtro.on[data-tipo="pokemon"]',surface())||
-        !one('.cm-moeda.on[data-moeda-filtro="gold"]',surface())||one('#cm-agregar.on',surface()))return null;
+        !one('.cm-moeda.on[data-moeda-filtro="'+filter+'"]',surface())||one('#cm-agregar.on',surface()))return null;
       field.value=hit.name;
       field.dispatchEvent(new Event('input',{bubbles:true}));
       return until(()=>card(hit),4400);
@@ -124,9 +125,9 @@ globalThis.RotomSniperDOM=(()=>{
       const current=D.pokemon(el);
       if(!current||!S.matches(hit,current.row)||!current.row.seller||
          RotomGuide.normalize(current.row.seller)===RotomGuide.normalize(D.account()))return null;
-      const balance=D.balance('Coins');
+      const balance=D.balance(hit.currency);
       if(!balance||balance<hit.price||trainer()<hit.pokemon.level)return null;
-      const plan={name:hit.name,currency:'Coins',price:hit.price,units:1,total:hit.price,balance,left:balance-hit.price};
+      const plan={name:hit.name,currency:hit.currency,price:hit.price,units:1,total:hit.price,balance,left:balance-hit.price};
       return {...current,plan};
     }
     async function prepare(hit,trace){

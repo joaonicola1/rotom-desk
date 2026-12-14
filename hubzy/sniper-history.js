@@ -63,7 +63,7 @@ globalThis.RotomSniperHistory=(()=>{
         if(!e||!Number.isFinite(e.at)||!Number.isFinite(e.price)||!Number.isFinite(e.total))continue;
         const tile=document.createElement('details'),title=document.createElement('summary');
         tile.className='sn-tile';
-        title.textContent=(e.sent?'Enviada':'Não enviada')+' · '+e.name+' · '+format(e.price)+' Coins';
+        title.textContent=(e.sent?'Enviada':'Não enviada')+' · '+e.name+' · '+format(e.price)+' '+(e.currency==='Gemas'?'Gemas':'Coins');
         tile.append(title);
         const line=text=>{
           const el=document.createElement('small');

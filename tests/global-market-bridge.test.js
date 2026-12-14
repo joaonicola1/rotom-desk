@@ -142,7 +142,7 @@ test('Hubzy reads only one requested personal page without sending any socket co
   assert.deepEqual(ws.sent,[]);
 });
 
-test('Hubzy projects individual public Coins cards while browsing without advancing the query or leaking sellers',()=>{
+test('Hubzy projects individual public Coins and Gemas cards while browsing without advancing the query or leaking sellers',()=>{
   for(const hubzy of [true,false]){
     const window=setupBridge(hubzy),socket=new window.WebSocket('wss://pokeidle.io');
     const pages=[],tasks=[];
@@ -165,7 +165,7 @@ test('Hubzy projects individual public Coins cards while browsing without advanc
     assert.equal(tasks.length,1);
     assert.equal(pages.length,hubzy?1:0);
     if(hubzy){
-      assert.equal(pages[0].rows.length,1);
+      assert.deepEqual(pages[0].rows.map(r=>r.currency),['Coins','Gemas']);
       assert.equal(pages[0].rows[0].pokemon.species,'Dragonite');
       assert.doesNotMatch(JSON.stringify(pages),/PRIVATE/);
     }

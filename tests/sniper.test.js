@@ -127,3 +127,46 @@ test('a saúde usa a última coleta automática e distingue sessão, foco e RMT 
     assert.equal(S.connection({...live,...patch}).short,short);
   }
 });
+
+test('Gemas require an independent cap and a visible balance, without a Coins fallback',()=>{
+  const r={currency:'Gemas',price:30},dual={gemLimit:30},wallet={balance:null,gems:30};
+  const hit=score(r,dual,wallet);
+  assert.equal(hit.pvp,score().pvp);
+  assert.equal(hit.currency,'Gemas');
+  assert.equal(score(r,{},wallet),null);
+  for(const gemLimit of [0,29,-1,1.5,'30',null,NaN])assert.equal(score(r,{gemLimit},wallet),null);
+  for(const gems of [0,29,null,undefined,'30'])assert.equal(score(r,dual,{gems}),null);
+  assert.equal(score({...r,currency:'Points'},dual,wallet),null);
+  assert.equal(score({},dual,{balance:null,gems:70000000}),null);
+  assert.equal(score({},dual,{gems:null}).currency,'Coins');
+  assert.ok(S.matches(hit,{...row,...r}));
+  assert.ok(!S.matches(hit,{...row,price:30}));
+  assert.notEqual(S.opportunity(hit),S.opportunity({...hit,currency:'Coins'}));
+  assert.match(S.connection({enabled:true,now:300000,since:1,currency:'Gemas'}).detail,/Gemas/);
+});
+
+test('a one-shot order never transfers between currencies, even at the same price and listing id',()=>{
+  const config={...c,gemLimit:30};
+  const coin=score({price:25},config),gem=score({currency:'Gemas',price:25},config,{gems:100});
+  const legacy={token:'old',scope:JSON.stringify([c.nick,S.signature(team),c.slots,c.limit,c.gain]),listing:null};
+  assert.ok(S.armed({...c,order:legacy}));
+  assert.ok(!S.armed({...config,order:legacy}));
+  assert.equal(S.consume({...c,order:legacy},'old',gem,env.now),null);
+  for(const [allowed,other] of [[gem,coin],[coin,gem]]){
+    const currency=allowed.currency,order={token:'once',currency,listing:null,scope:S.fingerprint(config,currency)};
+    const armed={...config,order};
+    assert.ok(S.armed(armed));
+    assert.ok(!S.armed({...armed,order:{...order,currency:other.currency}}));
+    assert.ok(!S.armed({...armed,gemLimit:31}));
+    assert.ok(!S.armed({...armed,limit:1}));
+    const queue=leads=>S.queue(leads,order,new Set(),env.now+60000);
+    assert.equal(queue([other]).priority,false);
+    assert.equal(queue([other,allowed]).ready,allowed);
+    assert.equal(S.consume(armed,'once',other,env.now),null);
+    assert.equal(S.consume(armed,'once',{...allowed,price:S.cap(config,currency)+1},env.now),null);
+    const done=S.consume(armed,'once',allowed,env.now);
+    assert.equal(done.receipt.currency,currency);
+    assert.equal(S.consume(done,'once',allowed,env.now),null);
+    assert.equal(S.trace(allowed,{},env.now).finish('ok').currency,currency);
+  }
+});

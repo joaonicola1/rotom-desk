@@ -11,7 +11,7 @@ globalThis.RotomSniperFeed = msg => {
     if (!r?.ficha || r.leilao || r.ficha.leilao || r.meu || r.proprio ||
         (r.tipo && r.tipo !== 'pokemon')) continue;
     const currency = protocol.currencyLabel(r.moeda ?? r.moedaId ?? msg.moeda ?? msg.moedaId);
-    if (currency !== 'Coins') continue;
+    if (currency !== 'Coins' && currency !== 'Gemas') continue;
     const line = protocol.sanitizeLine(r, currency, 'pokemon');
     if (line?.pokemon?.attributesComplete && /^[1-9]\d{0,19}$/.test(line.listingId)) rows.push(line);
   }
