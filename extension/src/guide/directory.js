@@ -24,6 +24,7 @@ globalThis.RotomDirectory=(()=>{
       ['radar','Radar de mercado','Radar','rmt alertas catálogo'],
       ['upgrades','Radar de upgrades','Upgrades','ofertas melhorar farm pvp descartadas'],
       ['gems','Radar de itens em Gemas','Itens','bicicleta bike rmt'],
+      ['resale','Sniper de revenda','Revenda','pokémon alto valor oportunidade coins margem lucro'],
       ['deals','Negociação e revenda','Negociação','sniper moedas treino valorização diário revendedores pós-venda simulação'],
       ['trade','Meu mercado','Mercado','rmt revenda'],
       ['ads','Meus anúncios','Anúncios','concorrência reajuste'],
@@ -68,7 +69,7 @@ globalThis.RotomDirectory=(()=>{
   </svg>`;
   const sprites={
     central:'dex',account:'dex',strategy:'guia',farm:'grass',sniper:'radar',upgrades:'radar',
-    price:'coin',deals:'gem',assets:'coin',gems:'gem',economy:'gem',radar:'radar',bolas:'ultra',buy:'feira',
+    price:'coin',resale:'coin',deals:'gem',assets:'coin',gems:'gem',economy:'gem',radar:'radar',bolas:'ultra',buy:'feira',
     team:'bolas',collection:'guia',fair:'feira',ads:'guia',sales:'coin'
   };
   const css=`

@@ -182,6 +182,7 @@ $('[data-modal=community]').onclick=()=>{
     assert.equal(layout.priceLines,enabled?1:0);
   };
   await page.goto('https://pokeidle.io/app');await open();
+  await require('./check_high_value.cjs')({page,run,until,click,open,shot,calls,row});
   await require('./check_fair.cjs')({page,run,until,click,open,shot,calls,row});
   assert.deepEqual(errors,[]);
   if(process.env.ROTOM_FAIR_ONLY)return;
