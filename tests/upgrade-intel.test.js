@@ -227,3 +227,19 @@ test('strictly above 40% in a slot flags even a different species below the team
   assert.equal(alert.slotPower,review.out.pvp);
   assert.equal(alert.extended,true);
 });
+
+test('Charizard P4 at level 1406 is highlighted at +59% in the slot despite only +9.8% in the team',()=>{
+  const lineup=team.map((t,i)=>({...t,pvp:[44000,44000,42000,33777,39877][i]}));
+  const cfg={...c,team:lineup,slots:['4','5'],gemLimit:100};
+  cfg.order={currency:'Gemas',token:'once',listing:null,scope:S.fingerprint(cfg,'Gemas')};
+  const row={...offer,at:env.now,price:50000000,pokemon:{...pokemon,species:'Charizard',level:1406,
+    power:4,ivTotal:147,quality:1.707,note:4.364,individualIVs:{hp:25,atk:28,def:9,spatk:32,spdef:24,speed:29}}};
+  const {lead,review}=I.liveCache()(cfg,row,env,true);
+  assert.equal(lead,null);
+  assert.equal(review.pvp,53694);
+  assert.equal(review.out.name,'Charizard');
+  assert.equal(Math.round(review.fit.slot),59);
+  assert.equal((100*review.delta/review.base).toFixed(1),'9.8');
+  assert.ok(I.major(review)&&review.advisory&&S.armed(cfg));
+  assert.deepEqual(review.blocked,['gain']);
+});

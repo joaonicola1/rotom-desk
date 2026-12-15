@@ -56,7 +56,8 @@ globalThis.RotomSniper=(()=>{
     const env=()=>({nick:B.account(),level:D.trainer(),balance:B.balance('Coins'),gems:B.balance('Gemas'),now:Date.now(),find,matrix,estimate});
     const watching=()=>cfg?.enabled&&cfg.nick===B.account();
     const featured=()=>leads.find(h=>h.currency===orderCurrency())||leads[0]||others[0]||suggestions.find(I.slotAlert);
-    const highlight=()=>watching()&&(featured()&&active()?'⚡ '+featured().name:health()?.short||(S.armed(cfg)?'Sniper · 1x':suggestions.length?'Revisar · '+suggestions.length:''));
+    const signal=()=>watching()&&featured()&&active()?'⚡ '+featured().name:'';
+    const highlight=()=>watching()&&(signal()||health()?.short||(S.armed(cfg)?'Sniper · 1x':suggestions.length?'Revisar · '+suggestions.length:''));
     const label=()=>!watching()?'':[
       health()?.short,S.armed(cfg)?'1 compra · até '+orderLimit():'Só avisos',featured()?.name||(!S.armed(cfg)&&suggestions.length?'Revisar '+suggestions.length:'')
     ].filter(Boolean).join(' · ');
@@ -406,9 +407,9 @@ globalThis.RotomSniper=(()=>{
         ${receipt?`<small>Autorização usada · ${stamp(receipt.at)} · ${esc(receipt.name)} · ${money(receipt.price,receipt.currency)}. Confira a entrega no RMT.</small>`:''}
         ${on?`<div class="sn-stack">${auto?'<button id="sn-cancel" class="sn-stop">Cancelar compra e só avisar</button>':''}
           <button id="sn-stop">Desligar sniper</button></div>`:''}
-        ${on?`<label class="sn-check"><input id="sn-wide" type="checkbox" ${wide?'checked':''}>
-          Ampliar avisos até ${money(I.wideCap)}</label>
-          <small>Acima de ${money(cfg.limit)}, só avisos. Ganhos acima de 40% na vaga recebem destaque mesmo abaixo da meta do time.</small>
+        ${on&&cfg.limit<I.wideCap?`<label class="sn-check"><input id="sn-wide" type="checkbox" ${wide?'checked':''}>
+          Ampliar avisos até ${money(I.wideCap)}</label>`:''}
+        ${on?`<small>${wide&&cfg.limit<I.wideCap?'Acima de '+money(cfg.limit)+', só avisos. ':''}Ganhos acima de 40% na vaga recebem destaque mesmo abaixo da meta do time.</small>
           <button class="sn-jump" id="sn-jump" hidden></button>`:''}
         <details id="sn-setup" ${!on||draft?'open':''}><summary>${on?'Formação e filtros':'Configurar com a equipe de PvP'}</summary>
         <small>Lê apenas o tabuleiro. Não troca nem vende titulares.</small>
@@ -620,7 +621,7 @@ globalThis.RotomSniper=(()=>{
       const {v,nick,enabled,team,slots,gain,limit,gemLimit}=cfg;
       return {evidence:report(),wide,v,nick,enabled,team:team.map(t=>({...t})),slots:[...slots],gain,limit,gemLimit};
     }
-    return {active,gems:()=>active()&&!!cfg.gemLimit,orderCurrency,armed:()=>active()&&S.armed(cfg),observe,mount,label,highlight,profile,
+    return {active,gems:()=>active()&&!!cfg.gemLimit,orderCurrency,armed:()=>active()&&S.armed(cfg),observe,mount,label,signal,highlight,profile,
       warning:()=>watching()?health()?.detail:''};
   }
   return {create};
