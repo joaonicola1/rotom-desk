@@ -338,6 +338,18 @@ const fixture=`<!doctype html><meta charset="utf-8">
     document.querySelector('#pick').onclick=()=>window.picks++;
     document.querySelector('#inspect').onclick=()=>window.inspected=true;
   });
+  // Only a trusted click on a receipt with the matching identity can
+  // import its cost. The trainer has since levelled this individual.
+  await page.evaluate(()=>{
+    document.body.insertAdjacentHTML('beforeend','<div class="cm-folha" id="history">Histórico de compras'+
+      '<button id="receipt">Barboach Nv 80 · P1 IV 110 · 10/12/2025, 12:15 <span class="mk-moeda">30.000.000</span> TestSeller</button></div>'+
+      '<div id="ficha" hidden><span class="fi-nome">Barboach</span><span class="fi-nivel-chip">Nv. 80</span> IDENTIDADE #777</div>');
+    document.getElementById('receipt').onclick=()=>document.getElementById('ficha').hidden=false;
+  });
+  await page.locator('#receipt').click({timeout:3000});
+  await until('chrome.storage.local.get(RotomProof.key("Caixa")).then(v=>v[RotomProof.key("Caixa")]?.receipts[0]?.code==="777")');
+  assert.doesNotMatch(await run('chrome.storage.local.get(RotomProof.key("Caixa")).then(JSON.stringify)'),/TestSeller/);
+  await page.evaluate(()=>{document.getElementById('ficha').remove();document.getElementById('history').remove();});
   await run('chrome.storage.local.set({[RotomJournal.key("Caixa","log")]:[{code:"99",type:"Compra",level:110,name:"Barboach",currency:"Coins",gross:20000000}]})');
   await page.locator('#pick').click({timeout:3000});
   await page.locator('#inspect').click({timeout:3000});
@@ -354,6 +366,12 @@ const fixture=`<!doctype html><meta charset="utf-8">
   await page.waitForTimeout(350);
   await page.locator('#publish').click({timeout:3000});
   assert.match(warnings.at(-1),/Risco de venda barata[\s\S]*Equilíbrio 23.647.059 Coins/);
+  await page.evaluate(()=>{
+    document.querySelector('.cm-folha').prepend('IDENTIDADE #777 · ');
+    document.querySelector('.cm-folha input').value='26900000';
+  });
+  await page.locator('#publish').click({timeout:3000});
+  assert.match(warnings.at(-1),/Recibo #777[\s\S]*Equilíbrio 35.411.765 Coins[\s\S]*Perda estimada de 7.235.000 Coins/);
   assert.equal(await page.evaluate(()=>window.picks),1);
   await until('chrome.storage.local.get("'+bookKey+'").then(v=>v["'+bookKey+'"]?.collection?.partial===true)');
   assert.equal(await run('chrome.storage.local.get("'+bookKey+'").then(v=>v["'+bookKey+'"].collection.rows.length)'),2);

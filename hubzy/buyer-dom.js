@@ -100,7 +100,8 @@ globalThis.RotomBuyDOM=(()=>{
   }
   // No asynchronous work between opening a confirmation and checking the
   // freshly created dialog. A dialog already on screen is never accepted.
-  function checkout(candidate,p,authorized){
+  function checkout(candidate,p,authorized,diagnose){
+    const blocked=reason=>{diagnose?.(reason);return null;};
     const {button,row,plan}=candidate;
     const safe=()=>{
       if(!authorized()||!usable(button)||balance(plan.currency)!==plan.balance||!surface()?.contains(button))return false;
@@ -110,7 +111,7 @@ globalThis.RotomBuyDOM=(()=>{
       return current?.button===button&&JSON.stringify(current.row)===JSON.stringify(row)
         &&(row.kind!=='shop'||row.stock===chips(p));
     };
-    if(!safe()||busy())return null;
+    if(!safe()||busy())return blocked(balance(plan.currency)!==plan.balance?'Saldo mudou antes da confirmação':'Vitrine mudou ou janela ocupada');
     if(row.kind==='shop'){
       const {card}=candidate;
       const field=one('.mk-qtd input',card);
@@ -120,23 +121,26 @@ globalThis.RotomBuyDOM=(()=>{
       return button;
     }
     const mon=row.kind==='pokemon',dialog=one('#confirmar');
-    if(!dialog||!dialog.classList.contains('hidden')||document.querySelector('.cm-folha'))return null;
+    if(!dialog||!dialog.classList.contains('hidden')||document.querySelector('.cm-folha'))return blocked('Outra confirmação em andamento');
     button.click();
     const sheet=mon?dialog:one('#modal .cm-folha');
-    if(!visible(sheet)||busy(sheet))return null;
+    if(!visible(sheet)||busy(sheet))return blocked('Janela de confirmação indisponível');
     const body=one(mon?'#confirmar-texto':'.cm-folha-corpo',sheet);
-    if(!body||RotomGuide.normalize(text('.dlg-ator-nome',body))!==RotomGuide.normalize(plan.name))return null;
+    if(!body||RotomGuide.normalize(text('.dlg-ator-nome',body))!==RotomGuide.normalize(plan.name))return blocked('Nome não confirmado');
     if(!mon){
       const qty=one('#cm-qtd-host #qtd-num',body);
-      if(!qty||!setUnits(qty,plan.units)||one('#qtd-barra',body)?.valueAsNumber!==plan.units||
-        text('.dlg-vendedor b',body)!==row.seller)return null;
+      if(!qty||!setUnits(qty,plan.units)||one('#qtd-barra',body)?.valueAsNumber!==plan.units)
+        return blocked('Quantidade do lote não confirmada');
+      if(text('.dlg-vendedor b',body)!==row.seller)return blocked('Vendedor não confirmado');
     }
     const cost=one('.dlg-custo',body);
-    if(!cost||!visible(cost)||cost.matches('.falta,.ganha')||!one('.dlg-custo-moeda.'+(plan.currency==='Coins'?'ouro':'gema'),cost)
-      ||number('.dlg-custo-num',cost)!==plan.total||number('.saldo > span',cost)!==plan.balance
-      ||number('.fim > b',cost)!==plan.left||!safe()||busy(sheet))return null;
+    if(!cost||!visible(cost)||cost.matches('.falta,.ganha')||!one('.dlg-custo-moeda.'+(plan.currency==='Coins'?'ouro':'gema'),cost))
+      return blocked('Custo ou moeda não confirmados');
+    if(number('.dlg-custo-num',cost)!==plan.total)return blocked('Total divergente');
+    if(number('.saldo > span',cost)!==plan.balance||number('.fim > b',cost)!==plan.left)return blocked('Saldo divergente');
+    if(!safe()||busy(sheet))return blocked('Condições mudaram durante a confirmação');
     const confirm=controls(mon?'button#confirmar-sim':'button#cm-confirmar',sheet);
-    if(!confirm||!/^comprar$/i.test(confirm.textContent.trim()))return null;
+    if(!confirm||!/^comprar$/i.test(confirm.textContent.trim()))return blocked('Botão de compra não confirmado');
     return confirm;
   }
   // Only the game's own refresh control, respecting its cooldown.

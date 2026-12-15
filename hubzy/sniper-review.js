@@ -45,8 +45,12 @@ globalThis.RotomSniperReview=(()=>{
       hit.status='Conferindo preço, atributos e poder…';render();
       try{
         const result=await verify(hit,live);
-        hit.status=({confirmed:'Confirmado no RMT',changed:'Preço ou moeda mudou. Refaça a avaliação.',
-          wait:'Aguarde a fila e feche as janelas do jogo.'})[result]||'Sem confirmação. A oferta pode estar em outra página.';
+        if(result?.price){
+          const outside=result.price>RotomSniperCore.cap(cfg,result.currency)||result.price>RotomSniperCore.funds(env(),result.currency);
+          hit.status='Preço alterado para '+money(result.price,result.currency)+
+            (outside?' · Acima do limite ou saldo.':' · Dentro do limite e do saldo. Só aviso.');
+        }else hit.status=({confirmed:'Confirmado no RMT',wait:'Aguarde a fila e feche as janelas do jogo.'})[result]||
+          'Sem confirmação. A oferta pode estar em outra página.';
       }catch{hit.status='Leitura interrompida.';}
       finally{
         hit.status='Consulta manual · '+when(Date.now())+' · '+hit.status;

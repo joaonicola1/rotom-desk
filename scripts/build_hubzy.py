@@ -27,7 +27,8 @@ farm = ['hubzy/farm-core.js', 'hubzy/farm-panel.js', 'hubzy/account-core.js', 'h
 competition = ['hubzy/competition-core.js', 'hubzy/competition-read.js', 'hubzy/competition-panel.js']
 collection = ['hubzy/collection-core.js', 'hubzy/collection-read.js', 'hubzy/collection-panel.js']
 strategy = ['hubzy/strategy-core.js', 'hubzy/strategy-panel.js']
-economy = ['hubzy/negotiation-core.js', 'hubzy/negotiation-journal.js', 'hubzy/negotiation-panel.js',
+economy = ['hubzy/negotiation-core.js', 'hubzy/negotiation-journal.js', 'hubzy/trade-proof.js',
+           'hubzy/trade-proof-dom.js', 'hubzy/negotiation-panel.js',
            'hubzy/economy-core.js', 'hubzy/economy-panel.js', 'hubzy/fair-core.js', 'hubzy/fair.js']
 arena = ['hubzy/evolutions.js', 'hubzy/arena-core.js', 'hubzy/arena-panel.js']
 central = ['hubzy/central-panel.js']

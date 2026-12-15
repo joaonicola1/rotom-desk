@@ -97,6 +97,12 @@ module.exports=async({page,run,until,click,open,shot,calls,row})=>{
   assert.deepEqual(await calls(),[]);
   await until(async()=>(await read())?.orders[1]?.status==='sent');
   assert.deepEqual(await calls(),['market','lot','item:7']);
+  await page.evaluate(()=>document.body.insertAdjacentHTML('beforeend',
+    '<aside id="cm-sorteio" data-anuncio="200">Sorteio · Você entrou · 4 participantes · Vencedor: Teste</aside>'));
+  await until(()=>run('ui("fr-proof").textContent.includes("Vitória")'));
+  assert.match(await run('ui("fr-proof").textContent'),/4 participantes · Entrega pendente/);
+  await page.evaluate(()=>document.querySelector('#cm-sorteio').textContent='Entrega confirmada');
+  await until(()=>run('ui("fr-proof").textContent.includes("Entrega confirmada")'));
   await until(()=>run('ui("fair-real").textContent.includes("3.930.000 Coins")'));
   await shot('fair-live');
   await click('#fr-stop');
@@ -106,5 +112,20 @@ module.exports=async({page,run,until,click,open,shot,calls,row})=>{
   await observe({...item,listingId:'201'});
   assert.deepEqual(await calls(),[]);
   assert.equal((await read()).orders.length,2);
+  // A changed total stops the new isolated test and leaves a diagnostic.
+  await run('ui("fr-kind").value="item";ui("fr-kind").dispatchEvent(new Event("change"))');
+  await click('#fr-ack');await click('#fr-arm');
+  await until(()=>run('!!ui("fr-stop")'));
+  await page.evaluate(()=>{
+    document.addEventListener('click',e=>{
+      if(e.target.closest('.cmv-comprar'))document.querySelector('.cm-folha .dlg-custo-num').textContent='75.000';
+    });
+  });
+  await observe(item);
+  await until(async()=>(await read())?.orders[0]?.status==='blocked');
+  assert.equal((await read()).orders[0].reason,'Total divergente');
+  assert.equal((await read()).enabled,false);
+  assert.deepEqual(await calls(),['market','lot']);
+  await page.reload();await open();
   console.log('Fair OK: scoped opt-in, whole lot and Pokémon, reload, no replay, independent stop.');
 };

@@ -244,7 +244,7 @@
     db,fmt,esc,time,readMarket:recentMarket,badge,collector,go,deals
   });
   if(economy&&globalThis.RotomFairPanel)fair=RotomFairPanel.create({
-    db,readMarket:recentMarket,find,collector,badge,paused:()=>paused,go,esc,time
+    db,readMarket:recentMarket,find,collector,badge,paused:()=>paused,go,esc,time,proof:deals?.proof
   });
   if(economy&&globalThis.RotomArenaPanel)arena=RotomArenaPanel.create({db,economy,find,matrix:data.matrix,esc,fmt,time,go});
   if(arena&&globalThis.RotomCentral)central=RotomCentral.create({
@@ -256,7 +256,7 @@
     db,find,matrix:data.matrix,fmt,esc,time,readMarket:recentMarket,openSniper:()=>go('sniper')
   });
   if(buyer&&globalThis.RotomSniper){
-    sniper=RotomSniper.create({db,find,matrix:data.matrix,fmt,esc,onBadge:badge,
+    sniper=RotomSniper.create({db,proof:deals?.proof,find,matrix:data.matrix,fmt,esc,onBadge:badge,
       onTeam:team=>account?.recordTeam(team),onManual:rows=>upgrades?.observe(rows,true),
       openMatches:arena?()=>go('matches'):null,
       openUpgrades:(mode='excluded')=>{go('upgrades');upgrades.select(mode);},

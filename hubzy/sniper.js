@@ -4,7 +4,7 @@
 // permitted outgoing slots and the displayed filters. No catalog replay.
 globalThis.RotomSniper=(()=>{
   const S=RotomSniperCore,D=RotomSniperDOM,B=RotomBuyDOM;
-  function create({db,find,matrix,fmt,esc,onBadge,collector,openUpgrades,openMatches,onManual,onTeam}){
+  function create({db,proof,find,matrix,fmt,esc,onBadge,collector,openUpgrades,openMatches,onManual,onTeam}){
     const I=RotomUpgradeIntel,inspect=I.liveCache(),fits=new WeakMap();
     function withFit(hit,evidence){
       const cached=fits.get(hit);
@@ -250,6 +250,7 @@ globalThis.RotomSniper=(()=>{
               cfg=done;
               const sent=!!(op.valid()&&check()&&op.submit(hit,candidate));
               trace.mark('submit');
+              if(sent)proof?.sent('PvP',hit,name,candidate.individual);
               message=sent?'Tentativa enviada. Confira o histórico de compras.':'Pedido divergente. Autorização encerrada sem confirmar.';
               history.end(id,message,sent);
               history.clear('Outra oferta usou a autorização.');
@@ -428,6 +429,8 @@ globalThis.RotomSniper=(()=>{
         <details id="sn-past"><summary>Avisos sem compra</summary>
         <small>Últimos 40 alertas sem autorização aplicável. Depois de 2 min, confira a oferta no RMT. Uma leitura antiga não significa venda.</small>
         <div id="sn-alerts"></div></details>
+        <details><summary>Sorteios e entregas · PvP</summary>
+        <small>Somente pedidos enviados. Abra a ficha no Histórico de compras para conferir a entrega. Sem recibo ou confirmação do jogo, a entrega fica pendente.</small><div id="sn-proof"></div></details>
         <details><summary>Histórico de oportunidades</summary>
         <small>Últimas 20 com autorização. Enviada indica o clique de confirmação. Veja o resultado no histórico de compras do RMT.</small>
         <div id="sn-history"></div></details>
@@ -436,6 +439,7 @@ globalThis.RotomSniper=(()=>{
         <small>Durante a busca manual, analisa os anúncios individuais que o jogo retorna. Feche o RMT para retomar a varredura e permitir uma tentativa.</small>
         <small>A nova leitura do tabuleiro e a ficha do jogo precisam confirmar a troca. A aba precisa estar visível, conectada e sem outra janela do jogo. Esc durante a conferência cancela a autorização. Não há garantia de estoque.</small></details>`;
         const bind=(id,fn)=>{if($(id))$(id).onclick=e=>{if(e.isTrusted&&!loading&&B.account()===nick)fn();};};
+        proof?.mount($('proof'),nick,'PvP');
         bind('read',read);
         bind('resume',async()=>{
           if(!cfg?.enabled||paused||D.taken()||offline||working)return;

@@ -21,7 +21,7 @@ globalThis.RotomSniperDOM=(()=>{
   const taken=()=>visible(one('#sessao-tomada'))||visible(one('#sessao-tomada-jogar'));
   const free=()=>!taken()&&one('#modal')?.classList.contains('hidden')&&!busy();
   function operation(safe){
-    let owner='',manual=false,filters=null;
+    let owner='',manual=false,filters=null,individual=null;
     const valid=()=>safe()&&!manual&&!document.hidden&&!taken();
     const takeover=e=>{if(e.isTrusted)manual=true;};
     for(const event of ['pointerdown','keydown','wheel'])window.addEventListener(event,takeover,true);
@@ -139,10 +139,10 @@ globalThis.RotomSniperDOM=(()=>{
       if(!gold.classList.contains('on'))gold.click();
       return until(()=>itemCandidate(hit),3600);
     }
-    function submitItem(hit,prepared){
+    function submitItem(hit,prepared,diagnose){
       const live=itemCandidate(hit);
       if(!live||live.button!==prepared.button||JSON.stringify(live.row)!==JSON.stringify(prepared.row))return false;
-      const confirm=D.checkout(live,null,valid);
+      const confirm=D.checkout(live,null,valid,diagnose);
       if(!confirm||!valid()||!owned()||!one('#modal .cm-folha')?.contains(confirm))return false;
       confirm.click();
       return true;
@@ -159,6 +159,7 @@ globalThis.RotomSniperDOM=(()=>{
         if(plates.length!==1||!visible(plates[0]))return false;
         const raw=text('b',plates[0]).match(/^⚔\s*([\d.]+)$/)?.[1]||
           plates[0].title.match(/^⚔\s*([\d.]+) ·/)?.[1];
+        individual=globalThis.RotomProof?.code(ficha.innerText)||null;
         return C.amount(raw)===hit.pvp&&level(text('.fi-nivel-chip',ficha))===hit.pokemon.level&&
           text('.fi-nome',ficha)===hit.name&&valid()&&!busy(ficha);
       }finally{if(!manual)controls('#ficha-fechar',ficha)?.click();}
@@ -172,7 +173,7 @@ globalThis.RotomSniperDOM=(()=>{
       const balance=D.balance(hit.currency);
       if(!balance||balance<hit.price||trainer()<hit.pokemon.level)return null;
       const plan={name:hit.name,currency:hit.currency,price:hit.price,units:1,total:hit.price,balance,left:balance-hit.price};
-      return {...current,plan};
+      return {...current,plan,individual};
     }
     async function prepare(hit,trace){
       let el=await search(hit);
@@ -201,10 +202,10 @@ globalThis.RotomSniperDOM=(()=>{
       if(!result)throw Error(card(hit)?'Compra não liberada a tempo.':'Anúncio saiu da vitrine.');
       return result;
     }
-    function submit(hit,prepared){
+    function submit(hit,prepared,diagnose){
       const live=candidate(hit);
       if(!live||live.button!==prepared.button||JSON.stringify(live.row)!==JSON.stringify(prepared.row))return false;
-      const confirm=D.checkout(live,null,valid);
+      const confirm=D.checkout(live,null,valid,diagnose);
       const sheet=one('#confirmar:not(.hidden)');
       if(!confirm||!sheet||!valid()||!owned()||!sheet.contains(confirm)||
         text('#confirmar-texto .dlg-sub b',sheet)!==live.row.seller||
@@ -217,8 +218,13 @@ globalThis.RotomSniperDOM=(()=>{
       if(!el||!valid())return null;
       const row=await until(()=>{const current=card(hit);return current&&D.pokemon(current)?.row;},1800);
       if(!row||row.listingId!==hit.listingId)return null;
-      if(row.currency!==hit.currency||row.price!==hit.price)return 'changed';
-      return !!candidate(hit)&&checkPower(card(hit),hit)&&!!candidate(hit)?'confirmed':null;
+      const changed=row.currency!==hit.currency||row.price!==hit.price;
+      const current={...hit,price:row.price,currency:row.currency};
+      if(!S.matches(current,row)||!checkPower(card(hit),current))return null;
+      const fresh=card(hit),latest=fresh&&D.pokemon(fresh)?.row;
+      if(!latest||!S.matches(current,latest)||!latest.seller||
+        RotomGuide.normalize(latest.seller)===RotomGuide.normalize(D.account()))return null;
+      return changed?{price:row.price,currency:row.currency}:candidate(hit)?'confirmed':null;
     }
     return {valid,release,capture,verify,prepare,submit,prepareItem,submitItem,interrupted:()=>manual};
   }

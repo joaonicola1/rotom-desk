@@ -411,3 +411,27 @@ test('Hubzy sales window compacts by sale time, refuses replay and keeps prefere
   assert.ok(values[prefix+0]);assert.equal(values[prefix+19999],undefined);
   assert.equal(values[preference],true);
 });
+
+test('armed dual sniper preserves its catalog cursor across both priority item reads on a single clock',async()=>{
+  const values={[globalKey]:true,[preference]:false,[listKey]:{ids:[],species:{},pages:{},itemIds:[12],
+    warmupDone:true,cursor:{kind:'pokemon-page',currency:'gold',page:9}}};
+  const next=['orb','gold'];
+  const r=setup(values,{priority:()=>true,armed:()=>true,gems:()=>true,orderCurrency:()=>'Gemas',
+    itemTask:()=>next.length?{itemId:12,currency:next.shift()}:null,observe(){}},true);
+  await r.collector.exportRows();bridge(r.window,'ready');
+  for(let i=0;i<30;i++){
+    await r.fire();
+    const task=r.emitted.at(-1);
+    const data=Protocol.sanitizeResponse(task,task.kind==='item-page'?
+      {aba:'item',itemId:12,moeda:task.currency,linhas:[]}:
+      {aba:'vitrine',pagina:task.page,total:3000,moeda:task.currency,linhas:[]});
+    r.window.dispatchEvent(new DetailEvent('feira-lab:market-result',{detail:JSON.stringify({task,data})}));
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(r.delay(),7000);
+  }
+  assert.deepEqual(r.emitted.filter(t=>t.gemReview).map(t=>t.currency),['orb','gold']);
+  const ages=r.collector.lastReads();
+  for(const kind of ['pokemon','item'])for(const unit of ['gold','orb'])assert.ok(ages[kind+'-page:'+unit]);
+  assert.ok(r.emitted.some(t=>t.page>10));
+  assert.equal(r.emitted.length,30);
+});

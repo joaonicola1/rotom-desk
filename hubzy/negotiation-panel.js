@@ -8,6 +8,7 @@ globalThis.RotomDealsPanel=(()=>{
   const label=x=>x.name+' · Nv. '+x.level;
   function create({db,esc,time,readMarket,collector,badge,paused}){
     let last=null,selected=null,seq=0;
+    const proof=RotomProofDOM.create(db);
     const enabled=()=>!paused()&&collector.status().enabled&&collector.status().history?.enabled;
     const highlight=()=>last?.owner===trainer()&&enabled()&&last.report.hits.some(x=>Date.now()-x.at<120000)?'Revenda simulada':'';
     const summary=()=>highlight()||'Entre moedas, treino e pós-venda';
@@ -41,20 +42,19 @@ globalThis.RotomDealsPanel=(()=>{
     }
     // A synchronous trusted click cannot await storage. Prepare a quote when
     // a Pokémon is picked, then validate owner, name, level and freshness again.
-    function select(row){
+    function select(row,code){
       selected=null;
       const owner=trainer();
       if(!owner||!row)return;
-      const ticket=selected={owner,row,at:Date.now()};
-      const k=J.key(owner,'log');
-      Promise.all([market(owner),db.get(k)]).then(([groups,data])=>{
+      const ticket=selected={owner,row,code,at:Date.now()};
+      const k=J.key(owner,'log'),pk=RotomProof.key(owner);
+      Promise.all([market(owner),db.get([k,pk])]).then(([groups,data])=>{
         if(ticket!==selected||owner!==trainer())return;
-        const basis=J.basis(data[k]||[],row),now=Date.now(),fx=D.exchange(groups,now);
-        ticket.bands=D.units.map(c=>{
-          const band=D.quote(groups,row,c,now);
-          const floor=basis?D.equilibrium(basis.buy,c,fx,basis.extra):null;
-          return {c,band,floor,code:basis?.code};
-        });
+        const now=Date.now();
+        ticket.fx=D.exchange(groups,now);
+        ticket.log=data[k]||[];
+        ticket.receipts=data[pk]?.receipts||[];
+        ticket.bands=D.units.map(c=>({c,band:D.quote(groups,row,c,now)}));
       }).catch(()=>{});
     }
     function review(e){
@@ -74,17 +74,31 @@ globalThis.RotomDealsPanel=(()=>{
       const lines=[];
       let cheap=false;
       if(valid&&t.bands){
+        const specific=RotomProof.code(text);
+        const conflict=t.code&&specific&&t.code!==specific;
+        const basis=conflict?null:RotomProof.basis(t.log,t.receipts,t.row,specific||t.code);
         lines.push(label(t.row));
+        if(conflict)lines.push('Código divergente. Confira o exemplar antes de publicar.');
+        else if(!basis)lines.push('Sem custo confirmado. Confira a ficha no Histórico de compras e o código do anúncio.');
+        else{
+          lines.push(basis.source+' #'+basis.code+' · Compra '+cash(basis.buy.gross,basis.buy.currency)+
+            (basis.extra?' · Custos adicionais '+cash(basis.extra):''));
+          if(basis.source==='Possível')lines.push('Sem código na seleção. Estimativa por nome e nível, confirme o exemplar.');
+        }
         for(const r of t.bands){
           if(c&&r.c!==c)continue;
           const b=r.band;
           lines.push(b?'Venda rápida '+cash(b.low,r.c)+' · Mediana '+cash(b.mid,r.c)+' · '+b.count+' vendas · '+time(b.last):
             r.c+' · Sem amostra suficiente');
-          if(r.code)lines.push('Possível #'+r.code+' · Equilíbrio '+cash(r.floor,r.c));
+          const floor=basis?D.equilibrium(basis.buy,r.c,t.fx,basis.extra):null;
+          if(basis)lines.push(floor?'Equilíbrio '+cash(floor,r.c):'Sem câmbio suficiente para calcular o equilíbrio.');
           if(!c||!Number.isSafeInteger(price)||price<=0)continue;
           const net=G.net(price,c,true);
           lines.push('Líquido '+cash(net.after,c)+' menos '+cash(net.pension)+' de pensão por dia.');
-          if(b&&price<b.low||r.floor&&price<r.floor)cheap=true;
+          const outcome=basis&&D.result(basis.buy,{gross:price,currency:c},t.fx,basis.extra);
+          if(outcome)lines.push((outcome.profit<0?'Perda estimada de ':'Ganho estimado de ')+cash(Math.abs(outcome.profit))+
+            ' com uma diária'+([c,basis.buy.currency].includes('Gemas')?' e câmbio estimado.':'.'));
+          if(b&&price<b.low||floor&&price<floor)cheap=true;
         }
       }else lines.push('Sem ficha única e recente para estimar a venda.');
       if(!c||!Number.isSafeInteger(price)||price<=0)lines.push('Confira manualmente a moeda e o total.');
@@ -178,6 +192,9 @@ globalThis.RotomDealsPanel=(()=>{
           ${btn('save','Registrar no diário')}</details>`+
           cards.map(c=>card('#'+c.code+' · '+label(c.last),c.events.map(x=>small(x.type+' · '+label(x)+' · '+cash(x.gross,x.currency))+
             (x.delta?delta(x.delta):'')).join('')+(c.buy&&!c.sold?small('Equilíbrio em '+D.units.map(u=>cash(D.equilibrium(c.buy,u,report.fx,c.extra),u)).join(' ou ')):''))).join('')+
+          `<details><summary>Recibos de compra · ${state.receipts.length}</summary>
+          ${small('Abra uma ficha no Histórico de compras do RMT. Ao anunciar, veja a ficha na seleção para conferir o código.')}
+          ${state.receipts.map(r=>small('#'+r.code+' · '+label(r)+' · '+cash(r.gross,r.currency)+' · '+time(r.at))).join('')}</details>`+
           (log.length?btn('undo','Desfazer último registro'):'')+
           small('Estimativas com uma diária de pensão, custos informados e câmbio atual. Valores em moedas diferentes são equivalências.')+
           `<details><summary>Histórico do CSV · ${data.mine?.length||0}</summary>${(data.mine||[]).slice().reverse().map(x=>small((x.buyer===nick.toLowerCase()?'Compra':'Venda')+' · '+label(x)+' · '+cash(x.gross,x.currency)+' · '+time(x.at))).join('')||small('Importe na aba Pós-venda.')}
@@ -227,11 +244,12 @@ globalThis.RotomDealsPanel=(()=>{
         message('Consultando o mercado local…');
         try{
           const keys=['log','training','csv','track'].map(p=>J.key(nick,p));
-          const [groups,saved]=await Promise.all([market(nick),db.get(keys)]);
+          const pk=RotomProof.key(nick);
+          const [groups,saved]=await Promise.all([market(nick),db.get([...keys,pk])]);
           if(!live()||request!==current)return;
           const [log=[],training={},data={},track=[]]=keys.map(k=>saved[k]);
           const report=D.scan(groups,Date.now(),RotomSniperDOM.trainer(),training);
-          state={log,training,data,track,report};draw();
+          state={log,training,data,track,report,receipts:saved[pk]?.receipts||[]};draw();
         }catch{message('Leitura indisponível. Tente atualizar.');}
       }
       $('reload').onclick=load;
@@ -242,7 +260,7 @@ globalThis.RotomDealsPanel=(()=>{
       },500);
       void load();
     }
-    return {mount,monitor,highlight,summary,select};
+    return {mount,monitor,highlight,summary,select,proof};
   }
   return {create};
 })();

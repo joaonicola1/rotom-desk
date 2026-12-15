@@ -114,7 +114,7 @@ globalThis.RotomCollectionRead=(()=>{
     if(!sheet||!D.visible(sheet)||!/qual pok[eé]mon\?/i.test(text(sheet)))return;
     const label=text(button);
     if(!/\bNv\.?\s*[\d.]+/i.test(label))return;
-    return {type:'market',label};
+    return {type:'market',label,code:globalThis.RotomProofDOM?.identity(button)};
   }
   function guard(getRows,deals){
     window.addEventListener('click',e=>{
@@ -133,7 +133,7 @@ globalThis.RotomCollectionRead=(()=>{
       let confirmed=false;
       try{confirmed=window.confirm('Rotom Desk · Revisão da coleção\n'+why+'\n\n'+question);}
       finally{if(!confirmed){e.preventDefault();e.stopImmediatePropagation();}}
-      if(action.type==='market')deals?.select(confirmed?row:null);
+      if(action.type==='market')deals?.select(confirmed?row:null,action.code);
     },true);
   }
   return {observe,trainer,guard,intent,depot};
