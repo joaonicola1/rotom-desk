@@ -99,3 +99,63 @@ test('PvP filters, sales and price references stay in the observed currency',()=
   const result=analyze([{...gem,lastSeenAt:seen},{...offer,lastSeenAt:seen,price:25}],wallet,config,sold);
   assert.deepEqual(result.good.map(h=>h.currency),['Coins']);
 });
+
+const smaller={...offer,pokemon:{...pokemon,level:400},at:env.now};
+test('a 2.5% team gain can matter in a single slot and stays out of a real order',()=>{
+  const cfg={...c,order:{token:'one',listing:null,scope:S.fingerprint(c)}};
+  const seen=I.liveCache()(cfg,smaller,env);
+  assert.equal(seen.lead,null);
+  assert.equal(seen.other,null);
+  const hit=seen.review;
+  assert.equal(hit.advisory,true);
+  assert.equal(hit.out.name,'Charizard');
+  assert.deepEqual(hit.blocked,['gain']);
+  assert.ok(hit.fit.slot>50&&hit.delta/hit.base<.03);
+  assert.deepEqual(hit.after.safe.length,18);
+  assert.equal(S.queue([hit],cfg.order,new Set(),env.now).ready,null);
+  assert.equal(S.consume(cfg,'one',hit,env.now),null);
+  assert.equal(S.armed(cfg),true);
+  assert.equal(S.score(cfg,smaller,env),null);
+  const board=analyze([smaller],{allSlots:true});
+  assert.equal(board.good.length,0);
+  assert.equal(board.excluded.filter(I.near)[0].out.id,hit.out.id);
+  for(const patch of [{own:true},{auction:true},{price:c.limit+1},{currency:'Gemas'},
+    {observedState:'desconhecido'},{observedState:'retido'},{at:env.now-S.lifetime},
+    {pokemon:{...smaller.pokemon,note:null}},{pokemon:{...smaller.pokemon,level:300}}])
+    assert.ok(!I.liveCache()(cfg,{...smaller,...patch},env).review,JSON.stringify(patch));
+  assert.ok(!I.liveCache()(cfg,smaller,{...env,level:399}).review);
+  assert.ok(!I.liveCache()(cfg,smaller,{...env,balance:999}).review);
+  assert.ok(!I.liveCache()(cfg,smaller,{...env,nick:'other'}).review);
+  assert.equal(I.near({...hit,after:{...hit.after,attack:hit.after.attack.slice(1)}}),true);
+  assert.equal(I.near({...hit,after:{...hit.after,attack:hit.after.attack.slice(2)}}),false);
+});
+test('same five, seven days, losses only, three with typed damage before offering matchup advice',()=>{
+  const loss={team:team.map(t=>t.name).reverse(),at:env.now-1,win:false,damage:{Gelo:500,Fada:200}};
+  const unrelated={...loss,damage:{Fada:9000}};
+  const rows=[loss,{...loss,at:env.now-2},{...unrelated,team:loss.team.slice(1)},
+    {...unrelated,win:true},{...unrelated,at:env.now-604800000},{...unrelated,at:env.now+5},{...unrelated,damage:{}}];
+  const profile=()=>({...c,evidence:I.evidence(team,rows,env.now)});
+  assert.equal(analyze([offer],{},profile()).good[0].fit.threat,null);
+  rows.push({...loss,at:env.now-3});
+  const hit=analyze([offer],{},profile()).good[0];
+  assert.deepEqual(hit.fit.threat,{name:'Gelo',losses:3,before:1,after:4});
+  assert.match(I.describe(hit.fit),/Alcance menor.*4× de Gelo.*3 ou mais.*Gelo/);
+  assert.ok(I.fitOrder(hit,{...hit,fit:{priority:1},price:c.limit})>0);
+  assert.equal(S.fingerprint(profile()),S.fingerprint(c));
+});
+test('live scoring is reused only for the same observation, context and filters, never for checkout',()=>{
+  const inspect=I.liveCache(),row={...offer,at:env.now};
+  let calls=0;
+  const context={...env,estimate:p=>{calls++;return estimate(p);}};
+  for(let i=0;i<90;i++)assert.ok(inspect(c,row,{...context,now:env.now+1000*i}).lead);
+  assert.equal(calls,1);
+  assert.equal(inspect(c,row,{...context,balance:100}).lead,null);
+  assert.equal(inspect(c,row,{...context,level:8}).lead,null);
+  assert.ok(inspect(c,row,context).lead);
+  assert.ok(inspect(c,{...row},context).lead);
+  assert.ok(inspect({...c,gain:80},row,context).review);
+  assert.equal(calls,4);
+  assert.equal(inspect(c,row,{...context,now:env.now+120000}).lead,undefined);
+  assert.ok(S.score(c,row,context));
+  assert.equal(calls,5);
+});

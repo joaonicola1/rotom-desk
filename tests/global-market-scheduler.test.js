@@ -29,18 +29,23 @@ test('dual sniper rotates fresh pages, preserves queued work and weights only th
     let previous={kind:'items-catalog'};
     for(let page=1;page<=6;page++){
       const task={kind:'pokemon-page',page,currency:'gold'};
-      const probe=rotate(previous,task,state);
-      assert.equal(probe.page,0);
-      assert.equal(probe.resumeTask,task);
-      assert.equal(rotate(probe,task,state),task);
-      probes.push(probe.currency);
+      let probe=rotate(previous,task,state);
+      for(let n=0;n<(currency?3:2);n++){
+        assert.equal(probe.page,0);
+        assert.equal(probe.resumeTask,task);
+        probes.push(probe.currency);
+        probe=rotate(probe,probe.resumeTask,state);
+      }
+      assert.equal(probe,task);
+      probes.push('scan');
       previous=task;
     }
     return probes;
   };
-  assert.deepEqual(run(null),['gold','orb','gold','orb','gold','orb']);
-  assert.deepEqual(run('Gemas'),['orb','orb','gold','orb','orb','gold']);
-  assert.deepEqual(run('Coins'),['gold','gold','orb','gold','gold','orb']);
+  const cycle=steps=>Array(6).fill(steps).flat();
+  assert.deepEqual(run(null),cycle(['gold','orb','scan']));
+  assert.deepEqual(run('Gemas'),cycle(['orb','gold','orb','scan']));
+  assert.deepEqual(run('Coins'),cycle(['gold','orb','gold','scan']));
   const task={kind:'item-page',currency:'orb',itemId:4},rotate=Scheduler.sniperRotation();
   assert.equal(rotate(null,task,null),task);
   const first=Scheduler.firstPokemonPage();
@@ -51,4 +56,41 @@ test('dual sniper rotates fresh pages, preserves queued work and weights only th
   const legacy={...radar,gems:()=>false};
   assert.equal(rotate(task,task,legacy),task);
   assert.equal(rotate(task,task,legacy).currency,'gold');
+});
+
+test('history, loss of priority and a changed order never nest or drop pending work',()=>{
+  const rotate=Scheduler.sniperRotation(),task={kind:'item-page',itemId:4};
+  const radar={priority:()=>true,gems:()=>true,armed:()=>true,orderCurrency:()=> 'Gemas'};
+  const a=rotate(null,task,radar),b=rotate(a,task,radar);
+  assert.equal(rotate({kind:'history-page',resumeTask:b},b,radar),b);
+  assert.equal(rotate(b,task,{...radar,armed:()=>false}).resumeTask,task);
+  assert.equal(rotate(b,task,null),task);
+  assert.equal(rotate(a,task,{...radar,gems:()=>false}),task);
+});
+
+test('480 simulated slots keep history and the catalog moving during dual monitoring',()=>{
+  for(const armed of [true,false]){
+    const rotate=Scheduler.sniperRotation();
+    const state={priority:()=>true,gems:()=>true,armed:()=>armed,orderCurrency:()=> 'Gemas'};
+    const pages={orb:[],gold:[],catalog:[],history:[]};
+    let next={kind:'item-page',itemId:1},turn=0,id=1;
+    for(let i=0;i<480;i++){
+      const done=next;
+      pages[done.probe?done.currency:done.kind==='history-page'?'history':'catalog'].push(i);
+      if(done.kind==='item-page')assert.equal(done.itemId,id++);
+      next=rotate(done,done.resumeTask||{kind:'item-page',itemId:id},state);
+      if(done.kind!=='history-page'&&++turn===7){
+        turn=0;
+        next={kind:'history-page',resumeTask:next};
+      }
+    }
+    const maxGap=k=>Math.max(...pages[k].slice(1).map((n,i)=>n-pages[k][i]));
+    assert.equal(pages.history.length,60);
+    assert.equal(pages.catalog.length,armed?105:140);
+    assert.equal(pages.orb.length,armed?210:140);
+    assert.equal(pages.gold.length,armed?105:140);
+    assert.equal(maxGap('orb'),armed?3:4);
+    assert.equal(maxGap('gold'),armed?5:4);
+    assert.ok(maxGap('catalog')<=5);
+  }
 });

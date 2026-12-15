@@ -25,6 +25,87 @@ globalThis.RotomUpgradeIntel=(()=>{
       Number(a.blocked.includes('duplicate'))-Number(b.blocked.includes('duplicate'))||
       b.delta-a.delta||a.blocked.length-b.blocked.length;
   }
+  // Match on the five species (the Tracker has no individual IDs).
+  function evidence(team,rows,now){
+    const five=JSON.stringify(team.map(t=>t.name).sort()),damage=new Map();
+    let losses=0;
+    for(const r of Array.isArray(rows)?rows:[]){
+      if(r?.win!==false||!Number.isSafeInteger(r.at)||now<r.at||now-r.at>=604800000||
+        !Array.isArray(r.team)||JSON.stringify([...r.team].sort())!==five)continue;
+      const entries=Object.entries(r.damage||{}).filter(([name,n])=>G.types.includes(name)&&Number.isSafeInteger(n)&&n>0);
+      if(!entries.length)continue;
+      losses++;
+      for(const [name,n] of entries)damage.set(name,(damage.get(name)||0)+n);
+    }
+    return {losses,top:[...damage].sort((a,b)=>b[1]-a[1])[0]?.[0]};
+  }
+  function fit(hit,c,{find,matrix}){
+    const old=find(hit.out.name),mon=find(hit.name),rest=c.team.filter(t=>t.id!==hit.out.id).map(t=>find(t.name));
+    const factor=(p,i)=>p.types.reduce((n,t)=>n*matrix[i][t],1);
+    const weak=[],crowded=[],relief=[];
+    for(const [i,name] of G.types.entries()){
+      const before=factor(old,i),after=factor(mon,i);
+      if(after>=4&&after>before)weak.push(name);
+      const count=rest.filter(t=>factor(t,i)>1).length;
+      if(count>=2&&after>1&&before<=1)crowded.push(name);
+      if(count>=2&&before>1&&after<=1)relief.push(name);
+    }
+    const {top,losses}=c.evidence||{},i=G.types.indexOf(top);
+    const threat=i>=0&&losses>=3?{name:top,losses,before:factor(old,i),after:factor(mon,i)}:null;
+    const risks=[];
+    if(hit.after&&(hit.after.attack.length<18||hit.after.safe.length<18))risks.push('Cobertura incompleta');
+    if(hit.reach<hit.oldReach)risks.push('Alcance menor');
+    if(weak.length)risks.push('Recebe 4× de '+weak.join(', '));
+    if(crowded.length)risks.push('3 ou mais vulneráveis a '+crowded.join(', '));
+    if(overlaps(mon,rest).length)risks.push('Tipos repetidos');
+    if(threat&&threat.after>threat.before)risks.push('Piora contra '+top);
+    const improves=!!threat&&threat.after<threat.before||relief.length>0;
+    return {risks,relief,threat,priority:risks.length?1+risks.length:improves?0:1,
+      slot:hit.delta===null?null:100*hit.delta/hit.out.pvp};
+  }
+  function describe(f){
+    const t=f.threat;
+    const verdict=f.risks.length>1?'Rever a vaga':'Cautela';
+    return [f.risks.length?verdict+' · '+f.risks.join(' · '):'Sem alertas de alcance ou tipos',
+      f.relief.length?'Reduz fraqueza coletiva a '+f.relief.join(', '):'',
+      t?`${t.name} liderou o dano somado nas ${t.losses} derrotas com dados · ${t.before}× → ${t.after}× na vaga`:''].filter(Boolean).join(' · ');
+  }
+  const fitOrder=(a,b)=>a.fit.priority-b.fit.priority||S.rank(a,b);
+  // A second, read-only shortlist. A lower threshold can never create a lead.
+  function near(h){
+    return h.blocked.length>0&&h.blocked.every(k=>k==='gain'||k==='attack'||k==='defense')&&
+      h.delta>0&&(100*h.delta>=3*h.base||5*h.delta>=h.out.pvp)&&
+      h.after.attack.length+h.after.safe.length>=35;
+  }
+  const reviewOrder=(a,b)=>b.after.attack.length+b.after.safe.length-a.after.attack.length-a.after.safe.length||fitOrder(a,b);
+  function screen(c,row,env){
+    if(row.price>S.cap(c,row.currency)||row.price>S.funds(env,row.currency)||row.pokemon?.level>env.level||
+      !(row.observedState==='aberto'||row.retainedUntil&&['retido','retencao'].includes(G.normalize(row.observedState))))return null;
+    const all={...c,order:null,slots:c.team.map(t=>t.id)};
+    return S.review(all,row,env).filter(near).map(h=>({...h,advisory:true,fit:fit(h,c,env)}))
+      .sort(reviewOrder)[0]||null;
+  }
+  function liveCache(){
+    let data=new WeakMap(),last,context;
+    return (c,row,env)=>{
+      if(env.now-row.at>=S.lifetime||env.now<row.at)return {};
+      const key=[env.nick,env.level,env.balance,env.gems].join('|');
+      if(last!==c||key!==context){last=c;context=key;data=new WeakMap();}
+      if(!data.has(row)){
+        let calculated=false,power;
+        const local={...env,estimate:p=>{
+          if(!calculated){power=env.estimate(p);calculated=true;}
+          return power;
+        }};
+        const lead=S.score(c,row,local),other=lead?null:S.alternative(c,row,local);
+        // Avoid computing 5 coverage matrices when even the weakest slot
+        // cannot improve. The cached observation is replaced on each page.
+        const useful=power?.pvp>0&&c.team.some(t=>t.pvp<power.pvp);
+        data.set(row,{lead,other,review:lead||other||!useful?null:screen(c,row,local)});
+      }
+      return data.get(row);
+    };
+  }
   function analyze(rows,sales,c,env){
     const {find,matrix,now}=env;
     const good=[],excluded=[];
@@ -39,6 +120,14 @@ globalThis.RotomUpgradeIntel=(()=>{
         .sort((a,b)=>!a.blocked.length&&!b.blocked.length&&a.advisory!==b.advisory?
           Number(a.advisory)-Number(b.advisory):slotOrder(a,b));
       if(!options.length)continue;
+      if(options[0].blocked.length&&env.allSlots){
+        const nearOptions=options.filter(near);
+        if(nearOptions.length){
+          const candidate=nearOptions.map(h=>({...h,fit:fit(h,c,env)})).sort(reviewOrder)[0];
+          const index=options.findIndex(h=>h.out.id===candidate.out.id);
+          options.unshift(...options.splice(index,1));
+        }
+      }
       const [best,...others]=options;
       // Keep positive alternatives (even below the gain target), and flag
       // unscorable high-level listings the user could reasonably investigate.
@@ -47,16 +136,16 @@ globalThis.RotomUpgradeIntel=(()=>{
       if(row.observedState!=='aberto'&&!(['retido','retencao'].includes(G.normalize(row.observedState))&&row.retainedUntil))
         blocked.push('state');
       const duplicateTypes=overlaps(find(best.name),c.team.filter(t=>t.id!==best.out.id).map(t=>find(t.name)));
-      const item={...best,blocked,others,duplicateTypes,
+      const item={...best,blocked,others,duplicateTypes,fit:fit(best,c,env),
         minus:lost(current.attack,best.after.attack),unsafe:lost(current.safe,best.after.safe)};
       (blocked.length?excluded:good).push(item);
     }
     const stale=h=>Number(now-h.at>=S.lifetime);
-    good.sort((a,b)=>stale(a)-stale(b)||S.rank(a,b));
+    good.sort((a,b)=>stale(a)-stale(b)||fitOrder(a,b));
     excluded.sort((a,b)=>Number(a.blocked.includes('balance'))-Number(b.blocked.includes('balance'))||
       Number(a.blocked.includes('limit'))-Number(b.blocked.includes('limit'))||b.delta-a.delta||b.at-a.at);
     return {good,excluded};
   }
-  return {analyze,overlaps,advice};
+  return {analyze,overlaps,advice,fit,describe,fitOrder,evidence,near,liveCache};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.RotomUpgradeIntel;

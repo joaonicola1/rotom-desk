@@ -39,8 +39,8 @@
     #guide-nav button:hover:not([aria-pressed=true]){background:var(--raised);color:var(--text)}
     #guide-nav #buy.live{box-shadow:inset 0 -3px #44c99a}
     .head:has(#guide-back:not([hidden])) .lens{display:none}
-    #guide-title{min-width:0;font-size:14px;overflow-wrap:anywhere}
-    @media(max-width:380px){#guide-title{font-size:12px}}
+    #guide-title{display:flex;gap:7px;align-items:center;min-width:0;font-size:14px;overflow-wrap:anywhere}
+    @media(max-width:380px){#guide-title{font-size:11px}#guide-title svg{display:none}}
     #guide-title:focus{outline:none}
     #guide-nav #radar.has-hit{box-shadow:inset 0 -3px #58dcac}
     #guide:not(:has(#home[aria-pressed=true])) #toast{display:none}
@@ -160,7 +160,12 @@
     }
     if(next==='home')trail.length=0;
     tab=next;render(seed);
-    if(key==='upgrades')radar.show('upgrades');
+    if(key==='upgrades'){
+      radar.show('upgrades');
+      $('guide-title').textContent=D.title(key);
+      $('guide-title').insertAdjacentHTML('afterbegin',PiTools.icon(D.sprite(key),23));
+      $('market-radar').querySelector('.radar-panes').hidden=true;
+    }
     if(!standalone)$('guide-title').focus({preventScroll:true});
   }
 
@@ -251,7 +256,7 @@
     sniper=RotomSniper.create({db,find,matrix:data.matrix,fmt,esc,onBadge:badge,
       onTeam:team=>account?.recordTeam(team),onManual:rows=>upgrades?.observe(rows,true),
       openMatches:arena?()=>go('matches'):null,
-      openUpgrades:()=>{go('upgrades');upgrades.select('excluded');},
+      openUpgrades:(mode='excluded')=>{go('upgrades');upgrades.select(mode);},
       collector:globalThis.__FeiraLabGlobalCollector});
   }
   const selection=key=>plan[key].map(find).filter(Boolean);
@@ -264,8 +269,8 @@
   function render(seed,returning=false){
     if(!data) return;
     $('guide-back').hidden=standalone||tab==='home';
-    const section=['assets','sales','ads','coins','economy'].includes(tab)?'Mercado':D.category(tab);
-    $('guide-title').textContent=tab==='home'?'Guia do treinador':buttons[tab]?D.title(tab):'Guia · '+section;
+    $('guide-title').textContent=tab==='home'?'Guia do treinador':D.title(tab)||'Guia';
+    if(tab!=='home')$('guide-title').insertAdjacentHTML('afterbegin',PiTools.icon(D.sprite(tab),23));
     $('guide-back').title='Voltar para '+(D.title(trail.at(-1)?.key)||'Início');
     $('guide-back').setAttribute('aria-label',$('guide-back').title);
     notice('');

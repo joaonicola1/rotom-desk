@@ -207,6 +207,12 @@ $('[data-modal=community]').onclick=()=>{
   await page.evaluate(()=>document.querySelector('#sessao-tomada').remove());
   await until(()=>run('RotomRadar.priority()&&!ui("toggle").title.includes("Jogo pausado")'));
   assert.deepEqual(await calls(),[]);
+  const smaller={listingId:'888',pokemon:{...row.pokemon,level:400}};
+  await observe(smaller);
+  assert.match(await run('ui("sn-near").textContent'),/sem compra automática.*Dragonite.*Abaixo.*4× de Gelo/s);
+  assert.equal(await run('ui("sn-list").textContent'),'');
+  assert.deepEqual(await calls(),[]);
+  assert.ok((await read()).order);
   await observe({retainedUntil:Date.now()+60000});
   assert.match(await run('ui("sn-list").textContent'),/Retido/);
   assert.match(await run('ui("sn-speed").textContent'),/Mediana .* ms/);
@@ -301,7 +307,14 @@ $('[data-modal=community]').onclick=()=>{
   await observe({listingId:'102',price:31900000,pokemon:{species:'Brave Venusaur',level:795,
     power:2,note:3.867,quality:1.796,ivTotal:141,individualIVs:{hp:26,atk:30,def:22,spatk:25,spdef:22,speed:16},
     shiny:false,zMove:false,aoeTm:false,refinement:0}});
-  await click('#sn-review');
+  await observe(smaller);
+  await run('ui("sn-jump").click()');
+  await shot('sniper-opportunities');
+  await click('#sn-browse');
+  await until(()=>run('ui("up-tab-review")?.getAttribute("aria-pressed")==="true"&&ui("up-options").textContent.includes("Dragonite")'));
+  assert.match(await run('ui("up-options").textContent'),/Só análise/);
+  await shot('sniper-review');
+  await click('#up-tab-excluded');
   await until(()=>run('!!ui("up-options")&&ui("up-options").textContent.includes("Brave Venusaur")'));
   const review=await run('ui("up-options").textContent');
   for(const word of ['Dispensável','Lutador','Terra','Ataque 17/18','Defesa 17/18','tipos de Venusaur'])
@@ -355,6 +368,10 @@ $('[data-modal=community]').onclick=()=>{
   const compact=await run('('+summaryLayout.toString()+')()');
   assert.ok(compact.contrast>=4.5&&!compact.overflow);
   await shot('dual-compact');
+  await click('#sn-units [data-unit="Gemas"]');
+  assert.doesNotMatch(await run('ui("sn-list").textContent'),/Coins/);
+  await click('#sn-units [data-unit=""]');
+  assert.match(await run('ui("sn-list").textContent'),/18\.000\.000 Coins/);
   await run('ui("sn-past").open=true');
   await until(()=>run('ui("sn-alerts").textContent.includes("25 Gemas")'));
   assert.match(await run('ui("sn-alerts").textContent'),/18\.000\.000 Coins/);
@@ -439,6 +456,11 @@ $('[data-modal=community]').onclick=()=>{
   assert.match(await run('ui("trd-content").textContent'),/10\.000 Coins abaixo/);
   await shot('own');
   assert.equal(await run('RotomSniperDOM.free()'),true);
+  const beforeFilter=await run('ui("trd-content").querySelectorAll("article").length');
+  await click('#trd-lower');
+  assert.ok(await run('ui("trd-content").querySelectorAll("article").length')<=beforeFilter);
+  await click('#trd-lower');
+  assert.equal(await run('ui("trd-content").querySelectorAll("article").length'),beforeFilter);
   await click('[data-tab=sales]');
   assert.match(await run('ui("trd-content").textContent'),/Floatzel28\.000\.000 Coins/);
   await shot('sales');
@@ -465,6 +487,7 @@ $('[data-modal=community]').onclick=()=>{
   const sharing=()=>popup.evaluate(async()=>(
     await chrome.storage.local.get('rotom:account:v1:Teste'))['rotom:account:v1:Teste']?.share);
   assert.equal(await sharing(),false);
+  await click('#account [data-pane="access"]');
   await click('#ac-share');
   await until(sharing);
   await until(()=>run('!ui("ac-share").disabled'));
@@ -476,6 +499,7 @@ $('[data-modal=community]').onclick=()=>{
   await click('#ac-strategy');
   await until(strategy);
   await until(()=>run('!ui("ac-strategy").disabled'));
+  await click('#account [data-pane="access"]');
   await click('#ac-share');
   await until(async()=>!(await sharing()));
   assert.equal(await strategy(),false);

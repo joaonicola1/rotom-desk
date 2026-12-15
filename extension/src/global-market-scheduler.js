@@ -15,24 +15,29 @@ globalThis.__FeiraLabMarketScheduler = (() => {
     return { kind: 'pokemon-page', currency, page: resumePage };
   }
   function afterItems() { return firstPokemonPage(); }
-  // Insert at most one fresh page between regular tasks. A one-shot order
-  // gets two of every three probes, while both feeds keep advancing.
+  // One rate-limited queue. In dual mode scan both feeds, revisit an
+  // authorized currency once, then resume the original task without nesting.
   function sniperRotation() {
     let turns = 0, next = 0, lastMode;
     const front = t => t?.kind === 'pokemon-page' && t.page === 0;
     return (previous, task, radar) => {
-      if (!radar?.priority?.() || !task) { turns = next = 0; return task; }
+      if (!radar?.priority?.() || !task) { turns = next = 0; lastMode = null; return task; }
       const armed = radar.armed?.(), dual = radar.gems?.();
       const first = armed && dual && radar.orderCurrency?.() === 'Gemas' ? 'orb' : 'gold';
       const other = first === 'gold' ? 'orb' : 'gold';
-      const rotation = !dual ? [first] : armed ? [first, first, other] : [first, other];
+      const rotation = !dual ? [first] : armed ? [first, other, first] : [first, other];
       const mode = rotation.join();
       if (mode !== lastMode) { lastMode = mode; turns = next = 0; }
+      // A history interleave has already selected its continuation.
+      if (previous?.kind === 'history-page') return task;
       if (front(previous) && previous.currency === rotation[next]) {
         next = (next + 1) % rotation.length;
         turns = 0;
       } else turns++;
-      if (front(task) || previous?.probe || previous && turns < (armed || dual ? 1 : 2)) return task;
+      if (front(task) || task.kind === 'history-page') return task;
+      if (previous?.probe) {
+        if (!dual || !next || previous.resumeTask !== task) return task;
+      } else if (previous && turns < (armed || dual ? 1 : 2)) return task;
       return { kind: 'pokemon-page', currency: rotation[next], page: 0, probe: true, resumeTask: task };
     };
   }

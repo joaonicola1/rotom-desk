@@ -309,7 +309,7 @@ globalThis.RotomUpgradePanel=(()=>{
         #up-slots label{display:flex;gap:6px;align-items:center;cursor:pointer}
         #up-stats{color:#edc9b8;margin-bottom:6px}
       </style>
-      <div class="up-top"><div class="up-row"><strong>Radar de upgrades</strong><span>${board?'Farm · ':''}<b id="up-status"></b></span></div>
+      <div class="up-top" id="up-farm-summary"><div class="up-row"><strong>Radar de upgrades</strong><span>${board?'Farm · ':''}<b id="up-status"></b></span></div>
       <small id="up-name"></small><small id="up-wallet"></small>
       </div>${board?.html??''}
       <div id="up-farm">
@@ -326,7 +326,7 @@ globalThis.RotomUpgradePanel=(()=>{
       <label>Importar tabela<input type="file" id="up-csv" accept=".csv,text/csv"></label>
       <small>Substitui a importação anterior deste treinador. Nomes de jogadores são descartados.</small>
       <button id="up-forget" hidden>Remover tabela importada</button></details>
-      <small id="up-stats" ></small><div id="up-list"></div>
+      <small id="up-stats" ></small><div id="up-list" class="rd-grid"></div>
       <details><summary>Como as sugestões são escolhidas</summary>
       <small>Usa os cinco da equipe visível. Por padrão compara os dois de contato de menor nível, ou os dois mais baixos quando faltam atacantes de contato. Confira se a formação de PvP é a mesma.</small>
       <small>Oferta em Coins dentro do saldo, nível do treinador e filtros. Só entram espécies novas, de nível igual ou maior, que ampliam a cobertura de tipos ou mantêm a soma e ganham pelo menos 100 níveis. A ordem prioriza cobertura, menos perdas e menor preço. Até oito espécies.</small>
