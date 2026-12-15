@@ -23,7 +23,7 @@
   let data, names, tab = standalone?'team':'home', timer;
   const save = () => db.set({[PLAN]:plan}).catch(()=>notice('Não foi possível salvar este plano.'));
   const buyer=!standalone&&globalThis.RotomBuyerPanel;
-  const farm=!standalone&&globalThis.RotomFarmPanel?.create({db,esc,fmt,time,
+  const farm=!standalone&&globalThis.RotomFarmPanel?.create({db,esc,fmt,time,badge,
     history:()=>globalThis.__FeiraLabGlobalCollector.exportHistoryRows()});
   const buttons = {...(standalone?{}:{home:'Início'}),team:'Time',price:'Preços',radar:'Radar',...(buyer?{buy:'Compras'}:{})};
   root.innerHTML = `
@@ -121,10 +121,12 @@
       const hit=!$('toast').hidden;
       $('radar').classList.toggle('has-hit',hit);
       $('radar').title=hit?$('toast').textContent:'Radar de mercado';
-      $('pi-mini').textContent=hit?'Novo alerta':buyer?.highlight?.()||sniper?.highlight()||deals?.highlight()||cheaper||opportunity|| (upgrade&&/^\d+ op/.test(upgrade)?upgrade:activity||upgrade||(paused?'Radar pausado':n?n+(n===1?' alerta':' alertas'):'Início'));
+      const warning=farm?.highlight?.();
+      $('pi-mini').textContent=hit?'Novo alerta':buyer?.highlight?.()||sniper?.highlight()||warning||deals?.highlight()||cheaper||opportunity|| (upgrade&&/^\d+ op/.test(upgrade)?upgrade:activity||upgrade||(paused?'Radar pausado':n?n+(n===1?' alerta':' alertas'):'Início'));
       $('toggle').title=hit?$('toast').textContent:(activity?'Guia · '+activity+' · Abra Compras para parar':'Rotom Desk · Guia do treinador')+
         (upgrade?' · Upgrades · '+upgrade:'')+(watch?' · Sniper PvP · '+watch:'')+(opportunity?' · Itens · '+opportunity:'')+
-        (cheaper?' · Meu mercado · '+cheaper:'')+(fair?.active()?' · Feira real · '+fair.summary():'');
+        (cheaper?' · Meu mercado · '+cheaper:'')+(fair?.active()?' · Feira real · '+fair.summary():'')+
+        (warning?' · Farm · '+warning:'');
     }
   }
   if(!standalone) PiTools.mount(host,root,'guia','Guia','Rotom Desk · Guia do treinador');

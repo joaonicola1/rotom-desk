@@ -9,7 +9,7 @@ globalThis.RotomDirectory=(()=>{
       ['central','Central de comando','Central','hoje ganhos automações alertas'],
       ['account','Minha conta','Conta','saldo dados mcp ia'],
       ['strategy','Relatório diário','Relatório','dia receita investimentos'],
-      ['farm','Farm inteligente','Farm','hunt xp caçar rendimento']
+      ['farm','Farm inteligente','Farm','hunt xp caçar rendimento progresso ao2 nível bônus abates']
     ]],
     ['Time e PvP','pvp',[
       ['team','Montar time','Time','equipe pokédex posicionamento cobertura'],

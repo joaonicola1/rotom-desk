@@ -7,6 +7,9 @@ const names=['Venusaur','Tyranitar','Charizard','Garchomp','Gyarados'];
 const fixture=`<!doctype html><meta charset="utf-8">
 <style>.dir{width:360px;margin-left:auto}</style><main id="app">
 <div><b id="tr-nick">Teste</b><span id="tr-level">Nv 1.419</span></div>
+<div title="Faltam 100.000.000 xp para o nível 1.420 (465.400 / 100.465.400 xp)">XP</div>
+<div title="clique para ver a ficha completa">Venusaur Nv 1423 GRASS POISON poder 5.787 P3 IV 130 Q 1,800</div>
+<button title="Bônus de XP valendo agora: +129,1% em cada abate">XP +129,1%</button>
 <span id="tr-gemas">3.135</span><span id="tr-gold">126.000.000</span>
 <div id="time">${names.map((name,i)=>`<div><div class="pl-nome">${name} <span class="pl-lv">Nv ${[1423,615,396,348,455][i]}</span></div>
 <span>P3</span><span>IV 130</span><span>N 3,705</span><span>Q 1,800</span></div>`).join('')}</div>
@@ -90,10 +93,21 @@ const fixture=`<!doctype html><meta charset="utf-8">
   await run('ui("toggle").click()');
   await until('ui("fm-money").textContent.includes("2.001 líquidos")');
   assert.match(await run('ui("fm-context").textContent'),/A pé · Evento/);
+  const dialog=async html=>page.evaluate(html=>{
+    document.querySelector('#modal')?.remove();
+    if(html)document.body.insertAdjacentHTML('beforeend','<div id="modal" class="modal">'+html+'</div>');
+  },html);
+  await dialog('<h2>Venusaur</h2><h3>Habilidades do inicial</h3>91.699 abates como pokemon ativo faltam 58.301 para Ao2');
+  await until('ui("pg-initial").textContent.includes("91.699")');
+  await dialog('<h2>Bônus de XP</h2>Agora cada abate paga +129,1% de XP. Bônus na Kick +15% acaba em 50m');
+  await until('ui("pg-warning").textContent.includes("Kick")');
+  assert.match(await run('ui("toggle").title'),/Kick/);
+  await dialog('');
   await run('ui("fm-pause").click()');
   await page.reload();await open();
   await until('ui("fm-pause").textContent==="Retomar"');
   assert.match(await run('ui("fm-money").textContent'),/170 de consumo/);
+  assert.match(await run('ui("pg-initial").textContent'),/91.699/);
   await run('ui("fm-pause").click()');
   // Seed two complete synthetic intervals to check rates and ranking.
   await run(`(()=>{
@@ -114,6 +128,16 @@ const fixture=`<!doctype html><meta charset="utf-8">
     }finally{Date.now=date;}
   })()`);
   await until('ui("fm-pick").textContent.includes("Marshtomp")');
+  assert.match(await run('ui("pg-level").textContent'),/Próximo nível/);
+  assert.match(await run('ui("pg-timers").textContent'),/Kick/);
+  await run('ui("pg-target").value=1500;ui("pg-target").dispatchEvent(new Event("input"))');
+  assert.equal(await run('ui("pg-target").value'),'1500');
+  assert.match(await run('ui("pg-days").textContent'),/XP\/h/);
+  for(const width of [320,1280]){
+    await page.setViewportSize({width,height:950});
+    assert.ok(await run('ui("rd-farm").scrollWidth<=ui("rd-farm").clientWidth+1'));
+    await shot('progress-'+width);
+  }
   const hunt=await run('ui("fm-hunt").value');
   for(const [key,id] of [['compare','pick'],['loot','loot'],['now','stats']]){
     await run('ui("fm-data").querySelector("[data-pane='+key+']").click()');
@@ -145,6 +169,7 @@ const fixture=`<!doctype html><meta charset="utf-8">
   await until('ui("strategy").textContent.includes("Treinador mudou")&&!ui("st-result")');
   await run('ui("home").click();ui("go-farm").click()');
   await until('ui("fm-data").hidden');
+  assert.doesNotMatch(await run('ui("toggle").title'),/Kick/);
   await run('ui("home").click();ui("go-gems").click()');
   await until('!!ui("gm-on")&&!ui("gm-on").disabled');
   await run('__FeiraLabGlobalCollector.status=()=>({enabled:true,history:{}})');

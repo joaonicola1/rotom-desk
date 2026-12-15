@@ -7,17 +7,18 @@ globalThis.RotomFarmPanel=(()=>{
   const amount=(n,one,many=one+'s')=>n.toLocaleString('pt-BR')+' '+(n===1?one:many);
   const conditions=r=>(r.incomplete?'Custos incompletos · ':'')+F.bikes[r.bike]+' · '+(!r.bonus?'Sem evento':
     'Evento · XP '+r.bonus.slice(0,2).map(n=>'+'+n+'%').join(' / ')+' · farm +'+r.bonus[2]+'%');
-  function create({db,esc,fmt,time,history}){
+  function create({db,esc,fmt,time,history,badge}){
     const account=RotomBuyDOM.account;
+    const progress=RotomProgressPanel.create({esc,fmt,time,badge});
     let minutes=[];
-    const track=F.track((r,d)=>{minutes=F.recordMinute(minutes,r,d);});
+    const track=F.track((r,d)=>{minutes=F.recordMinute(minutes,r,d);progress.sample(r,d);},progress.kill);
     let nick='',book,gen=0,selected='',active='',last=0,root,error='',sales=null,reading=false;
     const $=id=>root.querySelector('#fm-'+id);
     const visible=()=>root?.isConnected&&!root.closest('.hidden');
-    const reset=()=>{track.stop();active='';last=0;};
+    const reset=()=>{track.stop();progress.stop();active='';last=0;};
     const save=(interval=false)=>{
       const g=gen;
-      const update={[F.key(nick)]:book};
+      const update={[F.key(nick)]:book,[RotomProgress.key(nick)]:progress.data()};
       if(interval&&minutes.length)update[F.hourKey(nick,minutes[0].at)]=minutes;
       db.set(update).catch(()=>{if(gen===g)error='Erro ao gravar o histórico local.';});
     };
@@ -25,12 +26,21 @@ globalThis.RotomFarmPanel=(()=>{
       const name=account();
       if(name===nick)return;
       const g=++gen;
+      progress.reset(g>1);
       reset();nick=name;selected='';book=null;minutes=[];error='';sales=null;reading=false;draw();
       if(!nick)return;
       try{
-        const key=F.key(nick),bucket=F.hourKey(nick,Date.now()),data=await db.get([key,bucket]);
+        const key=F.key(nick),bucket=F.hourKey(nick,Date.now()),local=RotomProgress.key(nick),wallet=RotomAccount.key(nick);
+        const data=await db.get([key,bucket,local,wallet]);
         if(g!==gen||nick!==account())return;
+        if(!data[local]&&!data[key]?.paused&&data[key]?.entries?.length){
+          const now=Date.now(),trainer=nick;
+          const hours=await db.get(F.hourKeys(trainer,now-86400000,now));
+          if(g!==gen||trainer!==account())return;
+          data[local]={gaps:RotomProgress.gaps(hours,trainer,now)};
+        }
         book=F.load(data[key],Date.now());
+        progress.load(data[local],data[wallet],Date.now());
         minutes=data[bucket]||[];
       }catch{if(g===gen)error='Não foi possível ler o histórico local.';}
       draw();
@@ -49,20 +59,33 @@ globalThis.RotomFarmPanel=(()=>{
       }catch{reset();}
     }
     window.addEventListener('feira-lab:farm',receive);
+    chrome.storage.onChanged.addListener((changes,area)=>{
+      if(area!=='local'||!book||!nick)return;
+      const wallet=changes[RotomAccount.key(nick)];
+      if(wallet)progress.balances(wallet.newValue?.balances||[]);
+    });
     window.addEventListener('feira-lab:bridge-status',e=>{
-      try{if(['connecting','error','disconnected'].includes(JSON.parse(e.detail).state))reset();}catch{reset();}
+      try{
+        const state=JSON.parse(e.detail).state;
+        if(['connecting','error','disconnected'].includes(state)){reset();progress.connection(true);}
+        if(state==='ready')progress.connection(false);
+      }catch{reset();}
     });
     window.addEventListener('pagehide',reset);
     function tick(){
       if(account()!==nick){void sync();return;}
-      if(last&&(Date.now()-last>90000||RotomSniperDOM.taken())){reset();draw();}
+      if(!book)return;
+      if(last&&(Date.now()-last>90000||RotomSniperDOM.taken()))reset();
+      const changed=progress.check(book,Date.now());
+      if(changed)save();
+      if(visible()&&(changed||!active))draw();
     }
     void sync();setInterval(tick,3000);
     const metric=(r,k)=>F.rate(r,k)===null?'—':fmt(F.rate(r,k));
     function summary(){
       if(!book||nick!==account())return 'Medir as hunts deste treinador';
       const r=book.entries[0];
-      return book.paused?'Medição pausada':!active||!r?'Aguardando abates':r.name+' · '+metric(r,'kills')+' abates/h';
+      return progress.highlight()||(book.paused?'Medição pausada':!active||!r?'Aguardando abates':r.name+' · '+metric(r,'kills')+' abates/h');
     }
     async function prices(){
       if(!book||reading||account()!==nick||!visible())return;
@@ -78,9 +101,10 @@ globalThis.RotomFarmPanel=(()=>{
       const ready=!!book&&account()===nick,rows=ready?F.totals(book.entries,Date.now()):[];
       const r=rows.find(x=>F.tag(x)===selected)||rows[0];
       $('status').textContent=error||(!ready?'Aguardando treinador':book.paused?'Medição pausada':
-        active?'Medindo · '+nick:'Aguardando dois abates na mesma hunt');
+        active&&Date.now()-last<=90000?'Medindo · '+nick:'Aguardando dois abates na mesma hunt');
       $('pause').disabled=!ready;$('pause').textContent=book?.paused?'Retomar':'Pausar';
       $('data').hidden=!r;
+      progress.draw(r?book:null,active,Date.now());
       if(!r)return;
       const opts='<option value="">Última hunt medida</option>'+rows.map(x=>
         `<option value="${esc(F.tag(x))}">${esc(label(x)+' · '+conditions(x))}</option>`).join('');
@@ -136,13 +160,18 @@ globalThis.RotomFarmPanel=(()=>{
         #fm-stats b{color:#fff4db;font-size:15px}
         #fm-stats div:first-child b,#fm-loot,#fm-pick{color:#a4edc8}
         #fm-rank .fm-row{border-bottom:1px solid #794e59;padding-top:5px}
+        @container (max-width:440px){
+          #fm-data .rd-switch{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
+          #fm-data .rd-switch button{flex-direction:row;font-size:12px;gap:6px}
+        }
         #rd-farm [hidden]{display:none!important}
       </style>
       <div class="fm-row"><b>Hunt e rendimento</b><button id="fm-pause"></button></div>
       <small id="fm-status" role="status"></small>
       <div id="fm-data" hidden>
-        <select aria-label="Hunt e condições" id="fm-hunt"></select>
         <div data-switch></div>
+        <div data-part="progress" id="fm-progress"></div>
+        <select data-part="now compare loot" aria-label="Hunt e condições" id="fm-hunt"></select>
         <div class="fm-card" data-part="now"><b id="fm-name"></b><small id="fm-context"></small><small id="fm-time"></small>
           <div id="fm-stats"></div><small id="fm-money"></small><small id="fm-used"></small>
         </div>
@@ -156,14 +185,17 @@ globalThis.RotomFarmPanel=(()=>{
         <small>Até 7 dias de intervalos entre abates. Uma pausa de mais de 90 s, troca de hunt, bike ou evento inicia uma nova amostra. O primeiro abate marca o início. Outros bônus e mudanças no time podem afetar as médias.</small>
         <small>Consumo pelo preço de loja. Revenda separada do lucro da caça, com comissão e um dia de pensão para Pokémon. Até 24 fichas recentes por grupo com dados de avaliação. Auto-vendas ficam fora dessa projeção.</small>
       </details>`;
-      PiTools.sections($('data'),'Farm',{now:['Medição','grass'],compare:['Comparar','guia'],loot:['Drops','feira']});
+      PiTools.sections($('data'),'Farm',{progress:['Progresso','dex'],now:['Medição','grass'],compare:['Comparar','guia'],loot:['Drops','feira']});
+      progress.mount($('progress'),draw);
       $('hunt').onchange=()=>{selected=$('hunt').value;draw();};
       $('goal').onchange=()=>{if(book&&account()===nick){book.goal=$('goal').value;save();draw();}};
-      $('pause').onclick=()=>{if(book&&account()===nick){book.paused=!book.paused;reset();save();draw();}};
+      $('pause').onclick=()=>{if(book&&account()===nick){
+        book.paused=!book.paused;reset();progress.data().last=0;progress.check(book,Date.now());save();draw();
+      }};
       $('prices').onclick=prices;
       tick();draw();
     }
-    return {mount,summary};
+    return {mount,summary,highlight:progress.highlight};
   }
   return {create};
 })();
