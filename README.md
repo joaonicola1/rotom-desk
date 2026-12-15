@@ -6,9 +6,11 @@
 
 [Experimentar offline](#experimente-em-um-minuto) · [Instalar](docs/uso.md) · [Privacidade](docs/privacidade.md) · [Arquitetura](docs/arquitetura.md) · [Modelo de preços](docs/modelo.md) · [Testes](#testes) · [Entregas](docs/fila.md)
 
-No **Hubzy 3.5**, [Negociação e revenda](docs/uso.md#negociação-e-revenda) simula saídas em outra moeda e após treino. O diário por código acompanha custos e evolução. Um aviso ajuda a conferir o preço antes de publicar no RMT. As compras do sniper PvP e da Feira continuam com suas próprias autorizações.
+No **Hubzy 3.6**, o [Sniper de upgrades](docs/sniper-hubzy.md) destaca melhorias por vaga e permite reconferir anúncios vistos nas últimas 24 horas. A fila acompanha itens nas duas moedas. A Feira real estima margens durante a retenção. Os painéis de sorteios separam pedidos, resultados e entregas.
 
-No **Hubzy 3.5 e Chrome 1.9**, abra [Guia → Início](docs/uso.md#guia) para buscar ferramentas e fixar três favoritos. No Hubzy, **Partidas PvP** mostra a contribuição individual em dano, os abates e a sobrevivência quando há dados completos na última leitura.
+[Negociação e revenda](docs/uso.md#negociação-e-revenda) simula saídas em outra moeda e após treino. O diário por código acompanha custos e evolução. Um aviso ajuda a conferir o preço antes de publicar no RMT. As compras do sniper PvP e da Feira continuam com suas próprias autorizações.
+
+No **Hubzy 3.6 e Chrome 1.9**, abra [Guia → Início](docs/uso.md#guia) para buscar ferramentas e fixar três favoritos. No Hubzy, **Partidas PvP** mostra a contribuição individual em dano, os abates e a sobrevivência quando há dados completos na última leitura.
 
 Na barra do jogo, **↗** amplia o painel em telas maiores. No Hubzy, [Radar de upgrades → Revisar](docs/sniper-hubzy.md#radar-de-upgrades) mostra trocas que melhoram uma vaga e ficam fora dos critérios automáticos. Compare o ganho da vaga com o ganho do time e confira os avisos de alcance e fraquezas antes de decidir.
 
@@ -132,7 +134,7 @@ Para testar o Radar de upgrades com equipe, ofertas e vendas simuladas, rode `no
 
 Execute `node scripts/test_ui.cjs` na edição Chrome e repita com `ROTOM_EXTENSION` apontando para o Hubzy extraído. O teste percorre os atalhos, verifica a busca, recarrega o perfil temporário e confere as telas em 320 e 1.280 px. Defina `ROTOM_SHOTS` com uma pasta existente para guardar capturas.
 
-Com `ROTOM_EXTENSION` apontando para a pasta extraída do Hubzy 3.5, rode `node scripts/test_farm.cjs`. O teste simula batalhas e vendas, confere a troca de treinador e verifica se uma página vazia retira uma oferta antiga do radar em Gemas. Também confere a separação entre Coleção e Depot, a confirmação de ações manuais, os planos de torneio, as chances, o mercado e a largura do Guia em 320 e 1.280 pixels.
+Com `ROTOM_EXTENSION` apontando para a pasta extraída do Hubzy 3.6, rode `node scripts/test_farm.cjs`. O teste simula batalhas e vendas, confere a troca de treinador e verifica se uma página vazia retira uma oferta antiga do radar em Gemas. Também confere a separação entre Coleção e Depot, a confirmação de ações manuais, os planos de torneio, as chances, o mercado e a largura do Guia em 320 e 1.280 pixels.
 
 Para testar o comprador, defina `ROTOM_EXTENSION` com o caminho absoluto do pacote extraído do Hubzy e rode `node scripts/test_buyer.cjs`. O script usa controles fictícios e bloqueia a rede do jogo. Com a pasta `extension/` ele verifica a ausência do comprador.
 

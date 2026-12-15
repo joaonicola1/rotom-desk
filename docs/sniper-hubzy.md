@@ -63,6 +63,20 @@ Em **Velocidade de detecção**, a mediana e o P90 medem o tempo do início da c
 Com as duas moedas em avisos, a sequência normal é Coins, Gemas e uma tarefa do catálogo. Com uma tentativa autorizada, a sequência é moeda autorizada, outra moeda, moeda autorizada e catálogo. A primeira página de uma varredura normal também pode satisfazer uma consulta. O histórico de vendas continua intercalado. Assim, as ofertas novas recebem mais consultas e o catálogo completo avança mais devagar. Com apenas Coins, o coletor intercala a primeira página após duas tarefas em modo de avisos ou uma quando há autorização. O intervalo mínimo de sete segundos por consulta, as pausas de conexão e a fila das demais páginas continuam valendo. Com o RMT aberto, a varredura automática aguarda para preservar os filtros. O sniper continua analisando as respostas das buscas manuais por Pokémon individuais nas moedas selecionadas. Uma página agrupada sem fichas ou uma vitrine parada não traz novos candidatos. Feche o RMT para permitir a conferência de uma oportunidade ainda válida. Na próxima consulta após a pausa, a próxima vitrine tem prioridade e a fila anterior é preservada. Não há medição de velocidade de outra extensão nem garantia de vencer uma disputa.
 
 
+## Revisão de 24 horas
+
+**Buscar no catálogo local** lê em lotes os registros de 1 a 24 horas, sem consultar o jogo. A quantidade disponível depende da coleta e da retenção do catálogo. O Guia mantém até seis candidatos por moeda, descarta vendas posteriores compatíveis e prioriza as melhorias da mesma espécie. A última hora continua em **Radar de upgrades**.
+
+Para o aviso por vaga, o Pokémon da mesma espécie precisa melhorar o poder da vaga em pelo menos 20% ou o poder do time em 3%. Exigimos ataque e defesa 18/18, alcance preservado, saldo, nível e limites da moeda. Esse aviso aparece mesmo com uma tentativa autorizada. As regras da fila automática seguem independentes e a observação expira em dois minutos.
+
+**Reconfirmar no RMT** pesquisa a espécie em uma janela livre do jogo e compara anúncio, preço, moeda, atributos visíveis e poder PvP. Uma consulta manual por vez, com pelo menos sete segundos entre inícios. Uma busca sem confirmação pode indicar outra página ou mudança de preço. O resultado mostra a hora da conferência e não renova o prazo para comprar. Uma intervenção manual interrompe a conferência e pode exigir a restauração dos filtros pelo jogador.
+
+Com o radar de itens ativo, o coletor reserva no máximo uma tarefa prioritária a cada 35 segundos na mesma fila e alterna Gemas e Coins enquanto o sniper monitora. Prioriza itens observados como Boss Token, fragmentos, pedras e alertas de itens em Gemas. O painel mostra a idade da última página automática por categoria e moeda, inclusive páginas vazias. Cada tarefa devolve o cursor ao catálogo.
+
+## Sorteios e entregas
+
+Após uma confirmação enviada pelo PvP ou pela Feira real, o Guia verifica por até 12 segundos avisos visíveis do jogo que identifiquem o anúncio. Registra a diferença entre a hora prevista da liberação e o envio, a entrada, a contagem de participantes e o resultado quando disponíveis. Uma vitória pode continuar com entrega pendente. O indicador de entrega exige confirmação explícita do jogo ou um recibo de Pokémon compatível, identificado pelo código individual ou pelo anúncio e conferido por hora, preço, moeda, espécie e nível. Uma falha de leitura não gera outro pedido. Confira operações antigas ou inconclusivas no RMT.
+
 ## Histórico de oportunidades
 
 Abra **Guia → Sniper de upgrades PvP → Histórico de oportunidades**. A Rotom guarda as últimas 20 oportunidades detectadas com a compra autorizada por treinador. Cada registro mostra a origem, a hora de detecção, a espécie, o anúncio, a vaga simulada, o preço, a moeda e o desfecho. Uma ficha divergente, a troca de equipe, uma intervenção manual ou uma indisponibilidade podem impedir a tentativa. Um anúncio que nunca chegou à extensão fica fora do histórico.

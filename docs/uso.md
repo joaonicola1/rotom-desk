@@ -32,7 +32,7 @@ As quatro simulações e a carteira virtual usam o mesmo índice de preços. Fec
 
 ## Guia
 
-No Hubzy 3.5 e no Chrome 1.9, abra **Guia → Início** para encontrar as ferramentas por tarefa. O Hubzy reúne Visão geral, Time e PvP, Mercado, Automações e Simulações. A edição Chrome mostra as ferramentas disponíveis nessa versão. Em uma aba separada, o Guia começa por **Time**.
+No Hubzy 3.6 e no Chrome 1.9, abra **Guia → Início** para encontrar as ferramentas por tarefa. O Hubzy reúne Visão geral, Time e PvP, Mercado, Automações e Simulações. A edição Chrome mostra as ferramentas disponíveis nessa versão. Em uma aba separada, o Guia começa por **Time**.
 
 - Em janelas de pelo menos 720 px, use **↗** no cabeçalho de Feira, Bolas, PvP ou Guia para ampliar. Use **↙** para voltar à largura compacta.
 - Na **Feira virtual**, abra **Coleta → Vendas** para consultar o histórico ou **Exportar** para baixar os dados. Em **Manual**, escolha **Simular**, **Vitrine** ou **Posições**.
@@ -74,6 +74,8 @@ Veja a [comparação funcional com o Rotom Sniper](referencia-sniper.md) e o rot
 ### Sniper de upgrades PvP no Hubzy
 
 No Hubzy 2.5, abra **Guia → Sniper de upgrades PvP** para comparar o tabuleiro, receber avisos ou autorizar uma única tentativa em Coins ou Gemas. Cada moeda tem seu limite. Para acompanhar só Coins, deixe **Até (Gemas)** vazio. Veja [como configurar o sniper e cancelar a autorização](sniper-hubzy.md).
+
+Na versão 3.6, **Buscar upgrades em 24 h** complementa a última hora. Clique em **Buscar no catálogo local** e depois em **Reconfirmar no RMT** na oferta desejada. Uma consulta manual pode abrir a vitrine e a ficha. As sugestões antigas e os avisos por vaga não autorizam compras. Veja os [critérios do sniper](sniper-hubzy.md).
 
 Se o coletor parou por falta de espaço na versão anterior, abra **Sniper de upgrades PvP → Retomar coleta e histórico**. Confira antes as autorizações da Feira real e do PvP. Elas continuam valendo e podem executar compras assim que houver ofertas. O botão retoma somente a leitura e preserva os limites e as tentativas já consumidas.
 
@@ -132,7 +134,7 @@ Em **Torneios**, confira a formação e os reservas em cada modalidade que você
 
 ### Negociação e revenda
 
-No Hubzy 3.5, abra **Guia → Mercado → Negociação e revenda**. A ferramenta usa a leitura pública existente. Não reserva saldo, compra, equipa o Exp. Share ou publica anúncios.
+No Hubzy 3.6, abra **Guia → Mercado → Negociação e revenda**. A ferramenta usa a leitura pública existente. Não reserva saldo, compra, equipa o Exp. Share ou publica anúncios.
 
 - **Radar** simula a compra do lote inteiro e a venda na outra moeda. A cada 90 segundos, com o radar, a coleta e o histórico ativos, reavalia as ofertas abertas vistas há menos de dois minutos. Verifique se o lote ainda pode ser negociado. A lista exibe até 20 sinais e 10 casos para revisão.
 - **Câmbio** usa a razão das medianas de venda de até cinco itens de referência em 24 h. Exige ao menos três itens, cada um com cinco vendas por moeda em três minutos distintos. O próprio item em avaliação fica de fora. A simulação converte o gasto em Gemas pela maior referência e o recebimento pela menor. A faixa representa equivalência de valor entre moedas do jogo. Uma segunda negociação para voltar à moeda inicial teria outra taxa.
@@ -141,12 +143,15 @@ No Hubzy 3.5, abra **Guia → Mercado → Negociação e revenda**. A ferramenta
 - **Sinais dos últimos 7 dias** acompanha até 100 cenários e busca uma venda compatível com a saída projetada após treino e retenção. Os indicadores de 24 e 72 horas consideram apenas sinais com tempo suficiente de observação. Lacunas na coleta podem ocultar vendas.
 - **Diário** usa o código individual informado por você. Registre compra, evolução e custos em Coins, venda e revendas posteriores em ordem. Outra espécie com o mesmo código permite acompanhar uma evolução. Confira o resultado estimado e o preço de equilíbrio.
 - **Pós-venda e Revendedores** aceitam o CSV de Pokémon da Tabela de preços em português. Reimporte para atualizar. A extensão compara vendedor, comprador e atributos. Negócios com nível crescente podem indicar treino. O CSV não contém o código individual, então confirme o exemplar na ficha. O resultado do comprador considera uma diária e o câmbio do momento da análise, sem custo do treino.
-- Ao selecionar um Pokémon para o RMT, o Guia procura uma ficha única. Ao reconhecer o botão **Publicar anúncio**, pede confirmação e avisa sobre valor abaixo do primeiro quartil ou do equilíbrio de uma possível compra no diário. Sem ficha, moeda ou preço inequívocos, confira manualmente. O aviso depende dos textos em português e dos controles reconhecidos do jogo.
+- **Recibos de compra** ficam no Diário. Abra a ficha de uma compra no **Histórico de compras** do RMT. A Rotom tenta relacionar preço, moeda, data, espécie e nível com a identidade dessa ficha. Na seleção para venda, abra **Ver ficha** antes de escolher o Pokémon se o jogo não exibir o código diretamente. O vínculo com a opção do seletor dura dois minutos e se perde quando a linha muda.
+- Ao selecionar um Pokémon para o RMT, o Guia procura uma ficha única. Ao reconhecer o botão **Publicar anúncio**, pede confirmação e avisa sobre valor abaixo do primeiro quartil ou do equilíbrio de uma possível compra no diário. Com o mesmo código, o cálculo usa a compra reconhecida mesmo após treino e soma os custos de evolução informados no diário. A estimativa de ganho ou perda considera uma diária e, quando necessário, câmbio conservador. Divergências entre recibo e diário exigem revisão. A indicação **Possível** por nome e nível é apenas uma hipótese. Sem ficha, moeda ou preço inequívocos, confira manualmente. O aviso depende dos textos em português e dos controles reconhecidos do jogo.
 
 ### Feira real em Coins
 
 No **Guia → Início → Feira real em Coins** do Hubzy, escolha o limite e as categorias. A compra começa desligada. O teste permite uma tentativa de até 300 mil ou 1 milhão de Coins ou um limite total de 5 milhões com até 1 milhão por lote. Confira o treinador e os valores antes de autorizar. O RMT pode concluir a compra imediatamente. Para encerrar, use **Desligar Feira real** no mesmo painel.
 
+- A pré-avaliação usa as ofertas recém-lidas e projeta apenas a liberação do lote observado. A fila de até 48 anúncios prioriza a nova avaliação dos lotes com margem na hora da liberação. A Rotom refaz as contas com preços atuais antes de abrir a vitrine. O painel contabiliza leituras e motivos de descarte na sessão. Uma mesma oferta pode aparecer em mais de uma leitura.
+- Abra **Sorteios e entregas** para verificar o resultado dos pedidos. Uma falha de confirmação deixa a autorização bloqueada. Nas novas tentativas o painel mostra também a etapa que falhou, quando disponível.
 - A autorização persiste para o mesmo treinador após recarregar. A Feira exige jogo visível e conectado, Radar, coleta e histórico ativos. Usa somente novas leituras em Coins e espera os menus ficarem livres. A simulação, a reposição e o sniper de PvP têm controles próprios.
 - O cálculo exige pelo menos 15% de ganho estimado após comissão e um dia de pensão para Pokémon, com giro e confiança médios ou altos. A extensão verifica o lote inteiro, o preço, a moeda e o vendedor na vitrine. Para Pokémon também exige ficha verificável e poder compatível. Não usa Gemas.
 - O teto vale para gastos com compras nesta rodada. O jogo não bloqueia o dinheiro antecipadamente. O limite disponível diminui antes da confirmação e não aumenta com revendas. Uma tentativa interrompida pode bloquear a autorização para evitar repetições. Confira a entrega no jogo antes de anunciar. A pensão e a comissão da futura revenda não fazem parte do orçamento de compra.
