@@ -14,6 +14,27 @@ globalThis.RotomSniperFilters=(()=>{
   const list=(root,selector)=>[...root.querySelectorAll(selector)].filter(el=>
     !el.closest('#cm-lista,.cm-folha,.cm-botoes,.cm-card')&&!el.matches('.comprar,.perigo'));
   const on=el=>el.classList.contains('on');
+  // RMT ranges may have accessible labels instead of stable IDs.
+  function level(root,bound){
+    if(!root)return null;
+    const matches=list(root,'input[type=number]').filter(el=>{
+      const label=RotomGuide.normalize(el.getAttribute('aria-label')||el.title||el.labels?.[0]?.textContent);
+      if(label)return /^nivel\b/.test(label)&&
+        (label.endsWith(bound)||RotomGuide.normalize(el.placeholder)===bound);
+      return new RegExp('^cm-(nivel|nv|level|lvl)-'+bound+'$').test(el.id);
+    });
+    return matches.length===1?matches[0]:null;
+  }
+  function setLevel(root,bound,value){
+    const el=level(root,bound);
+    if(!el||el.disabled||el.readOnly)return false;
+    if(el.value===value)return true;
+    el.value=value;
+    if(el.value!==value||!el.checkValidity())return false;
+    el.dispatchEvent(new Event('input',{bubbles:true}));
+    if(el.isConnected)el.dispatchEvent(new Event('change',{bubbles:true}));
+    return true;
+  }
   function capture(root){
     if(!root||!D.one('input#cm-busca',root))return null;
     return {
@@ -22,6 +43,7 @@ globalThis.RotomSniperFilters=(()=>{
       choices:choices.map(([selector,k])=>list(root,selector).filter(el=>on(el)&&el.dataset[k])
         .sort((a,b)=>Number(D.text('.cm-crit-ordem',a))-Number(D.text('.cm-crit-ordem',b))).map(el=>el.dataset[k])),
       joined:D.one('input#cm-tipos-unidos',root)?.checked,
+      levels:Object.fromEntries(['min','max'].map(b=>[b,level(root,b)?.value??null])),
       fields:Object.fromEntries(list(root,fields).map(el=>[el.id,el.value]))
     };
   }
@@ -60,6 +82,9 @@ globalThis.RotomSniperFilters=(()=>{
       joined.checked=saved.joined;
       joined.dispatchEvent(new Event('change',{bubbles:true}));
     }
+    for(const [bound,value] of Object.entries(saved.levels)){
+      if(value!=null&&!setLevel(root(),bound,value))return false;
+    }
     for(const [id,value] of Object.entries(saved.fields)){
       const el=buttons(fields).find(el=>el.id===id);
       if(!el)return false;
@@ -70,5 +95,5 @@ globalThis.RotomSniperFilters=(()=>{
     }
     return !!root()&&JSON.stringify(capture(root()))===JSON.stringify(saved);
   }
-  return {capture,restore};
+  return {capture,restore,setLevel,level};
 })();

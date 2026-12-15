@@ -67,7 +67,7 @@ $('[data-modal=community]').onclick=()=>{
   $('#modal-corpo').innerHTML='<button data-tipo="pokemon" class="cm-filtro on">Pokemon</button>'+
     '<button data-moeda-filtro="gold" class="cm-moeda">Coins</button><button data-moeda-filtro="orb" class="cm-moeda on">Gemas</button>'+
     '<button id="cm-agregar" class="on">Agrupar</button><button id="cm-p5" class="on">P5</button>'+
-    '<input id="cm-nivel-min" type="number" value="1005"><input id="cm-preco-max" value="90000000">'+
+    '<input id="cm-nivel-min" type="number" value="1005"><input aria-label="Nível — máx" type="number"><input id="cm-preco-max" value="90000000">'+
     '<button id="cm-limpar">Limpar</button><input id="cm-busca" value="Lucario"><section id="cm-lista"></section>';
   if(variant.startsWith('gem')){
     $('.cm-moeda.on').classList.remove('on');
@@ -87,6 +87,7 @@ $('[data-modal=community]').onclick=()=>{
   };
   $('#cm-busca').oninput=()=>{
     if($('#cm-busca').value!=='Dragonite')return;
+    window.narrowed=[$('#cm-nivel-min').value,$('input[aria-label*="máx"]').value];
     $('#cm-lista').innerHTML='<div class="cm-card poke"><button class="cm-fav" data-fav="101">Fav</button>'+
       '<div class="cm-info"><span class="cm-nome-txt">Dragonite</span><span class="cm-sub">Nv 1.091</span>'+
       '<div class="pk-selos"><span class="cm-pot">P3</span><span class="pk-selo-iv">IV 133</span>'+
@@ -354,6 +355,7 @@ $('[data-modal=community]').onclick=()=>{
   await until(()=>run('ui("sn-results").textContent.includes("Confirmado no RMT")'));
   assert.deepEqual(await calls(),['market','ficha']);
   assert.equal((await read()).order.token,token);
+  assert.deepEqual(await page.evaluate(()=>window.narrowed),['1091','1091']);
   await shot('archive');
   await page.evaluate(()=>{window.calls.length=0;window.variant='drift';});
   await observe({});
