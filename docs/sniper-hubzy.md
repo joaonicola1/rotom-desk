@@ -1,9 +1,11 @@
-# Sniper de upgrades do PvP · Hubzy 3.4
+# Sniper de upgrades do PvP · Hubzy 3.8
 
 Em **Guia → Sniper de upgrades PvP**, use **Ler equipe do PvP**. A Rotom abre o tabuleiro por um instante e compara os cinco titulares dessa formação, inclusive os que estão na Coleção. As duas vagas de menor poder vêm marcadas. As cinco vagas geram avisos. As marcadas têm prioridade e são as únicas elegíveis para uma compra autorizada. Uma oportunidade que só serve para outra vaga aparece como **Vaga extra · só aviso**.
 
-Em **Formação e filtros**, informe o preço máximo em Coins e, se quiser acompanhar as duas vitrines, preencha **Até (Gemas)**. Deixe esse campo vazio para acompanhar só Coins. O limite de cada moeda é por anúncio. O ganho mínimo e as vagas valem para as duas moedas. Configurações antigas continuam apenas em Coins.
+Em **Formação e filtros**, informe o teto base em Coins e, se quiser acompanhar as duas vitrines, preencha **Até (Gemas)**. Deixe esse campo vazio para acompanhar só Coins. O limite de cada moeda é por anúncio. O ganho mínimo e as vagas valem para as duas moedas. Configurações antigas continuam apenas em Coins.
 
+- **Ampliar avisos até 200.000.000 Coins** aumenta o alcance dos avisos ao vivo, do radar da última hora e da consulta de 24 horas. A opção fica salva por treinador e pode ser alterada com uma tentativa ativa. O teto base, a autorização e as Gemas permanecem iguais. Ofertas acima do teto base aparecem como **Teto ampliado · só aviso**.
+- **Destaque na vaga** aparece quando o ganho individual passa de 40%, inclusive em trocas de espécie ou com ganho coletivo abaixo da meta. A comparação é com o poder do titular que sairia. Confira ataque, defesa e alcance. O destaque por si só nunca permite uma compra.
 - **Ativar só avisos** destaca ofertas no botão do Guia. Abra o sniper para ver preço, contagem da retenção, ganho, alcance e custo por ponto. A reposição de itens e o radar da equipe de caça têm controles próprios.
 - **Permitir uma compra automática** exige escolher a moeda no botão de autorização. Confira o valor e a moeda antes de apertar. Só uma autorização pode ficar ativa, e a outra moeda continua em modo de avisos. Uma autorização em Coins nunca permite gastar Gemas. A primeira tentativa consome a autorização, mesmo se o pedido falhar. Confira o resultado em **RMT → Histórico de compras**. O sniper continua em **Só avisos**.
 - **Cancelar compra e só avisar** revoga a autorização. **Desligar sniper** interrompe também o monitoramento. Esc durante a conferência cancela a autorização. Uma ação já enviada ao jogo não é desfeita.
@@ -18,7 +20,7 @@ Abra **Guia → Radar de upgrades** para comparar os anúncios da última hora. 
 
 - **Farm** compara ofertas em Coins com os cinco Pokémon visíveis na equipe de caça e os filtros próprios do radar. Confira níveis, cobertura, poder PvE quando calculável e saldo depois da troca.
 - **PvP** usa a formação salva no sniper e avalia as cinco vagas. Ative os avisos para habilitar esta análise. Se o time mudou, releia a equipe no sniper. As leituras mais recentes aparecem antes das marcadas como **Somente histórico**.
-- **Revisar** destaca um subconjunto dos descartes. A troca deve aumentar o poder do time em pelo menos 3% ou o da vaga em 20%, mantendo ao menos 35 das 36 coberturas de ataque e defesa. Continuam valendo o teto por moeda, o saldo, o nível, a ficha verificável e a restrição de espécie repetida. Essas propostas ficam fora da fila e não consomem autorizações.
+- **Revisar** destaca um subconjunto dos descartes. Entram trocas com ganho de 3% no time ou 20% na vaga, com ao menos 35 das 36 coberturas de ataque e defesa. Para ganhos acima de 40% na vaga, o painel também mostra trocas com mais perdas de cobertura. Continuam valendo o teto por moeda, o saldo, o nível, a ficha verificável e a restrição de espécie repetida. Essas propostas ficam fora da fila e não consomem autorizações.
 - **Descartes** explica por que uma troca com ganho de poder ficou de fora. Por exemplo, trocar um atacante pode aumentar o poder em 16% e reduzir a cobertura para 17/18. Expanda o cartão para conferir as outras vagas. Também aparecem fichas sem estimativa que cabem no saldo e atingem o nível da menor vaga. Os motivos são recalculados com os filtros atuais. O histórico do sniper registra as tentativas efetivas.
 
 Uma venda posterior com os mesmos atributos, seis IVs, preço e moeda oculta a oferta até uma nova leitura. A disponibilidade precisa ser conferida no jogo.
@@ -65,9 +67,9 @@ Com as duas moedas em avisos, a sequência normal é Coins, Gemas e uma tarefa d
 
 ## Revisão de 24 horas
 
-**Buscar no catálogo local** lê em lotes os registros de 1 a 24 horas, sem consultar o jogo. A quantidade disponível depende da coleta e da retenção do catálogo. O Guia mantém até seis candidatos por moeda, descarta vendas posteriores compatíveis e prioriza as melhorias da mesma espécie. A última hora continua em **Radar de upgrades**.
+**Buscar no catálogo local** lê em lotes os registros de 1 a 24 horas, sem consultar o jogo. A quantidade disponível depende da coleta e da retenção do catálogo. O Guia mantém até seis candidatos por moeda, descarta vendas posteriores compatíveis e prioriza os destaques na vaga e as melhorias da mesma espécie. A última hora continua em **Radar de upgrades**.
 
-Para o aviso por vaga, o Pokémon da mesma espécie precisa melhorar o poder da vaga em pelo menos 20% ou o poder do time em 3%. Exigimos ataque e defesa 18/18, alcance preservado, saldo, nível e limites da moeda. Esse aviso aparece mesmo com uma tentativa autorizada. As regras da fila automática seguem independentes e a observação expira em dois minutos.
+Para o aviso adicional de mesma espécie, o Pokémon precisa melhorar o poder da vaga em pelo menos 20% ou o poder do time em 3%. Exigimos ataque e defesa 18/18, alcance preservado, saldo, nível e limites da moeda. Esse aviso aparece mesmo com uma tentativa autorizada. As regras da fila automática seguem independentes e a observação expira em dois minutos.
 
 **Reconfirmar no RMT** pesquisa a espécie em uma janela livre do jogo e compara anúncio, preço, moeda, atributos visíveis e poder PvP. Uma consulta manual por vez, com pelo menos sete segundos entre inícios. Uma busca sem confirmação pode indicar outra página ou mudança de preço. O resultado mostra a hora da conferência e não renova o prazo para comprar. Uma intervenção manual interrompe a conferência e pode exigir a restauração dos filtros pelo jogador.
 
@@ -82,3 +84,15 @@ Após uma confirmação enviada pelo PvP ou pela Feira real, o Guia verifica por
 Abra **Guia → Sniper de upgrades PvP → Histórico de oportunidades**. A Rotom guarda as últimas 20 oportunidades detectadas com a compra autorizada por treinador. Cada registro mostra a origem, a hora de detecção, a espécie, o anúncio, a vaga simulada, o preço, a moeda e o desfecho. Uma ficha divergente, a troca de equipe, uma intervenção manual ou uma indisponibilidade podem impedir a tentativa. Um anúncio que nunca chegou à extensão fica fora do histórico.
 
 As durações locais separam a espera, a releitura do PvP, a busca, a ficha, a liberação, a gravação da autorização e a confirmação. A consulta e a análise aparecem quando o coletor fornece esses horários. A reação mede da detecção do botão habilitado ao clique. **Enviada** indica que a Rotom acionou a confirmação. Verifique o resultado do servidor em **RMT → Histórico de compras**. Nenhuma entrada do histórico pode iniciar uma nova compra.
+
+## Sniper de revenda
+
+Em **Guia → Início → Mercado → Sniper de revenda**, selecione **Ativar avisos de revenda**. A preferência começa desligada e é salva por treinador. Esse monitor pode funcionar com o sniper de upgrades desligado. Usa a coleta e o histórico públicos da Feira e respeita a pausa do radar. Não abre o RMT, não faz pedidos e não usa a carteira da Feira real.
+
+O monitor avalia páginas automáticas de Pokémon vistas há menos de dois minutos, inclusive em retenção. A entrada deve ficar acima de 1 milhão e até 200 milhões de Coins, dentro do saldo e do nível do treinador. Exige ficha completa e seis IVs válidos. Ignora anúncios próprios, leilões e registros com venda posterior compatível.
+
+- **Alerta** exige confiança média ou alta, ao menos duas vendas comparáveis em 24 horas e margem líquida estimada de 15% ou mais sobre o preço de entrada. O botão do Guia destaca a oportunidade. A tela guarda os últimos 30 alertas por treinador e elimina repetições do mesmo anúncio e preço.
+- **Em estudo** reúne projeções com liquidez ou confiança menor. Para três ou quatro vendas consistentes em minutos distintos, a referência é a menor venda. Essas projeções não geram alerta.
+- **Preço de saída** usa o primeiro quartil ponderado de vendas comparáveis em 14 dias, limitado a 1 Coin abaixo do concorrente comparável mais barato visto nas últimas duas horas. O lucro estimado desconta a compra, a comissão de 15% e 100.000 Coins pelo primeiro dia de pensão. Desconte outros 100.000 Coins para cada dia adicional.
+
+Confira a disponibilidade e os atributos no jogo. O cálculo não garante que alguém compre pelo preço projetado. Um aviso salvo não comprova compra nem venda.
