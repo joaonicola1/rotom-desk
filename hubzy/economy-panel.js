@@ -2,7 +2,7 @@
 globalThis.RotomEconomyPanel=(()=>{
   const E=RotomEconomy,M=RotomBook,A=RotomAccount,D=RotomBuyDOM,R=RotomStrategy;
   const trainer=()=>RotomSniperDOM.taken()?'':D.account();
-  function create({db,fmt,esc,time,readMarket,badge,collector,go}){
+  function create({db,fmt,esc,time,readMarket,badge,collector,go,deals}){
     let current='',alert='',tip='',root,mode='Gemas',session=0,busy=false;
     const money=(n,c)=>n==null?'—':fmt(n)+' '+c;
     const small=s=>`<small>${esc(s)}</small>`;
@@ -34,7 +34,10 @@ globalThis.RotomEconomyPanel=(()=>{
       current=nick;alert=newAlert;
       tip=wallets.Gemas.open.length+' em estoque · '+money(wallets.Gemas.profit,'Gemas')+' de lucro virtual';
       badge();
-      if(background)return;
+      if(background){
+        await deals?.monitor(nick,groups,now);
+        return;
+      }
       const view=R.report(data,nick,now,range),account=A.report(data,nick,now);
       const ledger=E.basis(book,data[ck]);
       return {view,data,book,ledger,groups,listings,wallets,account,offers,sales,latest,now};

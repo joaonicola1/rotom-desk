@@ -322,7 +322,12 @@ const fixture=`<!doctype html><meta charset="utf-8">
   await until('ui("cl-list").textContent.includes("Plano escolhido por você")');
   await run('ui("close").click()');
   const warnings=[];
-  page.on('dialog',async d=>{warnings.push(d.message());await d.dismiss();});
+  let allowPick=false;
+  page.on('dialog',async d=>{
+    warnings.push(d.message());
+    if(allowPick&&/Continuar a seleção/.test(d.message()))await d.accept();
+    else await d.dismiss();
+  });
   await page.locator('.move').first().click({timeout:3000});
   assert.equal(await page.evaluate(()=>window.picks),0);
   assert.match(warnings[0],/Reserva[\s\S]*Depot/);
@@ -333,10 +338,23 @@ const fixture=`<!doctype html><meta charset="utf-8">
     document.querySelector('#pick').onclick=()=>window.picks++;
     document.querySelector('#inspect').onclick=()=>window.inspected=true;
   });
+  await run('chrome.storage.local.set({[RotomJournal.key("Caixa","log")]:[{code:"99",type:"Compra",level:110,name:"Barboach",currency:"Coins",gross:20000000}]})');
   await page.locator('#pick').click({timeout:3000});
   await page.locator('#inspect').click({timeout:3000});
   assert.equal(warnings.length,2);assert.match(warnings[1],/RMT/);
   assert.ok(await page.evaluate(()=>window.inspected&&window.picks===0));
+  allowPick=true;
+  await page.locator('#pick').click({timeout:3000});
+  assert.equal(await page.evaluate(()=>window.picks),1);
+  await page.evaluate(()=>{
+    document.querySelector('.cm-folha').innerHTML='Novo anúncio · Barboach Nv 110 · Preço por unidade mínimo 2 Coins/un.'+
+      '<input type="number" value="15000000"><button id="publish">Publicar anúncio</button>';
+    document.querySelector('#publish').onclick=()=>window.picks++;
+  });
+  await page.waitForTimeout(350);
+  await page.locator('#publish').click({timeout:3000});
+  assert.match(warnings.at(-1),/Risco de venda barata[\s\S]*Equilíbrio 23.647.059 Coins/);
+  assert.equal(await page.evaluate(()=>window.picks),1);
   await until('chrome.storage.local.get("'+bookKey+'").then(v=>v["'+bookKey+'"]?.collection?.partial===true)');
   assert.equal(await run('chrome.storage.local.get("'+bookKey+'").then(v=>v["'+bookKey+'"].collection.rows.length)'),2);
   await page.evaluate(()=>{document.querySelector('#tr-nick').textContent='Nova';});

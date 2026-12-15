@@ -33,7 +33,7 @@ globalThis.RotomCollectionPanel=(()=>{
     #collection .cl-empty{padding:10px;background:#382430;border-radius:7px;margin-top:7px}
     #collection button:focus-visible,#collection summary:focus-visible{outline:2px solid #ffdd89}
   `;
-  function create({db,dex,esc,fmt,time}){
+  function create({db,dex,esc,fmt,time,deals}){
     let owner='',seq=0,root,expiry,model={rows:[],reasons:[]},inventory={},error='',saving=false;
     const $=id=>root?.querySelector('#cl-'+id);
     const live=()=>root?.isConnected&&owner&&owner===R.trainer();
@@ -65,7 +65,7 @@ globalThis.RotomCollectionPanel=(()=>{
       }catch{if(gen===seq&&live())$('status').textContent='Leitura indisponível. Tente atualizar.';}
     }
     const tick=R.observe({db,dex,changed:load});
-    R.guard(nick=>nick&&nick===owner&&(!model.expires||model.expires>Date.now())?model.rows:[]);
+    R.guard(nick=>nick&&nick===owner&&(!model.expires||model.expires>Date.now())?model.rows:[],deals);
     chrome.storage.onChanged.addListener((changes,area)=>{
       if(area!=='local'||!owner)return;
       if(C.dataKeys(owner).some(k=>Object.hasOwn(changes,k)))void load();

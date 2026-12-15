@@ -196,6 +196,14 @@ $('[data-modal=community]').onclick=()=>{
   await click('#sn-arm');
   await until(async()=>!!(await read())?.order);
   assert.deepEqual((await read()).slots,['3','4']);
+  const authorization=await read();
+  await run('__FeiraLabGlobalCollector.toggle(false)');
+  await until(()=>run('!ui("sn-recovery").hidden'));
+  await run('ui("sn-resume").click()');
+  assert.equal(await run('__FeiraLabGlobalCollector.status().enabled'),false);
+  await click('#sn-resume');
+  await until(()=>run('__FeiraLabGlobalCollector.status().enabled&&__FeiraLabGlobalCollector.status().history.enabled'));
+  assert.deepEqual(await read(),authorization);
   await page.reload();await open();
   await until(()=>run('!!RotomBuyer.snapshot().session?.locked&&RotomRadar.priority()'));
   await page.evaluate(()=>document.body.insertAdjacentHTML('beforeend','<div id="sessao-tomada"><button id="sessao-tomada-jogar">Jogar aqui</button></div>'));

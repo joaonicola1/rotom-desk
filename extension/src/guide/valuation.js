@@ -178,6 +178,6 @@ globalThis.RotomValuation=(()=>{
   function warn(price,report){
     return positive(price)&&!!report?.prices&&price<report.prices[0]&&price<report.prices[1]*.8;
   }
-  return {currencies,stats,features,withArchive,evaluate,proceeds,warn};
+  return {currencies,stats,features,distance,withArchive,evaluate,proceeds,warn};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.RotomValuation;

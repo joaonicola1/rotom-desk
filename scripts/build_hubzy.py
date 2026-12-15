@@ -9,7 +9,7 @@ root = Path(__file__).resolve().parents[1]
 subprocess.run([sys.executable, str(root / 'scripts/build_store.py')],check=True)
 manifest = json.loads((root/'extension/manifest.json').read_text(encoding='utf8'))
 base = manifest['version']
-version = '3.4.0'
+version = '3.5.0'
 manifest.update(version=version,description='Rotom Desk para Hubzy. Piloto de Top Catch e compras com saldo do jogo exigem ativação manual separada.')
 js = manifest['content_scripts'][-1]['js']
 cache = 'hubzy/market-cache.js'
@@ -27,7 +27,8 @@ farm = ['hubzy/farm-core.js', 'hubzy/farm-panel.js', 'hubzy/account-core.js', 'h
 competition = ['hubzy/competition-core.js', 'hubzy/competition-read.js', 'hubzy/competition-panel.js']
 collection = ['hubzy/collection-core.js', 'hubzy/collection-read.js', 'hubzy/collection-panel.js']
 strategy = ['hubzy/strategy-core.js', 'hubzy/strategy-panel.js']
-economy = ['hubzy/economy-core.js', 'hubzy/economy-panel.js', 'hubzy/fair-core.js', 'hubzy/fair.js']
+economy = ['hubzy/negotiation-core.js', 'hubzy/negotiation-journal.js', 'hubzy/negotiation-panel.js',
+           'hubzy/economy-core.js', 'hubzy/economy-panel.js', 'hubzy/fair-core.js', 'hubzy/fair.js']
 arena = ['hubzy/evolutions.js', 'hubzy/arena-core.js', 'hubzy/arena-panel.js']
 central = ['hubzy/central-panel.js']
 main = manifest['content_scripts'][0]['js']

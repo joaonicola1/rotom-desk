@@ -118,6 +118,13 @@ const fixture=`<!doctype html><meta charset="utf-8">
       if(['bolas','feira','pvp'].includes(key))continue;
       await run('ui("go-'+key+'").click()');
       await page.waitForTimeout(85);
+      if(key==='deals'){
+        await until('ui("dl-body")?.textContent.includes("sinais")');
+        for(const i of [1,2,3,0]){
+          await run('ui("dl-'+i+'").click()');
+          assert.ok(await run('ui("deals").scrollWidth<=ui("deals").clientWidth+1&&ui("dl-body").childElementCount>0'),key+' '+width+' '+i);
+        }
+      }
       if(key==='matches'){
         await until('ui("ar-body")?.querySelectorAll(".ar-member").length===5');
         assert.match(await run('ui("ar-body").textContent'),/55% do dano/);
