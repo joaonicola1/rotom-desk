@@ -91,7 +91,10 @@ module.exports=async({page,run,until,click,open,shot,calls,row})=>{
   await page.reload();await open();await setup();
   await until(()=>run('ui("fair-real").textContent.includes("4.000.000 Coins")'));
   await observe(mon);assert.deepEqual(await calls(),[]);
-  await observe(item);
+  await observe({...item,retainedUntil:Date.now()+2100});
+  await until(()=>run('ui("fr-live").textContent.includes("1 com margem na fila")'));
+  assert.equal((await read()).orders.length,1);
+  assert.deepEqual(await calls(),[]);
   await until(async()=>(await read())?.orders[1]?.status==='sent');
   assert.deepEqual(await calls(),['market','lot','item:7']);
   await until(()=>run('ui("fair-real").textContent.includes("3.930.000 Coins")'));

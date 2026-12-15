@@ -72,11 +72,34 @@ globalThis.RotomFair=(()=>{
   }
   function same(r,t){
     if(!r||!t||!['kind','listingId','currency','price','quantity','itemId','itemName'].every(k=>r[k]===t[k]))return false;
+    if((r.retainedUntil??null)!==(t.retainedUntil??null))return false;
     if(r.kind==='item')return true;
     const a=r.pokemon,b=t.pokemon;
     return !!a&&!!b&&['species','speciesId','level','power','ivTotal','quality','note','shiny','refinement',
       'aoeTm','zMove','tmElemental'].every(k=>a[k]===b[k])&&
       G.ivStats.every(k=>a.individualIVs?.[k]===b.individualIVs?.[k]);
+  }
+  // Only the target is projected past its hold. Competitors and historical
+  // sales stay at the real clock. The projection has no order or listing ID.
+  function preview(p,r,env){
+    const {groups,now}=env,release=r.retainedUntil;
+    if(!(release>now)||!eligible(p,r,{...env,now:release}))return null;
+    const k=M.group(r),pool=groups.get(k);
+    const rows=pool?.offers.filter(o=>o.listingId===r.listingId);
+    if(rows?.length!==1||!same(r,rows[0])||!eligible(p,rows[0],{...env,now:release}))return null;
+    const projected={...rows[0],retainedUntil:null};
+    const local=new Map([[k,{...pool,offers:pool.offers.map(o=>o===rows[0]?projected:o)}]]);
+    const hit=choose(p,[projected],{...env,groups:local});
+    if(hit)return {ready:true,name:hit.name,profit:hit.profit,release};
+    return {ready:false,reason:refusal(r,groups,now)};
+  }
+  function refusal(r,groups,now){
+    const pool=groups.get(M.group(r));
+    if(!pool||pool.sales.length<6)return 'confidence';
+    const report=M.compare({...r,name:G.label(r)},groups,now);
+    if(!report.prices||report.unknown||report.basic)return 'confidence';
+    if(report.countDay<2||report.volumeDay<r.quantity)return 'liquidity';
+    return ['média','alta'].includes(report.confidence)?'other':'confidence';
   }
   // Reserve before interacting with the final confirmation. A crash here
   // must leave the wallet closed even if no receipt ever arrives.
@@ -96,6 +119,6 @@ globalThis.RotomFair=(()=>{
     if(!available(next,next.nick))next.enabled=false;
     return next;
   }
-  return {key,initial,available,eligible,choose,same,debit,finish,presets,margin};
+  return {key,initial,available,eligible,choose,same,preview,refusal,debit,finish,presets,margin};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.RotomFair;

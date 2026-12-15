@@ -63,3 +63,20 @@ test('debit survives interrupted confirmation, cannot replay, never reinvests or
   const once=F.initial('Teste',0,'pokemon','one',now-5000);
   assert.equal(F.finish(F.debit(once,'one',s,env),true).enabled,false);
 });
+
+test('preparation excludes future competitors, never debits, and requires the same live release and price',()=>{
+  const held={...mon,retainedUntil:now+20000};
+  const ctx={...env,groups:M.index([held,{...held,listingId:'182',price:1}],sales(mon,2000000),null,now)};
+  const before=JSON.stringify(held),plan=F.preview(p,held,ctx);
+  assert.equal(plan.profit,600000);
+  assert.equal(JSON.stringify(held),before);
+  assert.equal(F.debit(p,p.token,plan,env),null);
+  assert.equal(F.choose(p,[held],ctx),null);
+  assert.equal(F.preview(p,{...held,retainedUntil:now+30000},ctx),null);
+  assert.equal(F.preview(p,{...held,price:900000},ctx),null);
+  assert.equal(F.preview(p,{...held,retainedUntil:now+120000},ctx),null);
+  assert.equal(F.preview(p,held,{...ctx,groups:M.index([held],[],null,now)}).reason,'confidence');
+  assert.equal(F.preview(p,held,{...ctx,groups:M.index([held],sales(mon,2000000).map(x=>({...x,at:x.at-90000000})),null,now)}).reason,'liquidity');
+  assert.equal(F.choose(p,[held],{...ctx,now:now+20000}),null);
+  assert.equal(F.choose(p,[held],{...ctx,now:now+20000,groups:M.index([held],sales(mon,2000000),null,now)}).cost,mon.price);
+});

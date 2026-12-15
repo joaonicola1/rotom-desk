@@ -9,7 +9,16 @@ globalThis.RotomFairPanel=(()=>{
   function create({db,readMarket,find,collector,badge,paused,go,esc,time}){
     let nick='',state,epoch=0,loading=false,working=false,stopping=false,offline=false,closed=false;
     let view,notice='',last=0,checked=0,attempting='',error=false;
-    const queue=new Map(),tried=new Set();
+    const queue=new Map(),tried=new Set(),plans=new Map(),occupied=new Set();
+    const stats={cap:0,liquidity:0,confidence:0,busy:0,other:0,prepared:0};
+    let prepMs=0,wakeTimer;
+    function schedule(){
+      clearTimeout(wakeTimer);
+      const now=Date.now(),next=Math.min(...[...queue.values()].map(r=>r.retainedUntil).filter(t=>t>now));
+      if(Number.isFinite(next))wakeTimer=setTimeout(()=>{void process();schedule();},next-now);
+    }
+    function drop(id){queue.delete(id);plans.delete(id);occupied.delete(id);}
+    function clear(){clearTimeout(wakeTimer);queue.clear();plans.clear();occupied.clear();}
     const account=()=>B.account();
     const locked=(n,fn)=>navigator.locks.request(F.key(n),fn);
     const read=async n=>(await db.get(F.key(n)))[F.key(n)];
@@ -30,7 +39,7 @@ globalThis.RotomFairPanel=(()=>{
       nick===account()&&state?.orders?.length?'Teste encerrado · confira os pedidos':'Desligada · compras em Coins';
     const update=()=>{badge();view?.refresh();};
     function reset(){
-      queue.clear();tried.clear();last=checked=0;notice='';attempting='';error=false;
+      clear();tried.clear();for(const k in stats)stats[k]=0;prepMs=last=checked=0;notice='';attempting='';error=false;
     }
     async function sync(){
       const n=account(),g=++epoch;
@@ -45,7 +54,7 @@ globalThis.RotomFairPanel=(()=>{
     async function change(n,expected,proposal){
       if(!n||account()!==n||n!==nick||!navigator.locks||loading||stopping)return;
       const g=++epoch;
-      stopping=true;queue.clear();update();
+      stopping=true;clear();update();
       try{
         await locked(n,async()=>{
           const old=await read(n);
@@ -68,41 +77,82 @@ globalThis.RotomFairPanel=(()=>{
     // stock, manually opened RMT screens or a virtual wallet's history.
     function observe(rows,timing){
       if(!active()||timing?.manual||timing?.currency!=='Coins'||!Array.isArray(rows)||status())return;
-      const now=Date.now(),e=env();
+      const now=Date.now(),e=env(),held=[];
       last=now;
       for(const row of rows){
         if(!row||row.currency!=='Coins')continue;
         const r={...row,lastSeenAt:now};
-        queue.delete(r.listingId);
-        if(state.kind==='all'||r.kind===state.kind)checked++;
+        drop(r.listingId);
+        if(state.kind!=='all'&&r.kind!==state.kind||tried.has(r.listingId))continue;
+        checked++;
+        if(r.price*r.quantity>state.cap){stats.cap++;continue;}
         const wake=Math.max(now,r.retainedUntil||0);
-        if(!tried.has(r.listingId)&&F.eligible(state,r,{...e,now:wake}))queue.set(r.listingId,r);
+        if(!F.eligible(state,r,{...e,now:wake}))continue;
+        if(queue.size>=48){stats.busy++;continue;}
+        queue.set(r.listingId,r);
+        if(wake>now)held.push(r);
       }
       view?.refresh();
       void process();
+      if(held.length){schedule();void prepare(held);}
+    }
+    async function prices(n){
+      const [[offers,sales],data]=await Promise.all([readMarket(),db.get(M.key(n))]);
+      return M.index(offers,sales,data[M.key(n)],Date.now());
+    }
+    async function prepare(rows){
+      const n=nick,g=epoch,start=performance.now();
+      try{
+        const groups=await prices(n);
+        if(!active()||g!==epoch||state.nick!==n||status())return;
+        const context={...env(),groups};
+        for(const r of rows){
+          if(queue.get(r.listingId)!==r)continue;
+          const plan=F.preview(state,r,context);
+          if(!plan)continue;
+          plans.set(r.listingId,plan);stats.prepared++;
+        }
+        prepMs=Math.round(performance.now()-start);
+        view?.refresh();
+      }catch{} // The release pass must still read and reprice independently.
     }
     async function process(){
-      if(working||!active()||!queue.size||status()||!D.free())return;
-      const now=Date.now(),batch=[];
+      if(!active()||!queue.size||status())return;
+      const now=Date.now(),batch=[],blocked=working||!D.free()||RotomBuyer.priority(nick);
       for(const [id,r] of queue){
-        if(now-r.lastSeenAt>=120000){queue.delete(id);continue;}
+        if(now-r.lastSeenAt>=120000){drop(id);continue;}
         if(r.retainedUntil>now)continue;
-        batch.push(r);queue.delete(id);
+        if(blocked){
+          if(!occupied.has(id)){occupied.add(id);stats.busy++;}
+          continue;
+        }
+        batch.push(r);
       }
+      batch.sort((a,b)=>(plans.get(b.listingId)?.profit||0)-(plans.get(a.listingId)?.profit||0));
       if(!batch.length)return;
       const n=nick,g=epoch,grant=state;
       const current=()=>g===epoch&&n===account()&&!closed&&!stopping&&!error&&!status();
       working=true;
       try{
-        const [[offers,sales],data]=await Promise.all([readMarket(),db.get(M.key(n))]);
-        if(!current()||!active()||!D.free())return;
-        const groups=M.index(offers,sales,data[M.key(n)],Date.now());
-        const h=F.choose(grant,batch,{...env(),groups});
-        if(!h)return;
+        const groups=await prices(n);
+        if(!current()||!active()||!D.free()||RotomBuyer.priority(n))return;
+        const live=batch.filter(r=>queue.get(r.listingId)===r);
+        const ready=live.filter(r=>plans.get(r.listingId)?.ready);
+        const context={...env(),groups};
+        const h=(ready.length&&F.choose(grant,ready,context))||
+          F.choose(grant,live.filter(r=>!plans.get(r.listingId)?.ready),context);
+        if(!h){
+          for(const r of live){
+            stats[F.refusal(r,groups,Date.now())]++;
+            drop(r.listingId);
+          }
+          return;
+        }
+        drop(h.listingId);
         const record='feira-lab:global:v1:listing:'+h.listingId;
-        const valid=()=>current()&&F.eligible(grant,h,env());
+        const valid=()=>current()&&!RotomBuyer.priority(n)&&F.eligible(grant,h,env());
         await RotomBuyer.exclusive(n,async safe=>{
-          if(!safe()||!valid()||!D.free())return;
+          if(!safe()||!valid()||!D.free()){stats.busy++;return;}
           const op=D.operation(()=>safe()&&current());
           attempting=h.name;tried.add(h.listingId);notice='Conferindo '+h.name+' no RMT…';update();
           try{
@@ -229,7 +279,10 @@ globalThis.RotomFairPanel=(()=>{
         if($('msg'))$('msg').textContent=error?'Autorização indisponível. Verifique o armazenamento.':
           state?.pending?'Ordem interrompida. Compras bloqueadas. Confira o histórico do jogo.':notice;
         if($('live'))$('live').innerHTML=small(status()||(attempting?'Conferindo '+attempting:
-          checked?checked+' ofertas lidas · '+time(last):'Aguardando novas ofertas em Coins.'));
+          checked?checked+' ofertas lidas · '+time(last):'Aguardando novas ofertas em Coins.'))+
+          small(stats.prepared+' pré-avaliações · '+prepMs+' ms na última · '+[...plans.values()].filter(p=>p.ready).length+' com margem na fila')+
+          small('Triagem da sessão · acima do lote '+stats.cap+' · pouca liquidez '+stats.liquidity+
+            ' · baixa confiança '+stats.confidence+' · outros filtros '+stats.other+' · fila ocupada '+stats.busy);
       }
       view={refresh};refresh();
     }
@@ -237,7 +290,7 @@ globalThis.RotomFairPanel=(()=>{
       if(area!=='local'||!nick||working||stopping||loading)return;
       if(changes[F.key(nick)])void sync();
     });
-    window.addEventListener('pagehide',()=>{closed=true;queue.clear();epoch++;});
+    window.addEventListener('pagehide',()=>{closed=true;clear();epoch++;});
     window.addEventListener('pageshow',()=>{if(closed){closed=false;void sync();}});
     window.addEventListener('feira-lab:bridge-status',e=>{
       try{
@@ -245,7 +298,7 @@ globalThis.RotomFairPanel=(()=>{
         if(['connecting','disconnected','error'].includes(s))offline=true;
         if(s==='ready')offline=false;
       }catch{offline=true;}
-      if(offline)queue.clear();
+      if(offline)clear();
     });
     window.addEventListener('keydown',e=>{
       if(e.isTrusted&&e.key==='Escape'&&attempting&&state?.enabled)void change(nick,state.token,null);
@@ -253,7 +306,7 @@ globalThis.RotomFairPanel=(()=>{
     setInterval(()=>{
       if(closed)return;
       if(nick!==account()){void sync();return;}
-      if(!active()||status())queue.clear();else void process();
+      if(!active()||status())clear();else void process();
       view?.refresh();
     },1000);
     void sync();

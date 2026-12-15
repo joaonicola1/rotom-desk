@@ -327,7 +327,7 @@ globalThis.RotomBuyer=(()=>{
         lock=>lock&&safe()?work(safe):undefined);
     }finally{reserved=false;}
   }
-  return {arm,stop,exclusive,preference,prioritize(check){priority=check;},
+  return {arm,stop,exclusive,preference,priority:account=>priority(account),prioritize(check){priority=check;},
     snapshot:()=>({session,last}),bind(draw,update){render=draw;progress=update;},
     onStatus(fn){badge=fn;}};
 })();
