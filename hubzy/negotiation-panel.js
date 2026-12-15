@@ -192,6 +192,7 @@ globalThis.RotomDealsPanel=(()=>{
           ${btn('save','Registrar no diário')}</details>`+
           cards.map(c=>card('#'+c.code+' · '+label(c.last),c.events.map(x=>small(x.type+' · '+label(x)+' · '+cash(x.gross,x.currency))+
             (x.delta?delta(x.delta):'')).join('')+(c.buy&&!c.sold?small('Equilíbrio em '+D.units.map(u=>cash(D.equilibrium(c.buy,u,report.fx,c.extra),u)).join(' ou ')):''))).join('')+
+          small(proof.status())+
           `<details><summary>Recibos de compra · ${state.receipts.length}</summary>
           ${small('Abra uma ficha no Histórico de compras do RMT. Ao anunciar, veja a ficha na seleção para conferir o código.')}
           ${state.receipts.map(r=>small('#'+r.code+' · '+label(r)+' · '+cash(r.gross,r.currency)+' · '+time(r.at))).join('')}</details>`+

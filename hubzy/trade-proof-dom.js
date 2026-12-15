@@ -13,7 +13,18 @@ globalThis.RotomProofDOM=(()=>{
       saved?.owner===trainer()&&saved.label===text(button)&&Date.now()-saved.at<120000?saved.code:null].filter(P.id);
     return new Set(candidates).size===1?candidates[0]:null;
   }
-  function purchase(target,sheet){
+  // Inline badges can have no whitespace between them in innerText.
+  // Rebuild only the visible fields of this one receipt, never the table.
+  function fields(el){
+    const words=[];
+    function visit(node){
+      if(node.nodeType===Node.TEXT_NODE)words.push(node.textContent.trim());
+      else if(node instanceof HTMLElement&&visible(node))node.childNodes.forEach(visit);
+    }
+    visit(el);
+    return words.filter(Boolean).join(' ');
+  }
+  function purchase(target,sheet,report){
     for(let el=target;el&&el!==sheet;el=el.parentElement){
       if(!visible(el))continue;
       const s=text(el);
@@ -22,8 +33,11 @@ globalThis.RotomProofDOM=(()=>{
       const ifCoins=el.querySelector('img.ouro,.mk-moeda,[data-moeda="gold"]');
       const ifGems=el.querySelector('img.gema,.orb,[data-moeda="orb"]');
       if(ifCoins&&ifGems)return null;
-      const currency=ifGems?'Gemas':ifCoins?'Coins':__FeiraLabOfferParser.currencyOf(price||el);
-      const row=P.purchase(s,currency,Date.now());
+      let currency=ifGems?'Gemas':ifCoins?'Coins':__FeiraLabOfferParser.currencyOf(price||el);
+      if(currency==='Unknown')currency=__FeiraLabOfferParser.currencyOf(el);
+      if(!/\d\d\/\d\d\/\d{4}/.test(s))continue;
+      const row=P.purchase(s,currency,Date.now())||P.purchase(fields(el),currency,Date.now());
+      report(currency==='Unknown'?'Moeda não identificada.':'Data, nível ou valor não reconhecido.');
       if(row)return {...row,listingId:P.id(el.dataset.anuncio)?el.dataset.anuncio:null};
     }
     return null;
@@ -71,17 +85,22 @@ globalThis.RotomProofDOM=(()=>{
       if(changes[P.key(owner)])render(owner,changes[P.key(owner)].newValue);
     });
     // Never attach a receipt to a different click, stale modal or trainer.
-    let generation=0;
+    let generation=0,feedback;
+    const status=()=>feedback?.owner===trainer()?feedback.message:'';
+    const report=message=>{feedback={owner:trainer(),message};};
     window.addEventListener('click',event=>{
       if(!event.isTrusted||!(event.target instanceof Element))return;
       const key=++generation,target=event.target,owner=trainer();
-      const sheet=target.closest('.cm-folha,#modal-corpo');
+      const sheet=target.closest('.cm-folha,[role=dialog],#modal-corpo');
       if(!sheet||!owner||!visible(sheet)||visible(D.one('#ficha')))return;
       const heading=normal(text(sheet).slice(0,150));
       const history=heading.includes('historico de compras');
       const picker=heading.includes('qual pokemon?');
       if(!history&&!picker)return;
-      const entry=history?purchase(target,sheet):null;
+      if(history&&target.closest('button')&&!/Nv\.?\s*\d/i.test(text(target.closest('button'))))return;
+      if(history)report('Linha de compra não reconhecida.');
+      const entry=history?purchase(target,sheet,report):null;
+      if(entry)report('Aguardando o código individual da ficha.');
       const button=target.closest('button,[role=button]');
       if(!entry&&(!picker||!button||!/ver ficha/i.test(button.title+' '+button.getAttribute('aria-label'))))return;
       let choice;
@@ -93,13 +112,19 @@ globalThis.RotomProofDOM=(()=>{
       function inspect(){
         if(key!==generation||owner!==trainer()||document.hidden||Date.now()>end)return;
         const ficha=D.one('#ficha');
-        const code=visible(ficha)&&P.code(text(ficha));
+        const code=visible(ficha)&&(P.code(text(ficha))||P.code(fields(ficha)));
         if(!code){setTimeout(inspect,100);return;}
         const name=normal(D.text('.fi-nome',ficha));
         const level=Number(D.text('.fi-nivel-chip',ficha).match(/Nv\.?\s*([\d.]+)/i)?.[1]?.replaceAll('.',''));
+        if(entry&&(!name||name!==normal(entry.name)||entry.level!==level)){
+          report('Espécie ou nível da ficha não confere com o recibo.');return;
+        }
         if(!name||!level)return;
-        if(entry&&name===normal(entry.name)&&entry.level===level)
-          write(owner,b=>P.record(b,{...entry,code}));
+        if(entry)write(owner,b=>{
+          const next=P.record(b,{...entry,code});
+          report('Recibo conferido · #'+code);
+          return next;
+        });
         if(choice?.isConnected&&normal(text(choice)).includes(name)&&
           Number(text(choice).match(/Nv\.?\s*([\d.]+)/i)?.[1]?.replaceAll('.',''))===level)
           linked.set(choice,{owner,label:text(choice),code,at:Date.now()});
@@ -137,7 +162,7 @@ globalThis.RotomProofDOM=(()=>{
       setTimeout(check,0);
     }
     // An optional status display must never interrupt the debit or its final write.
-    return {mount,sent(...args){
+    return {mount,status,sent(...args){
       try{sent(...args);}catch{render(args[2],null,true);}
     }};
   }
