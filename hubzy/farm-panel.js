@@ -95,7 +95,7 @@ globalThis.RotomFarmPanel=(()=>{
       $('money').textContent=fmt(r.gold)+' Coins brutos − '+fmt(r.cost)+' de consumo'+
         (r.unknown?' · '+fmt(r.unknown)+' usos sem preço. Líquido indisponível.':' = '+fmt(r.gold-r.cost)+' líquidos');
       $('used').textContent=[amount(r.bola,'bola'),amount(r.cura,'poção','poções'),amount(r.revive,'revive')].join(' · ');
-      $('loot').textContent=amount(r.caught,'captura')+' · '+fmt(r.shiny)+' shiny · '+amount(r.drops.reduce((a,b)=>a+b.qty,0),'drop');
+      $('loot').textContent=amount(r.caught,'captura')+' · '+amount(r.shiny,'shiny capturado','shinies capturados')+' · '+amount(r.drops.reduce((a,b)=>a+b.qty,0),'drop');
       $('stored').textContent=amount(r.auto,'venda automática','vendas automáticas')+' · '+amount(r.kept.length,'ficha')+' para avaliar';
       $('prices').hidden=!r.drops.length&&!r.kept.length;$('prices').disabled=reading;
       $('prices').textContent=reading?'Consultando…':sales?'Atualizar revenda':'Estimar revenda';
