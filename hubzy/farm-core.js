@@ -62,13 +62,17 @@ globalThis.RotomFarm=(()=>{
     if(!same)rows.unshift(row);
     return rows.slice(0,360);
   }
-  function track(onInterval){
+  function track(onInterval,onKill){
     let prev=null,pending=zero();
     function stop(){prev=null;pending=zero();}
     function read(book,r,nick,now){
       if(!valid(r)||!nick||r.nick!==nick||book.paused||!safe(r.at)||r.at>now||now-r.at>10000||!r.fact){stop();return false;}
       const f=r.fact;
       if(prev&&(prev.nick!==r.nick||tag(prev)!==tag(r)||r.at<prev.at||r.at-prev.at>90000))stop();
+      if(f.type==='kill'){
+        if(![f.xp,f.mon,f.gold].every(safe)||!Array.isArray(f.drops)){stop();return false;}
+        onKill?.(r);
+      }
       if(!prev){if(f.type==='kill')prev=r;return false;}
       if(f.type==='use'&&['bola','cura','revive'].includes(f.kind)){
         pending[f.kind]++;
@@ -82,7 +86,6 @@ globalThis.RotomFarm=(()=>{
           if(p&&pending.kept.length<24)pending.kept.push(p);
         }
       }else if(f.type==='kill'){
-        if(![f.xp,f.mon,f.gold].every(safe)||!Array.isArray(f.drops)){stop();return false;}
         pending.kills++;pending.xp+=f.xp;pending.mon+=f.mon;pending.gold+=f.gold;
         for(const d of f.drops)if(line(d?.name)&&safe(d.qty)&&d.qty>0)pending.drops.push({name:d.name,qty:d.qty});
         pending.ms=r.at-prev.at;
