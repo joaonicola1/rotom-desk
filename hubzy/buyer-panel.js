@@ -363,5 +363,6 @@ globalThis.RotomBuyerPanel=(()=>{
     B.bind(draw,progress);
     if(!active()&&seed)setup(seed);else draw();
   }
-  return {mount,active,label,onStatus:B.onStatus,changed:()=>changed()};
+  const highlight=()=>B.snapshot().session?.queued?'Reposição em fila':'';
+  return {mount,active,label,highlight,onStatus:B.onStatus,changed:()=>changed()};
 })();

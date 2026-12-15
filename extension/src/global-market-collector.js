@@ -96,10 +96,73 @@
     history.seq = Math.min(0, Number(history.seq) || 0) - 1;
     return { kind: 'history-page', type, currency, page, seq: history.seq, recheck, cursorBefore, resumeTask };
   }
+  // Only Hubzy's public, indexed cache is disposable. Never clear storage or
+  // touch account books, pending receipts, user preferences or authorizations.
+  async function roomFor(bytes, batch) {
+    const used = await bytesInUse();
+    if (!cache || used + bytes < MAX_BYTES - 1048576 || bytes > MAX_BYTES) return used;
+    const oldest = [], cutoff = Date.now() - globalThis.RotomMarketCache.windowMs;
+    const species = new Map();
+    for (let i = 0; i < index.ids.length; i += 500) {
+      const keys = index.ids.slice(i,i+500).map(id => RECORD_PREFIX + id);
+      const got = await get(keys);
+      for (const key of keys) {
+        const row = got[key], seen = Number(row?.lastSeenAt) || 0;
+        const name = row?.pokemon?.species || row?.species || (row?.pokemon?.speciesId ? '#' + row.pokemon.speciesId : '');
+        if (name) species.set(name,(species.get(name)||0)+1);
+        if (!batch[key] && seen < cutoff) oldest.push({key,seen,name,size:row ? JSON.stringify(row).length + key.length : 0});
+      }
+    }
+    let target = used + bytes - 42*1048576;
+    const removeIds = new Set();
+    for (const row of oldest.sort((a,b)=>a.seen-b.seen)) {
+      if (target <= 0) break;
+      removeIds.add(row.key.slice(RECORD_PREFIX.length));
+      if (row.name) species.set(row.name,species.get(row.name)-1);
+      target -= row.size;
+    }
+    if (removeIds.size) {
+      const keys = [...removeIds].map(id => RECORD_PREFIX + id);
+      for (let i = 0; i < keys.length; i += 500) await remove(keys.slice(i,i+500));
+      index.ids = index.ids.filter(id => !removeIds.has(String(id)));
+      for (const id of removeIds) { idsSet.delete(id); cache.put(id,null,Date.now()); }
+      index.species = Object.fromEntries([...species].filter(([,n])=>n).map(([name])=>[name,true]));
+      stats.ids = index.ids.length; stats.species = Object.keys(index.species).length;
+      await saveIndex();
+      return bytesInUse();
+    }
+    return used;
+  }
+  async function rotateSales() {
+    const rows = [];
+    for (let i=0;i<history.ids.length;i+=500) {
+      const ids=history.ids.slice(i,i+500), got=await get(ids.map(id=>HISTORY_RECORD_PREFIX+id));
+      for (const id of ids) {
+        const row=got[HISTORY_RECORD_PREFIX+id];
+        if (row) rows.push({id, at:Number(row.at)||0, kind:row.kind, bytes:new Blob([JSON.stringify(row)]).size});
+      }
+    }
+    let bytes=0,items=0,cutoff=history.cutoff||0;
+    const keep=new Set(), expired=[];
+    for (const row of rows.sort((a,b)=>b.at-a.at)) {
+      if (keep.size>=18000 || bytes+row.bytes>HISTORY_MAX_BYTES*0.85 || expired.length) {
+        expired.push(HISTORY_RECORD_PREFIX+row.id); cutoff=Math.max(cutoff,row.at);
+      } else {
+        keep.add(row.id); bytes+=row.bytes; if(row.kind==='item')items++;
+      }
+    }
+    if (expired.length) await remove(expired);
+    cache.invalidate();
+    Object.assign(history,{ids:history.ids.filter(id=>keep.has(id)),bytes,cutoff,itemCount:items,pokemonCount:keep.size-items});
+    await set({[HISTORY_INDEX_KEY]:history});
+  }
   async function storeSales(data) {
+    if (cache && (history.ids.length+(data.rows?.length||0)>HISTORY_MAX ||
+      history.bytes+new Blob([JSON.stringify(data.rows||[])]).size+65536>HISTORY_MAX_BYTES)) await rotateSales();
     const now = Date.now(), batch = {}, added = [], next = { ...history, recent:[...(history.recent||[])], ids: [...history.ids] };
     for (const sale of data.rows || []) {
       if (!sale.saleId && !sale.fingerprint) continue;
+      if (history.cutoff && sale.at<=history.cutoff) continue;
       if(sale.currency!==data.currency||sale.kind!==data.type)continue;
       const identity = (sale.currency==='Gemas'?'orb:':'')+(sale.saleId ? `id:${sale.saleId}` : `fp:${sale.fingerprint}`);
       const key = HISTORY_RECORD_PREFIX + await digest(identity);
@@ -112,12 +175,13 @@
       recentSale(next.recent,sale); added.push(id); next.ids.push(id);
     }
     const json = JSON.stringify(batch), bytes = new Blob([json]).size;
-    const storageBytes = await bytesInUse();
+    const storageBytes = await roomFor(bytes,batch);
     if (next.ids.length > HISTORY_MAX || history.bytes + bytes > HISTORY_MAX_BYTES || storageBytes + bytes > MAX_BYTES)
       throw Error('Limite local do histórico de vendas atingido; exporte CSV para arquivar e retome após limpeza manual.');
     next.bytes += bytes; next.pagesRead++; next.lastSuccessAt = now;
     if (data.temMais == null) next.gaps++;
     await set({ ...batch, [HISTORY_INDEX_KEY]: next });
+    next.enabled = history.enabled;
     history = next;
     const addedRows = Object.values(batch);
     cache?.append(addedRows.map(row => Protocol.normalizeSale(row)));
@@ -479,7 +543,7 @@
     }
     if (Object.keys(batch).length) {
       const bytes = new Blob([JSON.stringify(batch)]).size;
-      if (bytes > MAX_BYTES || await bytesInUse() + bytes > MAX_BYTES) throw Error('Armazenamento local ultrapassou o limite de segurança de 50 MB; exporte o CSV e limpe dados antigos para retomar.');
+      if (bytes > MAX_BYTES || await roomFor(bytes,batch) + bytes > MAX_BYTES) throw Error('Armazenamento local ultrapassou o limite de segurança de 50 MB; exporte o CSV e limpe dados antigos para retomar.');
       await set(batch);
     }
     for (const line of Object.values(batch)) {
@@ -614,7 +678,7 @@
       if (task?.kind === 'history-page') {
         restoreHistoryCursor(task);
         history.errors++;
-        if (/limite local|armazenamento local|quota/i.test(message)) {
+        if (!cache && /limite local|armazenamento local|quota/i.test(message)) {
           history.enabled = false; await set({ [HISTORY_PREF_KEY]: false, [HISTORY_INDEX_KEY]: history }).catch(() => {});
           setState('histórico pausado: limite', `${message} A coleta de ofertas continua.`);
           task = task.resumeTask || firstTask(); index.cursor = task; await saveIndex().catch(() => {});
@@ -627,6 +691,9 @@
         busy = false; schedule(MIN_MS); return;
       }
       if (/armazenamento local|quota|storage/i.test(message)) {
+        if (cache) {
+          setState('armazenamento cheio', 'Coleta em espera. Nova tentativa em 1 min.'); schedule(60000); return;
+        }
         enabled = false; stats.enabled = false; clearTimeout(timer);
         await set({ [PREF_KEY]: false }).catch(() => {});
         setState('pausada: armazenamento', message);

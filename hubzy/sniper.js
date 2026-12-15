@@ -259,7 +259,7 @@ globalThis.RotomSniper=(()=>{
       }finally{working=false;draw();onBadge();}
     }
     // Diagnostic snapshot only. No configuration, order or game messages.
-    let lastPulse='',pulseAt=0;
+    let lastPulse='',pulseAt=0,wasActive=false;
     function pulse(){
       if(!nick||loading||paused)return;
       const at=Date.now(),flags={taken:D.taken(),offline,hidden:document.hidden,manual:manual(),
@@ -272,8 +272,10 @@ globalThis.RotomSniper=(()=>{
     }
     function tick(){
       if(B.account()!==nick){void sync();return;}
-      if(!active()&&cfg?.enabled){
-        lastAuto={};since=Date.now();
+      const running=active();
+      if(running!==wasActive){since=Date.now();wasActive=running;}
+      if(!running&&cfg?.enabled){
+        lastAuto={};
         history.clear('Coleta pausada.');recent.clear();leads=[];others=[];suggestions=[];
       }
       if(active()){
@@ -372,6 +374,8 @@ globalThis.RotomSniper=(()=>{
           <dt>Preço máximo</dt><dd>${money(cfg.limit)}${cfg.gemLimit?'<br>'+money(cfg.gemLimit,'Gemas'):''}</dd>
           <dt>Cobertura</dt><dd>Ataque 18/18<span class="sn-divider"> · </span><span class="sn-defense">Defesa 18/18</span></dd>
         </dl>`:'<small>Ataque e defesa precisam cobrir todos os 18 tipos.</small>'}</div>
+        <div id="sn-recovery" hidden><small>Retoma a leitura pública. Autorizações anteriores do PvP e da Feira continuam valendo.</small>
+        <button id="sn-resume">Retomar coleta e histórico</button></div>
         <small id="sn-msg" role="status"></small>
         ${receipt?`<small>Autorização usada · ${stamp(receipt.at)} · ${esc(receipt.name)} · ${money(receipt.price,receipt.currency)}. Confira a entrega no RMT.</small>`:''}
         ${on?`<div class="sn-stack">${auto?'<button id="sn-cancel" class="sn-stop">Cancelar compra e só avisar</button>':''}
@@ -411,6 +415,18 @@ globalThis.RotomSniper=(()=>{
         <small>A nova leitura do tabuleiro e a ficha do jogo precisam confirmar a troca. A aba precisa estar visível, conectada e sem outra janela do jogo. Esc durante a conferência cancela a autorização. Não há garantia de estoque.</small></details>`;
         const bind=(id,fn)=>{if($(id))$(id).onclick=e=>{if(e.isTrusted&&!loading&&B.account()===nick)fn();};};
         bind('read',read);
+        bind('resume',async()=>{
+          if(!cfg?.enabled||paused||D.taken()||offline||working)return;
+          const owner=nick;
+          $('resume').disabled=true;
+          try{
+            if(!collector.status().enabled)await collector.toggle(true);
+            if(collector.status().enabled&&owner===B.account()&&!collector.status().history?.enabled)
+              await collector.toggleHistory(true);
+            if(owner===nick)message=collector.status().enabled?'Leitura retomada.':'Confira o armazenamento.';
+          }catch{message='Falha ao retomar a leitura pública.';}
+          draw();
+        });
         if(on)for(const b of $('units').children)b.onclick=()=>{currency=b.dataset.unit;draw();};
         if(on)$('jump').onclick=()=>{
           const target=leads.length||others.length?$('list'):$('near');
@@ -463,11 +479,14 @@ globalThis.RotomSniper=(()=>{
       }
       $('msg').textContent=[message,filterWarning,alertError?'Erro ao registrar avisos locais.':''].filter(Boolean).join(' ');
       $('read').disabled=loading||working||!nick;
-      const state=health();
+      const state=health(),status=collector.status();
+      $('recovery').hidden=!cfg?.enabled||!!(status.enabled&&status.history?.enabled);
+      $('resume').disabled=loading||working||paused||D.taken()||offline;
       $('mode').textContent=loading?'Salvando…':!cfg?.enabled?'Desligado':!active()?state?.short||'Pausado':
         S.armed(cfg)?'1 × até '+orderLimit():'Só avisos';
       const pages=fmt(manualPages)+(manualPages===1?' página':' páginas');
       $('status').textContent=!cfg?.enabled?'Comece pela formação em uso.':[
+        /armazenamento/.test(status.state)?status.detail:null,
         state?.short==='RMT manual'?'RMT manual · '+pages:null,state?.detail,
         ...S.units(cfg).filter(u=>lastAuto[u]).map(u=>u+' às '+stamp(lastAuto[u])),
         lastPage?fmt(seen)+' leituras · '+(leads.length+others.length)+(leads.length+others.length===1?' compatível':' compatíveis'):null

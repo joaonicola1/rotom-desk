@@ -337,8 +337,16 @@ draw('mon');
   await connection('ready');
   await until(async()=>(await clicks()).length===4,8000);
   await until(()=>page.evaluate(()=>document.querySelector('#modal').classList.contains('hidden')));
-  await page.evaluate(()=>window.setStock(0,100));
-  await until(async()=>(await clicks()).length===5);
+  await page.evaluate(()=>{
+    document.querySelector('#modal').classList.remove('hidden');
+    window.setStock(0,100);
+  });
+  await page.waitForTimeout(7600);
+  assert.equal((await clicks()).length,4);
+  assert.equal(await run('ui("pi-mini").textContent'),'Reposição em fila');
+  assert.ok(await page.evaluate(()=>!document.querySelector('#modal').classList.contains('hidden')));
+  await page.evaluate(()=>document.querySelector('#modal').classList.add('hidden'));
+  await until(async()=>(await clicks()).length===5,4500);
   assert.deepEqual(await clicks(),['mon','Golden Potion:51','Max Revive:20','Ultra Ball:191','Ultra Ball:300']);
   await run('delete document.hidden;Date.now=originalClock;ui("toggle").click()');
   await until(()=>run('!!ui("buy-stop")'));

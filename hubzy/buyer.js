@@ -13,7 +13,8 @@ globalThis.RotomBuyer=(()=>{
   let session=null,render=null,progress=null,last=null,badge=null,disconnected=false;
   let priority=()=>false;
   const view=()=>({account:D.account(),online:navigator.onLine&&!disconnected,visible:!document.hidden,now:Date.now()});
-  const permitted=s=>session===s&&!s.stopping&&!closing&&C.allowed(s.p,view())&&!document.querySelector('[data-rotom-status="pilot"]');
+  const taken=()=>!!globalThis.RotomSniperDOM?.taken?.();
+  const permitted=s=>!taken()&&session===s&&!s.stopping&&!closing&&C.allowed(s.p,view())&&!document.querySelector('[data-rotom-status="pilot"]');
   function finish(msg){
     const s=session;
     if(!s)return;
@@ -89,6 +90,7 @@ globalThis.RotomBuyer=(()=>{
     const now=Date.now(),v=view();
     if(v.account&&v.account!==s.p.account)return finish('Conta alterada.');
     if(!v.online||!v.account)return 'Aguardando a conta e a conexão do jogo.';
+    if(taken())return 'Jogo pausado em outra sessão.';
     if(!permitted(s))return 'Aguardando o piloto parar.';
     const balance=D.balance('Coins');
     if(balance==null)return 'Aguardando o saldo em Coins.';
@@ -118,6 +120,12 @@ globalThis.RotomBuyer=(()=>{
       return waiting||'Estoque em dia. Monitorando…';
     }
     const {item}=next;
+    // A player-owned window is not a shop failure. Retry on the next tick
+    // after it closes, with a new stock and balance check.
+    if(D.blocked(s)){
+      s.focus=null;
+      return 'Reposição em fila · Feche a janela do jogo para repor '+item.name+'.';
+    }
     const {candidate,message,price}=D.restock(s,item,next.filling);
     if(!candidate){
       if(price){
@@ -173,7 +181,11 @@ globalThis.RotomBuyer=(()=>{
       const p=s.p;
       if(p.mode==='shop'){
         const hint=await inventory(s);
-        if(!s.paused)s.hint=hint;
+        if(!s.paused){
+          s.hint=hint;
+          const queued=hint?.startsWith('Reposição em fila');
+          if(s.queued!==queued){s.queued=queued;badge?.();}
+        }
         if(session===s)progress?.();
         return;
       }

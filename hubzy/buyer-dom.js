@@ -151,6 +151,7 @@ globalThis.RotomBuyDOM=(()=>{
   function owned(s){
     return !!s.shop&&visible(s.shop)&&surface()?.contains(s.shop)&&one('#mk-corpo')===s.shop;
   }
+  const blocked=s=>busy()||(!owned(s)&&!one('#modal')?.classList.contains('hidden'));
   function closeShop(s){
     if(!s.shop||busy())return;
     if(owned(s))controls('#modal-fechar',one('#modal'))?.click();
@@ -202,6 +203,6 @@ globalThis.RotomBuyDOM=(()=>{
     if(!visible(list)||list.classList.contains('cm-lista-leilao'))return 'Abra o RMT na lista de Pokémon ou nas ofertas do item.';
     return 'Aguardando uma oferta compatível na lista aberta.';
   }
-  return {account,balance,next,checkout,restock,owned,closeShop,refresh,chips,watchStock,waitMessage,
+  return {account,balance,next,checkout,restock,blocked,owned,closeShop,refresh,chips,watchStock,waitMessage,
     one,text,visible,controls,busy,surface,pokemon,item};
 })();

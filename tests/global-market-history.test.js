@@ -371,3 +371,43 @@ test('Hubzy shares recent quotes without rescanning and still exports the older 
   r.changed({[prefix+'1']:{oldValue:values[prefix+'1']}},'local');
   assert.equal((await c.recentRows()).some(x=>x.listingId==='1'),false);
 });
+
+for (const reclaim of [true,false]) test('Hubzy storage pressure preserves private state and preferences · '+reclaim,async()=>{
+  const prefix='feira-lab:global:v1:listing:',now=Date.now();
+  const values={[globalKey]:true,[preference]:true,'rotom:restockProgress:test':{pending:5},
+    [listKey]:{ids:['4','5'],species:{},pages:{},itemIds:[],warmupDone:true,cursor:{kind:'pokemon-page',currency:'orb',page:372}},
+    [prefix+4]:{lastSeenAt:now-(reclaim?86400000:0)},[prefix+5]:{lastSeenAt:now}};
+  const r=setup(values,null,true);
+  await r.collector.exportRows();
+  r.api.getBytesInUse=(_,cb)=>cb(values[prefix+4]?52431900:1000);
+  bridge(r.window,'ready');await r.fire();respond(r);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(Boolean(values[prefix+4]),!reclaim);
+  assert.ok(values[prefix+5]);
+  assert.equal(Boolean(values[prefix+135]),reclaim);
+  assert.equal(values[globalKey],true);assert.equal(values[preference],true);
+  assert.equal(values['rotom:restockProgress:test'].pending,5);
+  assert.equal(r.delay(),reclaim?7000:60000);
+  await r.collector.toggle(false);assert.equal(values[globalKey],false);
+});
+
+test('Hubzy sales window compacts by sale time, refuses replay and keeps preferences',async()=>{
+  const now=Date.now(),prefix='feira-lab:history:v1:sale:';
+  const ids=Array.from({length:20000},(_,i)=>String(i));
+  const values={[globalKey]:true,[preference]:true,[historyKey]:{...oldHistory,ids,turns:0,bytes:1234},
+    [listKey]:{ids:[],species:{},pages:{},itemIds:[],warmupDone:true,cursor:{kind:'history-page',type:'pokemon',
+      currency:'gold',page:0,seq:-5,resumeTask:{kind:'pokemon-page',currency:'orb',page:5}}}};
+  for(const id of ids)values[prefix+id]={at:now-60000-Number(id)*1000,kind:'item',currency:'Coins',gross:100,quantity:1};
+  const r=setup(values,null,true);
+  await r.collector.exportRows();bridge(r.window,'ready');await r.fire();
+  const task=r.emitted.at(-1);
+  const data=Protocol.sanitizeResponse(task,{t:'market.historicoGlobal',aba:'historicoGlobal',pagina:0,seq:-5,
+    total:2,porPagina:30,temMais:false,linhas:[now-5000,now-86400000].map(at=>({tipo:'pokemon',em:Math.floor(at/1000),
+      moeda:'gold',bruto:500,qtd:1,ficha:{nome:'Garchomp',level:100,potencia:3,iv:120,nota:3.5,quality:1.7}}))});
+  r.window.dispatchEvent(new DetailEvent('feira-lab:market-result',{detail:JSON.stringify({task,data})}));
+  for(let i=0;i<100&&r.collector.status().state==='consultando';i++)await new Promise(resolve=>setTimeout(resolve,10));
+  assert.equal(r.collector.status().history.records,18001,r.collector.status().detail);
+  assert.equal(r.collector.status().history.itemCount,18000);
+  assert.ok(values[prefix+0]);assert.equal(values[prefix+19999],undefined);
+  assert.equal(values[preference],true);
+});
