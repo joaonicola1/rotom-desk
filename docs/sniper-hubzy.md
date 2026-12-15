@@ -1,4 +1,4 @@
-# Sniper de upgrades do PvP · Hubzy 2.4
+# Sniper de upgrades do PvP · Hubzy 3.4
 
 Em **Guia → Sniper de upgrades PvP**, use **Ler equipe do PvP**. A Rotom abre o tabuleiro por um instante e compara os cinco titulares dessa formação, inclusive os que estão na Coleção. As duas vagas de menor poder vêm marcadas. As cinco vagas geram avisos. As marcadas têm prioridade e são as únicas elegíveis para uma compra autorizada. Uma oportunidade que só serve para outra vaga aparece como **Vaga extra · só aviso**.
 
@@ -14,13 +14,20 @@ A opção escolhida fica salva neste perfil, por treinador, inclusive após reca
 
 ## Radar de upgrades
 
-Abra **Guia → Radar de upgrades** para comparar os anúncios da última hora. Em **PvP** e **Descartes**, use os botões **Coins** e **Gemas** para ver os resultados de cada vitrine quando ambas estão ativas. O total da aba soma as duas moedas. O painel usa os ajustes salvos do treinador atual. Consultar os cartões não autoriza compras.
+Abra **Guia → Radar de upgrades** para comparar os anúncios da última hora. Em **PvP**, **Revisar** e **Descartes**, use os botões **Coins** e **Gemas** para ver os resultados de cada vitrine quando ambas estão ativas. O total da aba soma as duas moedas. O painel usa os ajustes salvos do treinador atual. Consultar os cartões não autoriza compras.
 
 - **Farm** compara ofertas em Coins com os cinco Pokémon visíveis na equipe de caça e os filtros próprios do radar. Confira níveis, cobertura, poder PvE quando calculável e saldo depois da troca.
 - **PvP** usa a formação salva no sniper e avalia as cinco vagas. Ative os avisos para habilitar esta análise. Se o time mudou, releia a equipe no sniper. As leituras mais recentes aparecem antes das marcadas como **Somente histórico**.
+- **Revisar** destaca um subconjunto dos descartes. A troca deve aumentar o poder do time em pelo menos 3% ou o da vaga em 20%, mantendo ao menos 35 das 36 coberturas de ataque e defesa. Continuam valendo o teto por moeda, o saldo, o nível, a ficha verificável e a restrição de espécie repetida. Essas propostas ficam fora da fila e não consomem autorizações.
 - **Descartes** explica por que uma troca com ganho de poder ficou de fora. Por exemplo, trocar um atacante pode aumentar o poder em 16% e reduzir a cobertura para 17/18. Expanda o cartão para conferir as outras vagas. Também aparecem fichas sem estimativa que cabem no saldo e atingem o nível da menor vaga. Os motivos são recalculados com os filtros atuais. O histórico do sniper registra as tentativas efetivas.
 
 Uma venda posterior com os mesmos atributos, seis IVs, preço e moeda oculta a oferta até uma nova leitura. A disponibilidade precisa ser conferida no jogo.
+
+### Encaixe no PvP
+
+O painel compara o alcance, a repetição de tipos, novas fraquezas de 4× e situações com pelo menos três integrantes vulneráveis ao mesmo tipo. Com pelo menos três derrotas com dano conhecido nos últimos sete dias, destaca o tipo que mais causou dano somado nessas partidas e compara os multiplicadores da vaga. Usa o histórico local do Tracker com as mesmas cinco espécies, independentemente da ordem. Posições e exemplares podem ser diferentes.
+
+Uma redução de vulnerabilidade sem novos riscos ganha prioridade na apresentação. A cada risco, a opção perde prioridade. Em empate, prevalece o custo por ponto de poder na mesma moeda. A fila automática mantém os filtros e a ordem por custo por ponto. O diagnóstico não estima a probabilidade de vitória.
 
 ### Preço e recomendação
 
@@ -53,7 +60,7 @@ Para verificar a implementação, rode `node --test tests/sniper.test.js tests/u
 
 Em **Velocidade de detecção**, a mediana e o P90 medem o tempo do início da consulta até a análise, incluindo a resposta e a gravação local. O P90 indica o tempo em que 90% das análises terminaram. A frequência de consulta aparece separada. As estatísticas da primeira página de Pokémon usam até 60 amostras por moeda na sessão. Cada combinação de anúncio, moeda, preço e liberação conta uma vez nas últimas mil oportunidades distintas. A antecedência usa a hora de liberação informada pelo jogo e o relógio do aparelho.
 
-Com as duas moedas ligadas, o coletor alterna as primeiras páginas de Coins e Gemas entre as tarefas normais. Uma autorização dá preferência à moeda escolhida em duas de cada três consultas prioritárias. Com apenas Coins, o coletor intercala a primeira página após duas tarefas em modo de avisos ou uma quando há autorização. O intervalo mínimo de sete segundos por consulta, as pausas de conexão e a fila das demais páginas continuam valendo. Com o RMT aberto, a varredura automática aguarda para preservar os filtros. O sniper continua analisando as respostas das buscas manuais por Pokémon individuais nas moedas selecionadas. Uma página agrupada sem fichas ou uma vitrine parada não traz novos candidatos. Feche o RMT para permitir a conferência de uma oportunidade ainda válida. Na próxima consulta após a pausa, a próxima vitrine tem prioridade e a fila anterior é preservada. Não há medição de velocidade de outra extensão nem garantia de vencer uma disputa.
+Com as duas moedas em avisos, a sequência normal é Coins, Gemas e uma tarefa do catálogo. Com uma tentativa autorizada, a sequência é moeda autorizada, outra moeda, moeda autorizada e catálogo. A primeira página de uma varredura normal também pode satisfazer uma consulta. O histórico de vendas continua intercalado. Assim, as ofertas novas recebem mais consultas e o catálogo completo avança mais devagar. Com apenas Coins, o coletor intercala a primeira página após duas tarefas em modo de avisos ou uma quando há autorização. O intervalo mínimo de sete segundos por consulta, as pausas de conexão e a fila das demais páginas continuam valendo. Com o RMT aberto, a varredura automática aguarda para preservar os filtros. O sniper continua analisando as respostas das buscas manuais por Pokémon individuais nas moedas selecionadas. Uma página agrupada sem fichas ou uma vitrine parada não traz novos candidatos. Feche o RMT para permitir a conferência de uma oportunidade ainda válida. Na próxima consulta após a pausa, a próxima vitrine tem prioridade e a fila anterior é preservada. Não há medição de velocidade de outra extensão nem garantia de vencer uma disputa.
 
 
 ## Histórico de oportunidades

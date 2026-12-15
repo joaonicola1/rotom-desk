@@ -32,8 +32,14 @@ As quatro simulações e a carteira virtual usam o mesmo índice de preços. Fec
 
 ## Guia
 
-No Hubzy 3.3 e no Chrome 1.8, abra **Guia → Início** para encontrar as ferramentas por tarefa. O Hubzy reúne Visão geral, Time e PvP, Mercado, Automações e Simulações. A edição Chrome mostra as ferramentas disponíveis nessa versão. Em uma aba separada, o Guia começa por **Time**.
+No Hubzy 3.4 e no Chrome 1.9, abra **Guia → Início** para encontrar as ferramentas por tarefa. O Hubzy reúne Visão geral, Time e PvP, Mercado, Automações e Simulações. A edição Chrome mostra as ferramentas disponíveis nessa versão. Em uma aba separada, o Guia começa por **Time**.
 
+- Em janelas de pelo menos 720 px, use **↗** no cabeçalho de Feira, Bolas, PvP ou Guia para ampliar. Use **↙** para voltar à largura compacta.
+- Na **Feira virtual**, abra **Coleta → Vendas** para consultar o histórico ou **Exportar** para baixar os dados. Em **Manual**, escolha **Simular**, **Vitrine** ou **Posições**.
+- Em **Bolas → Estoque**, inicie a medição e alterne entre **Previsão** e **Sessão**. No **PvP mensal**, abrir **Partidas** mostra o controle do Tracker. Expanda o histórico para consultar. Voltar à projeção recolhe o histórico. A opção de monitorar em segundo plano tem controle próprio.
+- Na **Central**, separe as decisões de hoje das análises de equipe e mercado. Na **Minha conta**, consulte o inventário ou abra **IA local** para conferir permissões. Em **Farm**, alterne entre **Medição**, **Comparar** e **Drops** sem trocar a hunt selecionada.
+- No **Gestor de coleção**, toque no total de uma origem para filtrar. Toque novamente para remover a seleção. Em **Partidas PvP**, consulte os quintetos, o desempenho individual e as derrotas em seções próprias.
+- Em **Meu mercado**, filtre os anúncios com concorrentes mais baratos. Em **Patrimônio**, **Anúncios** e **Vendas reais**, os filtros de pendências aparecem quando há fichas sem avaliação, concorrência abaixo do preço ou custos por informar.
 - Busque por nome ou assunto, como “pedras”, “vitórias” ou “depot”. A busca aceita palavras sem acentos. Com um único resultado, Enter abre a ferramenta. A seta no cabeçalho volta à busca anterior.
 - Marque a estrela para fixar um atalho. Se os três lugares estiverem ocupados, escolha qual substituir. Os favoritos ficam neste perfil do navegador. No Hubzy, a seleção inicial é Central, Farm e Sniper.
 - Confira as operações em uso no cartão do treinador. Para ver as condições e parar uma operação, abra a ferramenta correspondente. Abrir o Guia não inicia compras nem lança bolas. Fechar o painel mantém as autorizações já configuradas.

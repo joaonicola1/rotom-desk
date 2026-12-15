@@ -222,6 +222,30 @@ globalThis.PiTools = (() => {
   return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">'+Object.entries(paths).map(([c,d])=>'<path fill="'+colors[c]+'" d="'+d+'"/>').join('')+'</svg>';
  };
 
+ // Local navigation keeps the controls mounted, including unsaved inputs.
+ // Keep the selected view for this host only. No preference is persisted.
+ const selections=new WeakMap();
+ function sections(host,label,items){
+   const nav=host.querySelector('[data-switch]');
+   const panes=[...host.querySelectorAll('[data-part]')];
+   nav.classList.add('rd-switch');
+   nav.setAttribute('role','group');nav.setAttribute('aria-label',label);
+   nav.replaceChildren();
+   function select(id){
+     selections.set(host,id);
+     for(const el of panes)el.classList.toggle('rd-away',!el.dataset.part.split(' ').includes(id));
+     for(const b of nav.children)b.setAttribute('aria-pressed',String(b.dataset.pane===id));
+   }
+   for(const [id,[name,sprite]] of Object.entries(items)){
+     const b=document.createElement('button');
+     b.type='button';b.dataset.pane=id;
+     if(sprite)b.innerHTML=icon(sprite,18);
+     b.append(name);b.onclick=()=>select(id);
+     nav.append(b);
+   }
+   const last=selections.get(host);
+   select(Object.hasOwn(items,last)?last:Object.keys(items)[0]);
+ }
  const css=`
  :host{
    display:block;flex:1 1 0;min-width:0;color-scheme:dark;
@@ -260,7 +284,7 @@ globalThis.PiTools = (() => {
  #toggle[aria-expanded=true] small{color:#583225;text-shadow:none}
  #toggle.has-hit{box-shadow:inset 0 -3px #53d8a5}
  :host-context(html.dir-min:not(.mobile)) #toggle span{display:none}
- @container (max-width:330px){#toggle svg{width:19px;height:19px}#toggle small{display:none}#toggle{gap:3px;font-size:11px}}
+ @container (max-width:364px){#toggle svg{width:19px;height:19px}#toggle small{display:none}#toggle{gap:3px;font-size:11px}}
  @container (max-width:266px){#toggle span{display:none}}
  .panel{
    position:fixed;z-index:2147483500;pointer-events:auto;display:flex;flex-direction:column;
@@ -276,6 +300,44 @@ globalThis.PiTools = (() => {
  .head button{height:30px;flex:none;display:grid;place-items:center;width:30px;padding:0;font-size:19px;
    line-height:1;border:2px solid #681831;background:linear-gradient(#853449,#562034);box-shadow:inset 0 1px #ff9777,0 2px #91263a}
  .head #close{margin-left:auto;font-weight:bold;font-size:20px;border-radius:50%}
+ .head #expand-panel{margin-left:auto}
+ .head #expand-panel+#close{margin-left:0}
+ .panel .rd-away{display:none!important}
+ .panel{container-type:inline-size}
+ .panel .rd-switch{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;
+   padding:4px;border-radius:9px;background:#211520;border:1px solid #714059;margin:9px 0}
+ .panel .inside .rd-switch button{min-width:0;display:flex;justify-content:center;align-items:center;gap:5px;
+   min-height:34px;font-size:12px;line-height:1.25;font-weight:700;padding:6px 2px;background:transparent;
+   border:1px solid transparent;box-shadow:none;color:#ffe8cf;border-radius:5px}
+ .panel .inside .rd-switch button:hover{background:#543346}
+ .panel .inside .rd-switch button[aria-pressed=true],.panel .inside button.cl-box[aria-pressed=true]{
+   background:var(--gold);color:#381826;text-shadow:none;box-shadow:inset 0 2px #fff2b2,0 2px #ae4b39}
+ .rd-switch svg,.head svg{filter:drop-shadow(0 1px #45172a)}
+ .rd-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:8px 0}
+ .rd-stats>div{text-align:center;border-radius:6px;background:var(--slot);font-size:12px;color:var(--muted);padding:6px 2px}
+ .rd-stats b{display:block;color:var(--accent);font-size:18px}
+ .rd-stats>div:nth-child(2) b{color:var(--positive)}
+ .rd-group{background:#291926;border:1px solid var(--edge);border-radius:8px;padding:9px;margin:9px 0}
+ .rd-label{display:flex;gap:6px;align-items:center;margin:8px 0;color:var(--accent);font-size:12px;font-weight:bold}
+ .rd-info{padding:7px 10px;margin:7px 0;border-left:3px solid #67cbbe;background:#203737;color:#c6fae6;font-size:12px}
+ .rd-real{border-left-color:#ffb477;background:#492433;color:#ffe1ad}
+ @container (max-width:364px){.panel .inside .rd-switch button{flex-direction:column;font-size:11px;gap:4px}}
+ @media(max-width:719px){.panel .head #expand-panel{display:none}.head #expand-panel+#close{margin-left:auto}}
+ @media(min-width:720px){.panel.rd-wide{width:min(742px,calc(100vw - 16px))}}
+ @container (min-width:550px){
+   .panel .inside{font-size:14px}
+   :is(.rd-grid,#cl-list,#cc-cards,#up-options,#sn-list,#fm-stats,.tool-list):not(:empty){
+     display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:start}
+   :is(#up-options,#cc-cards,#sn-list,#cl-list)>:only-child{grid-column:1/-1}
+   .panel .rd-grid>*{min-width:0;margin-top:0}
+   #cc-cards article[data-part="today market"]{grid-column:1/-1}
+   #seller .rd-grid:has(#sv-calc[hidden]){display:block}
+   #seller .rd-grid:not(:has(#sv-calc[hidden])) .quotes{grid-template-columns:minmax(0,1fr)}
+   #directory .tool-row{border:1px solid var(--edge);border-radius:6px}
+   #directory .tool-list{background:none;border:0}
+   #directory .tool-row{background:var(--slot)}
+   #gm-list>article:only-child,.rd-grid>article:only-child{grid-column:1/-1}
+ }
  .head .lens{width:24px;height:24px;flex:none;margin:0 32px 0 4px;border:2px solid #322443;border-radius:50%;
    background:radial-gradient(circle at 32% 25%,white 0 11%,#aefaff 12% 17%,transparent 20%),radial-gradient(circle at 54% 68%,#6bffff,#01baf6 40%,#07439e 68%);
    box-shadow:0 0 0 2px #fff2dc,0 0 0 4px #8b1d38,0 3px 0 3px #791831}
@@ -359,6 +421,18 @@ globalThis.PiTools = (() => {
   toggle.innerHTML=icon(key)+'<span>'+title+'<small id="pi-mini">…</small></span>';
   toggle.title=caption;toggle.setAttribute('aria-label',caption);toggle.setAttribute('aria-controls',panel.id);
   root.querySelector('.head').insertAdjacentHTML('afterbegin','<i class="lens" aria-hidden="true"></i>');
+  const expand=document.createElement('button');
+  expand.id='expand-panel';expand.type='button';
+  close.before(expand);
+  function width(wide){
+    panel.classList.toggle('rd-wide',wide);
+    expand.textContent=wide?'↙':'↗';
+    expand.setAttribute('aria-pressed',String(wide));
+    expand.title=wide?'Voltar ao painel compacto':'Ampliar painel';
+    expand.setAttribute('aria-label',expand.title);
+  }
+  width(false);
+  expand.onclick=()=>{width(!panel.classList.contains('rd-wide'));place();};
   close.addEventListener('click',e=>{if(e.isTrusted)toggle.focus({preventScroll:true});});
   for(const node of root.querySelectorAll('[data-sprite]')) node.insertAdjacentHTML('afterbegin',icon(node.dataset.sprite,32));
   let bar=document.getElementById('pi-tools-dock');
@@ -391,7 +465,7 @@ globalThis.PiTools = (() => {
    if(toggle.getAttribute('aria-expanded')!=='true'||!host.isConnected)return;
    const r=bar.getBoundingClientRect(),w=innerWidth,h=innerHeight;
    const below=h-r.bottom>Math.min(360,h*.55),above=!below&&r.top>h*.5;
-   panel.style.right='clamp(8px,'+Math.max(8,w-r.right)+'px, max(8px, 100vw - 422px))';
+   panel.style.right='clamp(8px,'+Math.max(8,w-r.right)+'px, max(8px, 100vw - '+(panel.offsetWidth+8)+'px))';
    panel.style.top=above?'auto':(below?r.bottom+12:8)+'px';
    panel.style.bottom=above?(h-r.top+9)+'px':'auto';
    panel.style.maxHeight=Math.max(80,(above?r.top:below?h-r.bottom:h)-30)+'px';
@@ -454,7 +528,7 @@ globalThis.PiTools = (() => {
    bar.append(host);
    return host;
  }
- return {css,icon,mount,openTool,pilotStrip};
+ return {css,icon,sections,mount,openTool,pilotStrip};
 })();
 
 </script>
@@ -772,9 +846,9 @@ const WeeklyPanel=(()=>{
   const controls=[['reserve','Reserva Ultra',0,999999],['limit','Por sessão',1,1000],
     ['perTarget','Por espécie',1,100],['buffer','Folga no corte',1,20]];
   const markup=`
-    <div class="tabs" id="ball-tabs">
-      <button aria-pressed="true" id="stock-tab">Estoque</button>
-      <button aria-pressed="false" id="weekly-tab">Top Catch</button>
+    <div class="rd-switch" id="ball-tabs">
+      <button aria-pressed="true" id="stock-tab">${PiTools.icon("ultra",19)}Estoque</button>
+      <button aria-pressed="false" id="weekly-tab">${PiTools.icon("pvp",19)}Top Catch</button>
     </div>
     <section id="weekly" hidden aria-label="Top Catch semanal">
       <div class="screen">
@@ -784,13 +858,13 @@ const WeeklyPanel=(()=>{
           <div><small>Meta</small><b id="tc-goal">—</b></div></div>
         <small id="tc-gap">Aguardando leitura</small>
       </div>
-      <label class="line" id="tc-choice">Meta semanal
+      <div class="rd-group"><label class="line" id="tc-choice">Meta semanal
         <select id="tc-target"><option value="">Top 100 + folga</option>
           ${TopCatch.goals.map(n=>'<option value="'+n+'">'+n+' espécies</option>').join('')}
         </select>
       </label>
       <label class="note"><input type="checkbox" id="tc-practice"> Treinar com Ultra fictícias, sem usar o estoque</label>
-      <p id="tc-time" class="note"></p>
+      </div><p id="tc-time" class="note"></p>
       <div class="actions"><button id="tc-start" class="action">Simular rota</button>
         <button id="tc-reset" hidden>Nova sessão</button></div>
       <p id="tc-action" role="status"></p>
@@ -936,6 +1010,7 @@ const WeeklyPanel=(()=>{
     function bind(el){
       card=el;
       const tab=weekly=>{
+        card.querySelector('.inside').scrollTop=0;
         $('weekly').hidden=!weekly;$('stock-panel').hidden=weekly;
         $('stock-tab').setAttribute('aria-pressed',String(!weekly));
         $('weekly-tab').setAttribute('aria-pressed',String(weekly));
@@ -1111,25 +1186,27 @@ const WeeklyPanel=(()=>{
           <div class="pair screen"><div data-sprite="ultra"><small>Ultra Ball</small><b id="ultra">—</b></div><div data-sprite="beast"><small>Beast Ball</small><b id="beast">—</b></div></div>
           <p id="state" class="small"></p>
           <p id="alert-line" class="bad" hidden></p>
-          <div id="plan" hidden>
+          <div class="actions"><button class="action" id="measure">Iniciar medição</button><button id="pause" hidden>Pausar</button></div>
+          <div id="plan" hidden><div data-switch></div>
+            <div data-part="forecast">
             <div class="choices">
               <label>Ritmo de consumo<select id="window"><option value="0">Sessão</option><option value="15">Últimos 15 min</option><option value="60">Última hora</option></select></label>
               <label>Planejar estoque<select id="hours">${[1,2,4,8,10,12,24].map(h=>'<option value="'+h+'" '+(h===8?'selected':'')+'>'+h+' h</option>').join('')}</select></label>
             </div>
             <table aria-label="Previsão de estoque"><thead><tr><th>Previsão</th><th>Ultra</th><th>Beast</th></tr></thead><tbody id="facts"></tbody></table>
             <p class="note" id="basis"></p>
-          </div>
-          <div class="actions"><button class="action" id="measure">Iniciar medição</button><button id="pause" hidden>Pausar</button></div>
-          <details id="history" hidden><summary>Totais da sessão</summary>
+            </div>
+          <details data-part="history" id="history" hidden open><summary>Totais da sessão</summary>
             <table aria-label="Movimentos da sessão"><thead><tr><th>Movimento</th><th>Ultra</th><th>Beast</th></tr></thead><tbody id="totals"></tbody></table>
             <p class="note" id="detail"></p><button id="stop">Encerrar medição</button>
           </details>
-          <details><summary>Como é calculado?</summary><p class="note">A previsão considera apenas o tempo ativo e o gasto observado. A reposição sugerida cobre o período escolhido no ritmo atual, sem reserva. Pausas, página oculta e intervalos maiores que 15 s ficam fora do ritmo. Uma reposição simultânea pode esconder o gasto. Nenhuma compra é feita.</p></details>
+          </div><details><summary>Como é calculado?</summary><p class="note">A previsão considera apenas o tempo ativo e o gasto observado. A reposição sugerida cobre o período escolhido no ritmo atual, sem reserva. Pausas, página oculta e intervalos maiores que 15 s ficam fora do ritmo. Uma reposição simultânea pode esconder o gasto. Nenhuma compra é feita.</p></details>
           </div>
         </div>
       </section>`;
     pill = shadow.querySelector('#toggle');
     card = shadow.querySelector('#card');
+    PiTools.sections(card.querySelector('#plan'),'Estoque de bolas',{forecast:['Previsão','ultra'],history:['Sessão','guia']});
     weekly.bind(card);
     pill.addEventListener('click', () => {
       card.hidden = !card.hidden;
@@ -1671,7 +1748,8 @@ if (typeof module !== 'undefined') module.exports = PvpMetrics;
         <p id="standing"></p>
         <div class="line"><span id="sync-state" role="status"></span><button class="action" type="button" id="sync">Atualizar</button></div>
         <p id="hint" class="small"></p>
-        <section id="race" aria-label="Projeção da vaga 2.000">
+        <div data-switch></div>
+        <section data-part="race" id="race" aria-label="Projeção da vaga 2.000">
           <div class="line">Ritmo em PR/dia<select id="pace-window" aria-label="Período da projeção">
             <option value="7">Até 7 dias</option><option value="3">Até 3 dias</option><option value="1">Últimas 24 h</option>
           </select></div>
@@ -1684,7 +1762,8 @@ if (typeof module !== 'undefined') module.exports = PvpMetrics;
             <p id="pace-basis" class="small"></p>
           </div>
         </section>
-        <p class="small" id="deadline"></p>
+        <p class="small" data-part="race" id="deadline"></p>
+        <div data-part="tracker"><div class="rd-info">Abra as partidas para consultar o Tracker oficial com seu apelido.</div>
         <details class="top2000-tracker">
           <summary id="recent">Partidas recentes · Tracker</summary>
           <div class="line"><strong id="score"></strong><span id="winrate"></span></div>
@@ -1696,9 +1775,10 @@ if (typeof module !== 'undefined') module.exports = PvpMetrics;
           <p id="tracker-note" class="small"></p>
           <a id="tracker-link" target="_blank" rel="noopener noreferrer">Abrir Tracker oficial ↗</a>
         </details>
+        </div>
         <label><input id="auto" type="checkbox" disabled>Monitorar com o painel fechado</label>
         <p class="small">O ranking é consultado a cada 5 min. Abrir as partidas ou ativar o monitoramento envia seu apelido ao Tracker do PokéIdle a cada minuto.</p>
-        <details><summary>Como interpretar</summary>
+        <details data-part="race"><summary>Como interpretar</summary>
           <p class="small">A meta usa o PR mensal e a última vaga premiada. Um ponto acima do corte evita o empate. O jogo decide a elegibilidade.</p>
           <p class="small">O ritmo considera a diferença entre os placares mais antigos e mais novos do período, incluindo o tempo offline. A meta é fechar com 1 PR de vantagem. Se o corte caiu, a projeção assume que ficará estável. Os valores de fechamento são aproximados.</p>
           <dl><dt>PR/dia com corte fixo</dt><dd data-value="basePerDay">—</dd>
@@ -1710,7 +1790,9 @@ if (typeof module !== 'undefined') module.exports = PvpMetrics;
         </details>
       </div>
     </section>`;
+  PiTools.sections($('ranking'),'PvP mensal',{race:['Projeção','pvp'],tracker:['Partidas','bolas']});
   const panel = $('ranking'), details = root.querySelector('.top2000-tracker');
+  panel.querySelector('[data-pane="race"]').addEventListener('click',()=>{details.open=false;});
   const demo = location.protocol==='file:' || location.hostname!=='pokeidle.io';
   const duration=ms=>{
     const min=Math.max(1,Math.ceil(ms/60000));
@@ -3452,24 +3534,29 @@ globalThis.__FeiraLabMarketScheduler = (() => {
     return { kind: 'pokemon-page', currency, page: resumePage };
   }
   function afterItems() { return firstPokemonPage(); }
-  // Insert at most one fresh page between regular tasks. A one-shot order
-  // gets two of every three probes, while both feeds keep advancing.
+  // One rate-limited queue. In dual mode scan both feeds, revisit an
+  // authorized currency once, then resume the original task without nesting.
   function sniperRotation() {
     let turns = 0, next = 0, lastMode;
     const front = t => t?.kind === 'pokemon-page' && t.page === 0;
     return (previous, task, radar) => {
-      if (!radar?.priority?.() || !task) { turns = next = 0; return task; }
+      if (!radar?.priority?.() || !task) { turns = next = 0; lastMode = null; return task; }
       const armed = radar.armed?.(), dual = radar.gems?.();
       const first = armed && dual && radar.orderCurrency?.() === 'Gemas' ? 'orb' : 'gold';
       const other = first === 'gold' ? 'orb' : 'gold';
-      const rotation = !dual ? [first] : armed ? [first, first, other] : [first, other];
+      const rotation = !dual ? [first] : armed ? [first, other, first] : [first, other];
       const mode = rotation.join();
       if (mode !== lastMode) { lastMode = mode; turns = next = 0; }
+      // A history interleave has already selected its continuation.
+      if (previous?.kind === 'history-page') return task;
       if (front(previous) && previous.currency === rotation[next]) {
         next = (next + 1) % rotation.length;
         turns = 0;
       } else turns++;
-      if (front(task) || previous?.probe || previous && turns < (armed || dual ? 1 : 2)) return task;
+      if (front(task) || task.kind === 'history-page') return task;
+      if (previous?.probe) {
+        if (!dual || !next || previous.resumeTask !== task) return task;
+      } else if (previous && turns < (armed || dual ? 1 : 2)) return task;
       return { kind: 'pokemon-page', currency: rotation[next], page: 0, probe: true, resumeTask: task };
     };
   }
@@ -4897,7 +4984,8 @@ globalThis.RotomSeller=(()=>{
     const num=(id,label,min,max,step=1,defaultValue='')=>`<label>${label}<input type="number" id="sv-${id}" min="${min}" max="${max}" step="${step}" value="${defaultValue}" placeholder="—"></label>`;
     const yesNo=(id,label)=>`<label>${label}<select id="sv-${id}"><option value="">Não sei</option><option value="0">Não</option><option value="1">Sim</option></select></label>`;
     host.innerHTML=`<style>${css}</style>
-      <h3>Por quanto vender?</h3>
+      <div class="rd-grid"><div>
+      <div class="rd-label">${PiTools.icon('feira',20)} Escolher produto</div>
       <p class="hint">Compare vendas dos últimos 14 dias. Nada será anunciado.</p>
       <div class="source"><select id="sv-owned" aria-label="Equipe, depósito ou mochila"></select>
         <button id="sv-refresh">Atualizar</button></div>
@@ -4916,8 +5004,10 @@ globalThis.RotomSeller=(()=>{
       <div id="sv-lot" hidden>${num('quantity','Quantidade do lote',1,9999999,1,1)}</div>
       <div class="actions"><button class="action" id="sv-run">Avaliar em Coins e Gemas</button></div>
       <p id="sv-status" role="status" class="hint"></p>
-      <div id="sv-results"></div>
+      </div><div><div id="sv-results"></div>
       <section id="sv-calc" hidden><h3>Simular meu preço</h3>
+        <div class="rd-switch" id="sv-scenarios" role="group" aria-label="Preencher preço de referência">
+          <button>Faixa baixa</button><button>Mediana</button><button>Faixa alta</button></div>
         <div class="fields"><label>Moeda<select id="sv-currency"><option>Coins</option><option>Gemas</option></select></label>
           ${num('ask','Preço por unidade',1,Number.MAX_SAFE_INTEGER)}
           ${num('cost','Custo por unidade',0,Number.MAX_SAFE_INTEGER)}
@@ -4925,7 +5015,7 @@ globalThis.RotomSeller=(()=>{
         <div id="sv-receipt" aria-live="polite"></div>
         <small>Custo opcional na moeda escolhida. Comissão estimada pelo total do lote. Vendas em partes podem mudar o arredondamento.</small>
       </section>
-      <details><summary>Como ler a avaliação</summary><p>As faixas são os quartis das vendas comparáveis. O preço mais baixo pode ajudar a vender rápido, sem garantia de prazo. Anúncios ficam separados.</p>
+      </div></div><details><summary>Como ler a avaliação</summary><p>As faixas são os quartis das vendas comparáveis. O preço mais baixo pode ajudar a vender rápido, sem garantia de prazo. Anúncios ficam separados.</p>
       <p>Com 3 ou 4 negócios recentes e consistentes, a mediana descreve apenas essas vendas. As fichas próximas têm diferenças maiores e ficam fora do cálculo.</p>
       <p>Vendas recentes pesam mais. Negócios no mesmo minuto dividem o peso. Exigimos 5 vendas em 3 minutos distintos e pelo menos uma nas últimas 72 h. Ative os dois coletores em Feira → Coleta.</p></details>`;
     const field=$('name');
@@ -5011,6 +5101,12 @@ globalThis.RotomSeller=(()=>{
     function receipt(){
       if(!reports)return;
       const currency=$('currency').value,price=number('ask'),r=reports[currency];
+      for(const [i,b] of [...$('scenarios').children].entries()){
+        const v=r.prices?.[i];
+        b.disabled=!v;b.title=v?fmt(v)+' '+currency:'Sem referência';
+        b.setAttribute('aria-pressed',String(!!v&&v===price));
+        b.onclick=()=>{if(v)choose(currency,v);};
+      }
       const args={price,currency,kind,days:number('days'),quantity:query.quantity,cost:number('cost')};
       const n=V.proceeds(args);
       if(!n){$('receipt').textContent=price==null?'Digite o preço para simular o líquido.':'Confira preço, custo e dias de pensão.';return;}
@@ -5305,13 +5401,14 @@ globalThis.RotomSeller=(()=>{
             <div><small>Lucro realizado</small><b id="pi-real">—</b></div>
             <div><small>Se vender o estoque</small><b id="pi-est">—</b></div>
           </div>
+          <div data-switch></div><div data-part="stock">
           <div class="line"><span>Em disputa</span><b id="pi-bids">—</b></div>
           <div class="line"><span>Em estoque</span><b id="pi-stock">—</b></div>
           <div class="line"><span>Sorteios recentes</span><b id="auto-draws">—</b></div>
           <p class="small" id="auto-last-draw"></p>
           <h3>Últimas posições</h3>
           <div id="auto-positions"></div>
-          <details><summary>Pedras · testar filtro no histórico</summary>
+          </div><details data-part="history" open><summary>Pedras · testar filtro no histórico</summary>
             <p class="small">Compara reservas antigas com a margem atual e as vendas já coletadas na época. Preserva os sorteios e os resultados registrados. Não altera a carteira.</p>
             <button type="button" id="stone-run">Rever reservas</button>
             <div class="small" id="stone-results" role="status"></div>
@@ -5328,8 +5425,8 @@ globalThis.RotomSeller=(()=>{
           <select id="trial-period" aria-label="Período" hidden><option value="all">Desde o início</option><option value="week">Primeiros 7 dias</option></select>
           <h3>Lucro líquido simulado · Coins</h3>
           <table id="trial-table"><thead><tr><th>Margem</th><th>Lucro</th><th>Por hora</th><th>Vendas / compras</th></tr></thead><tbody id="trial-rank"></tbody></table>
-          <label class="small">Detalhar carteira<select id="trial-select"><option value="0">Agressiva · 5%</option><option value="1">Moderada · 10%</option><option value="2">Conservadora · 15%</option><option value="3">Dinâmica · 10%, 15% ou 25%</option></select></label>
-          <dl id="trial-stats"></dl>
+          <div class="rd-group"><label class="small">Detalhar carteira<select id="trial-select"><option value="0">Agressiva · 5%</option><option value="1">Moderada · 10%</option><option value="2">Conservadora · 15%</option><option value="3">Dinâmica · 10%, 15% ou 25%</option></select></label>
+          <dl id="trial-stats"></dl></div>
           <details><summary>Como comparar</summary>
             <p class="small">Cada carteira começa com 90 milhões de Coins virtuais. As quatro recebem os mesmos anúncios e sorteios. A carteira original segue separada.</p>
             <p class="small">Uma venda pública compatível pelo preço pedido ou acima dele pode simular a saída após 2 min, descontada a fila observada. A comissão é de 15%. O estoque sem saída fica imobilizado e não entra no lucro.</p>
@@ -5342,12 +5439,13 @@ globalThis.RotomSeller=(()=>{
           <div class="pair screen"><div data-sprite="feira"><small>Anúncios únicos</small><b id="pi-ads">—</b></div><div><small>Vendas concluídas</small><b id="pi-sales">—</b></div></div>
           <div id="pi-types" class="line"></div>
           <p id="pi-time" class="small"></p>
-          <p class="small">Com a coleta ativa, Rotom consulta o mercado do PokéIdle periodicamente pela sessão do jogo, mesmo com o painel fechado. Dados no perfil local. Nenhuma compra real.</p>
+          <div data-switch></div>
+          <div data-part="control"><p class="small">Com a coleta ativa, Rotom consulta o mercado do PokéIdle periodicamente pela sessão do jogo, mesmo com o painel fechado. Dados no perfil local. Nenhuma compra real.</p>
           <label><input id="continuous" type="checkbox"> Coleta global de anúncios</label>
           <label><input id="history-enabled" type="checkbox"> Vendas de Pokémon e itens</label>
           <p id="pi-health"></p>
-          <div class="row"><button id="export-sales" class="action">Exportar vendas</button><button id="export">Anúncios e log</button></div>
-          <h3>Vendas recentes · por unidade</h3><div id="recent"></div><details><summary>Detalhes da coleta</summary>
+          </div><div data-part="export" class="row"><button id="export-sales" class="action">Exportar vendas</button><button id="export">Anúncios e log</button></div>
+          <div data-part="sales"><h3>Vendas recentes · por unidade</h3><div id="recent"></div></div><details data-part="control"><summary>Detalhes da coleta</summary>
             <p id="history-status" class="small"></p><p id="global-status" class="small"></p>
             <p id="refresh-status" class="small"></p>
             <p class="small">Anúncios retirados não contam como venda. Vendas idênticas sem ID no mesmo instante podem ser agrupadas.</p>
@@ -5356,6 +5454,7 @@ globalThis.RotomSeller=(()=>{
         <div data-page="manual" hidden>
           <div class="wallet"><span>Carteira manual</span><b id="wallet"></b></div>
           <p class="status" id="status"></p>
+          <div data-switch></div><div data-part="scenario">
           <h3>Simular Pokémon</h3>
         <div class="fields">
           <label class="wide">Espécie/forma exata<input id="species" placeholder="Pesquisar espécie ou forma" maxlength="70"></label>
@@ -5376,15 +5475,15 @@ globalThis.RotomSeller=(()=>{
         </div>
         <div class="row"><button class="secondary" id="preset" type="button">Exemplo Scizor</button><button class="action" id="simulate" type="button">Simular cenário</button></div>
         <div class="box hidden" id="manual-result"></div>
-        <h3>Vitrine visível</h3>
+        </div><div data-part="market"><h3>Vitrine visível</h3>
         <div id="opportunities" class="small">Abra Comunidade → Pokémon → Coins e clique numa espécie para abrir ofertas individuais. A leitura usa somente cartões visíveis.</div>
-        <h3>Posições e cenários</h3>
+        </div><div data-part="history"><h3>Posições e cenários</h3>
         <div id="positions" class="history"></div>
 
-          <div class="row"><button id="refresh-market" disabled>Atualizar vitrine visível</button></div>
+          </div><div data-part="market" class="row"><button id="refresh-market" disabled>Atualizar vitrine visível</button></div>
           <p class="small">A carteira manual usa retorno mínimo de 15%. A vitrine considera somente cartões visíveis.</p>
         </div>
-        <div data-page="prefs" hidden><h3>Simulação de revenda</h3>
+        <div data-page="prefs" hidden><div class="rd-info">Ajustes da carteira virtual · sem gastar Coins do jogo</div><h3>Simulação de revenda</h3>
         <label class="small"><input id="auto-sim-enabled" type="checkbox"> Simulação automática</label>
         <label class="small"><input id="items-sim-enabled" type="checkbox"> Simular também itens em Coins</label>
         <div class="fields">
@@ -5401,6 +5500,10 @@ globalThis.RotomSeller=(()=>{
           </details>
         </div></div>
       </section>`;
+    const sections=(id,title,groups)=>PiTools.sections(shadow.querySelector('[data-page="'+id+'"]'),title,groups);
+    sections('auto','Carteira virtual',{stock:['Posições','feira'],history:['Testar pedras','gem']});
+    sections('data','Coleta',{control:['Coleta','radar'],sales:['Vendas','coin'],export:['Exportar','guia']});
+    sections('manual','Carteira manual',{scenario:['Simular','bolas'],market:['Vitrine','feira'],history:['Posições','guia']});
     for (const tab of shadow.querySelectorAll('[data-tab]')) {
       tab.addEventListener('click',()=>{
         for(const button of shadow.querySelectorAll('[data-tab]'))button.setAttribute('aria-pressed',String(button===tab));
@@ -6810,7 +6913,7 @@ globalThis.RotomUpgradePanel=(()=>{
         #up-slots label{display:flex;gap:6px;align-items:center;cursor:pointer}
         #up-stats{color:#edc9b8;margin-bottom:6px}
       </style>
-      <div class="up-top"><div class="up-row"><strong>Radar de upgrades</strong><span>${board?'Farm · ':''}<b id="up-status"></b></span></div>
+      <div class="up-top" id="up-farm-summary"><div class="up-row"><strong>Radar de upgrades</strong><span>${board?'Farm · ':''}<b id="up-status"></b></span></div>
       <small id="up-name"></small><small id="up-wallet"></small>
       </div>${board?.html??''}
       <div id="up-farm">
@@ -6827,7 +6930,7 @@ globalThis.RotomUpgradePanel=(()=>{
       <label>Importar tabela<input type="file" id="up-csv" accept=".csv,text/csv"></label>
       <small>Substitui a importação anterior deste treinador. Nomes de jogadores são descartados.</small>
       <button id="up-forget" hidden>Remover tabela importada</button></details>
-      <small id="up-stats" ></small><div id="up-list"></div>
+      <small id="up-stats" ></small><div id="up-list" class="rd-grid"></div>
       <details><summary>Como as sugestões são escolhidas</summary>
       <small>Usa os cinco da equipe visível. Por padrão compara os dois de contato de menor nível, ou os dois mais baixos quando faltam atacantes de contato. Confira se a formação de PvP é a mesma.</small>
       <small>Oferta em Coins dentro do saldo, nível do treinador e filtros. Só entram espécies novas, de nível igual ou maior, que ampliam a cobertura de tipos ou mantêm a soma e ganham pelo menos 100 níveis. A ordem prioriza cobertura, menos perdas e menor preço. Até oito espécies.</small>
@@ -6923,6 +7026,8 @@ globalThis.RotomMarketRadar=(()=>{
         #market-radar>.tabs:first-of-type button{grid-column:span 3;padding-inline:1px}
         #market-radar>.tabs:first-of-type:has(#show-upgrades) button:nth-child(-n+3){grid-column:span 2}
       }
+      #market-radar .radar-panes button{display:grid;justify-items:center;gap:3px;flex:1;padding:6px 1px}
+      #market-radar .radar-panes button::before{display:none}
       #market-radar .fields{align-items:end}
       #market-radar .line>*{min-width:0}
       #market-radar .box .buttons button{font-size:11px;padding:6px}
@@ -6936,7 +7041,7 @@ globalThis.RotomMarketRadar=(()=>{
       #market-radar .market-note{padding:6px 0;font-size:12px;margin:0}
       #market-radar h3{margin:9px 0}
     </style>
-    <div class="tabs">${Object.entries(panes).map(([k,title])=>`<button id="show-${k}">${title}</button>`).join('')}</div>
+    <div class="tabs radar-panes">${Object.entries(panes).map(([k,title])=>`<button id="show-${k}">${PiTools.icon(({alerts:'radar',upgrades:'pvp',catalog:'guia',events:'dex',stock:'ultra'})[k],20)}${title}</button>`).join('')}</div>
     <p class="intro" id="collection"></p>
     <section id="pane-alerts">
       <div class="catalog-heading"><h3 id="rule-count"></h3><button id="pause-all"></button></div>
@@ -6967,6 +7072,7 @@ globalThis.RotomMarketRadar=(()=>{
         <label>Categoria<select id="category"><option value="">Todas</option>${categories.map(c=>'<option>'+c+'</option>').join('')}</select></label></div>
       <div class="checks">${check('catalog-shiny','Shiny')}${check('catalog-p5','P5')}</div>
       <div class="fields">${numeric('catalog-note','Nota mínima',10,0.001)}${check('catalog-mine','Marcados por mim')}</div>
+      <button id="catalog-clear">Limpar filtros</button>
       <p id="catalog-state" class="market-note" role="status"></p><div id="catalog-list"></div>
       <div class="buttons"><button id="catalog-prev">Anterior</button><button id="catalog-next">Próxima</button></div>
     </section>
@@ -7180,6 +7286,11 @@ globalThis.RotomMarketRadar=(()=>{
       }catch{if(attached()&&token===loadToken)$('catalog-state').textContent='Falha ao ler os anúncios locais.';}
     }
     $('pane-catalog').oninput=()=>{page=0;renderCatalog();};
+    $('catalog-clear').onclick=()=>{
+      for(const k of ['catalog-name','category','catalog-note'])$(k).value='';
+      for(const k of ['catalog-shiny','catalog-p5','catalog-mine'])$(k).checked=false;
+      page=0;renderCatalog();$('catalog-name').focus();
+    };
     $('catalog-reload').onclick=loadCatalog;
     $('catalog-prev').onclick=()=>{page--;renderCatalog();};
     $('catalog-next').onclick=()=>{page++;renderCatalog();};
@@ -7517,7 +7628,7 @@ globalThis.RotomDirectory=(()=>{
     return {mount,remember};
   }
   const category=key=>groups.find(([, ,links])=>links.some(([id])=>id===key))?.[0];
-  return {css,create,preference,category,title:key=>titles.get(key)};
+  return {css,create,preference,category,sprite:key=>sprites[key]||groups.find(([, ,rows])=>rows.some(([id])=>id===key))?.[1]||"guia",title:key=>titles.get(key)};
 })();
 
 </script>
@@ -7563,8 +7674,8 @@ globalThis.RotomDirectory=(()=>{
     #guide-nav button:hover:not([aria-pressed=true]){background:var(--raised);color:var(--text)}
     #guide-nav #buy.live{box-shadow:inset 0 -3px #44c99a}
     .head:has(#guide-back:not([hidden])) .lens{display:none}
-    #guide-title{min-width:0;font-size:14px;overflow-wrap:anywhere}
-    @media(max-width:380px){#guide-title{font-size:12px}}
+    #guide-title{display:flex;gap:7px;align-items:center;min-width:0;font-size:14px;overflow-wrap:anywhere}
+    @media(max-width:380px){#guide-title{font-size:11px}#guide-title svg{display:none}}
     #guide-title:focus{outline:none}
     #guide-nav #radar.has-hit{box-shadow:inset 0 -3px #58dcac}
     #guide:not(:has(#home[aria-pressed=true])) #toast{display:none}
@@ -7684,7 +7795,12 @@ globalThis.RotomDirectory=(()=>{
     }
     if(next==='home')trail.length=0;
     tab=next;render(seed);
-    if(key==='upgrades')radar.show('upgrades');
+    if(key==='upgrades'){
+      radar.show('upgrades');
+      $('guide-title').textContent=D.title(key);
+      $('guide-title').insertAdjacentHTML('afterbegin',PiTools.icon(D.sprite(key),23));
+      $('market-radar').querySelector('.radar-panes').hidden=true;
+    }
     if(!standalone)$('guide-title').focus({preventScroll:true});
   }
 
@@ -7775,7 +7891,7 @@ globalThis.RotomDirectory=(()=>{
     sniper=RotomSniper.create({db,find,matrix:data.matrix,fmt,esc,onBadge:badge,
       onTeam:team=>account?.recordTeam(team),onManual:rows=>upgrades?.observe(rows,true),
       openMatches:arena?()=>go('matches'):null,
-      openUpgrades:()=>{go('upgrades');upgrades.select('excluded');},
+      openUpgrades:(mode='excluded')=>{go('upgrades');upgrades.select(mode);},
       collector:globalThis.__FeiraLabGlobalCollector});
   }
   const selection=key=>plan[key].map(find).filter(Boolean);
@@ -7788,8 +7904,8 @@ globalThis.RotomDirectory=(()=>{
   function render(seed,returning=false){
     if(!data) return;
     $('guide-back').hidden=standalone||tab==='home';
-    const section=['assets','sales','ads','coins','economy'].includes(tab)?'Mercado':D.category(tab);
-    $('guide-title').textContent=tab==='home'?'Guia do treinador':buttons[tab]?D.title(tab):'Guia · '+section;
+    $('guide-title').textContent=tab==='home'?'Guia do treinador':D.title(tab)||'Guia';
+    if(tab!=='home')$('guide-title').insertAdjacentHTML('afterbegin',PiTools.icon(D.sprite(tab),23));
     $('guide-back').title='Voltar para '+(D.title(trail.at(-1)?.key)||'Início');
     $('guide-back').setAttribute('aria-label',$('guide-back').title);
     notice('');
