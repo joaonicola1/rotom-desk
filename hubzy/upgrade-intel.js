@@ -5,6 +5,12 @@ globalThis.RotomUpgradeIntel=(()=>{
   const G=globalThis.RotomGuide??require('../extension/src/guide/engine');
   const U=globalThis.RotomUpgrades??require('../extension/src/guide/upgrades');
   const S=globalThis.RotomSniperCore??require('./sniper-core');
+  // This preference belongs to the reader. Never put it in the signed order.
+  const wideKey=nick=>'rotom:sniper:wide:v1:'+encodeURIComponent(nick);
+  const wideCap=200000000;
+  const alertCap=(c,unit)=>c.wide&&unit==='Coins'?Math.max(c.limit,wideCap):S.cap(c,unit);
+  const view=c=>({...c,order:null,limit:alertCap(c,'Coins')});
+  const extended=(c,r)=>r.currency==='Coins'&&r.price>c.limit&&r.price<=alertCap(c,'Coins');
   function advice(price,report,{blocked=[],risk=false}={}){
     const ref=report?.reference;
     const delta=ref?(price-ref)/ref:null;
@@ -77,29 +83,36 @@ globalThis.RotomUpgradeIntel=(()=>{
       h.delta>0&&(100*h.delta>=3*h.base||5*h.delta>=h.out.pvp)&&
       h.after.attack.length+h.after.safe.length>=35;
   }
-  const reviewOrder=(a,b)=>b.after.attack.length+b.after.safe.length-a.after.attack.length-a.after.safe.length||fitOrder(a,b);
+  const major=h=>h.out.pvp>0&&5*h.delta>2*h.out.pvp&&
+    (!h.blocked||h.blocked.every(k=>['gain','attack','defense'].includes(k)));
+  const forReview=h=>near(h)||major(h);
+  const reviewOrder=(a,b)=>Number(major(b))-Number(major(a))||b.after.attack.length+b.after.safe.length-a.after.attack.length-a.after.safe.length||fitOrder(a,b);
   function screen(c,row,env){
-    if(row.price>S.cap(c,row.currency)||row.price>S.funds(env,row.currency)||row.pokemon?.level>env.level||
+    if(row.price>alertCap(c,row.currency)||row.price>S.funds(env,row.currency)||row.pokemon?.level>env.level||
       !(row.observedState==='aberto'||row.retainedUntil&&['retido','retencao'].includes(G.normalize(row.observedState))))return null;
-    const all={...c,order:null,slots:c.team.map(t=>t.id)};
-    return S.review(all,row,env).filter(near).map(h=>({...h,advisory:true,fit:fit(h,c,env)}))
+    const all={...view(c),slots:c.team.map(t=>t.id)};
+    const options=S.review(all,row,env);
+    const extra=extended(c,row);
+    const pass=extra&&options.filter(h=>!h.blocked.length).sort(slotOrder)[0];
+    if(pass)return {...pass,extended:true,advisory:true};
+    return options.filter(forReview).map(h=>({...h,extended:extra,advisory:true,fit:fit(h,c,env)}))
       .sort(reviewOrder)[0]||null;
   }
   function slotAlert(h){
-    return h.name===h.out.name&&h.blocked.every(k=>k==='gain')&&h.reach>=h.oldReach&&
+    return major(h)||h.name===h.out.name&&h.blocked.every(k=>k==='gain')&&h.reach>=h.oldReach&&
       h.after.attack.length===18&&h.after.safe.length===18&&
       (h.delta*5>=h.out.pvp||100*h.delta>=3*h.base);
   }
   // Keep the strongest affordable swap per species, currency and slot. This
   // pass has no permissions, timer, recent-offer map or scoring for checkout.
   function archive(c,env,sales){
-    const best=new Map(),scope={...c,order:null,slots:c.team.map(t=>t.id)};
+    const best=new Map(),scope={...view(c),slots:c.team.map(t=>t.id)};
     const minimum=Math.min(...c.team.map(t=>t.pvp));
     const index=U.indexSales(sales,env.now,24*U.TTL);
     function visit(r){
       const age=env.now-r.lastSeenAt,price=r.lastPrice??r.price;
       if(!Number.isSafeInteger(r.lastSeenAt)||age<U.TTL||age>=24*U.TTL||r.kind!=='pokemon'||
-        r.own||r.auction||r.observedState!=='aberto'||price>S.cap(c,r.currency)||
+        r.own||r.auction||r.observedState!=='aberto'||price>alertCap(c,r.currency)||
         price>S.funds(env,r.currency)||r.pokemon?.level>env.level||U.laterSale(r,index))return;
       const power=env.estimate(r.pokemon);
       if(!(power?.pvp>minimum))return;
@@ -108,7 +121,7 @@ globalThis.RotomUpgradeIntel=(()=>{
         .sort(slotOrder)[0];
       if(!h)return;
       const key=[h.currency,h.name,h.out.id].join('|');
-      if(!best.has(key)||S.rank(h,best.get(key))<0)best.set(key,{...h,advisory:true});
+      if(!best.has(key)||S.rank(h,best.get(key))<0)best.set(key,{...h,extended:extended(c,row),advisory:true});
     }
     const list=()=>S.units(c).flatMap(unit=>[...best.values()].filter(x=>x.currency===unit)
       .sort((a,b)=>Number(slotAlert(b))-Number(slotAlert(a))||S.rank(a,b)).slice(0,6));
@@ -116,9 +129,9 @@ globalThis.RotomUpgradeIntel=(()=>{
   }
   function liveCache(){
     let data=new WeakMap(),last,context;
-    return (c,row,env)=>{
+    return (c,row,env,wide=false)=>{
       if(env.now-row.at>=S.lifetime||env.now<row.at)return {};
-      const key=[env.nick,env.level,env.balance,env.gems].join('|');
+      const key=[env.nick,env.level,env.balance,env.gems,wide].join('|');
       if(last!==c||key!==context){last=c;context=key;data=new WeakMap();}
       if(!data.has(row)){
         let calculated=false,power;
@@ -130,7 +143,12 @@ globalThis.RotomUpgradeIntel=(()=>{
         // Avoid computing 5 coverage matrices when even the weakest slot
         // cannot improve. The cached observation is replaced on each page.
         const useful=power?.pvp>0&&c.team.some(t=>t.pvp<power.pvp);
-        data.set(row,{lead,other,review:lead||other||!useful?null:screen(c,row,local)});
+        // Only the original profile above can supply a lead. Extended prices
+        // go through review(), even when every other filter would pass.
+        const reader={...c,wide};
+        const pick=lead||other||!(useful||extended(reader,row))?null:screen(reader,row,local);
+        const extra=pick&&pick.blocked.length===0;
+        data.set(row,{lead,other:extra?pick:other,review:extra?null:pick});
       }
       return data.get(row);
     };
@@ -140,17 +158,17 @@ globalThis.RotomUpgradeIntel=(()=>{
     const good=[],excluded=[];
     if(!c?.enabled||!S.valid(c,env.nick,find))return {good,excluded};
     const current=G.coverage(c.team.map(t=>find(t.name)),matrix);
-    const scope=env.allSlots?{...c,slots:c.team.map(t=>t.id),order:null}:c;
+    const scope={...view(c),slots:env.allSlots?c.team.map(t=>t.id):c.slots};
     const cheapestSlot=Math.min(...c.team.filter(t=>scope.slots.includes(t.id)).map(t=>t.level));
     for(const r of rows){
       if(!Number.isSafeInteger(r?.lastSeenAt)||now-r.lastSeenAt>=U.TTL||U.laterSale(r,sales))continue;
       const row={...r,price:r.lastPrice??r.price,at:r.lastSeenAt};
-      const options=S.review(scope,row,env).map(hit=>({...hit,advisory:!c.slots.includes(hit.out.id)}))
+      const options=S.review(scope,row,env).map(hit=>({...hit,extended:extended(c,row),advisory:extended(c,row)||!c.slots.includes(hit.out.id)}))
         .sort((a,b)=>!a.blocked.length&&!b.blocked.length&&a.advisory!==b.advisory?
           Number(a.advisory)-Number(b.advisory):slotOrder(a,b));
       if(!options.length)continue;
       if(options[0].blocked.length&&env.allSlots){
-        const nearOptions=options.filter(near);
+        const nearOptions=options.filter(forReview);
         if(nearOptions.length){
           const candidate=nearOptions.map(h=>({...h,fit:fit(h,c,env)})).sort(reviewOrder)[0];
           const index=options.findIndex(h=>h.out.id===candidate.out.id);
@@ -175,6 +193,6 @@ globalThis.RotomUpgradeIntel=(()=>{
       Number(a.blocked.includes('limit'))-Number(b.blocked.includes('limit'))||b.delta-a.delta||b.at-a.at);
     return {good,excluded};
   }
-  return {slotAlert,archive,analyze,overlaps,advice,fit,describe,fitOrder,evidence,near,liveCache};
+  return {wideKey,wideCap,alertCap,major,forReview,slotAlert,archive,analyze,overlaps,advice,fit,describe,fitOrder,evidence,near,liveCache};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.RotomUpgradeIntel;

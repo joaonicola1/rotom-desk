@@ -31,7 +31,7 @@ globalThis.RotomSniper=(()=>{
     let message='',lastPage=0,seen=0,leads=[],lastDraw='',paused=false;
     let lastAuto={},since=Date.now(),lastBadge='',filterWarning='';
     const recent=new Map(),tried=new Set();
-    let alerts=[],others=[],alertError=false;
+    let alerts=[],others=[],alertError=false,wide=false;
     function logAlerts(rows,manual){
       if(!rows.length)return;
       const name=nick,key=S.alertsKey(name);
@@ -72,11 +72,12 @@ globalThis.RotomSniper=(()=>{
     }
     async function sync(){
       const name=B.account(),e=++epoch;
-      nick=name;cfg=null;battles=[];alerts=[];alertError=false;loading=true;reset();history.load(name,[]);draw(true);
+      nick=name;cfg=null;wide=false;battles=[];alerts=[];alertError=false;loading=true;reset();history.load(name,[]);draw(true);
       try{
         if(!name)return;
-        const key=S.key(name),hkey=S.historyKey(name),akey=S.alertsKey(name),arenaKey=RotomArena.key(name),saved=await db.get([key,hkey,akey,arenaKey]),data=saved[key];
+        const key=S.key(name),hkey=S.historyKey(name),akey=S.alertsKey(name),arenaKey=RotomArena.key(name),saved=await db.get([key,hkey,akey,arenaKey,I.wideKey(name)]),data=saved[key];
         if(!contextOK(e,name))return;
+        wide=saved[I.wideKey(name)]===true;
         battles=saved[arenaKey]||[];history.load(name,saved[hkey]);
         alerts=S.alerts(saved[akey],[],false);
         if(S.valid(data,name,find))cfg=data;
@@ -106,13 +107,13 @@ globalThis.RotomSniper=(()=>{
       for(const [id,row] of recent)if(state.now-row.at>=S.lifetime){recent.delete(id);tried.delete(id);}
       leads=[];others=[];suggestions=[];
       if(active())for(const row of recent.values()){
-        const {lead,other,review}=inspect(cfg,row,state);
+        const {lead,other,review}=inspect(cfg,row,state,wide);
         if(lead)leads.push(lead);
         else if(other)others.push(other);
         else if(review)suggestions.push(review);
       }
       leads.sort(S.rank);others.sort(S.rank);
-      suggestions.sort((a,b)=>Number(I.slotAlert(b))-Number(I.slotAlert(a))||S.rank(a,b));
+      suggestions.sort((a,b)=>Number(I.major(b))-Number(I.major(a))||Number(I.slotAlert(b))-Number(I.slotAlert(a))||S.rank(a,b));
       if(S.armed(cfg))history.track(leads.filter(h=>h.currency===orderCurrency()&&!tried.has(h.listingId)&&
         (!cfg.order.listing||cfg.order.listing===h.listingId)),timing,state.now);
       clearTimeout(wakeTimer);
@@ -311,6 +312,11 @@ globalThis.RotomSniper=(()=>{
       if(area!=='local'||!nick)return;
       const games=changes[RotomArena.key(nick)];
       if(games){battles=games.newValue||[];summary=null;}
+      const preference=changes[I.wideKey(nick)];
+      if(preference){
+        wide=preference.newValue===true;
+        if(cfg?.enabled){analyze();draw(true);onBadge();}
+      }
       const updates=changes[S.alertsKey(nick)];
       if(updates){alerts=S.alerts(updates.newValue,[],false);draw();}
       const changed=changes[S.key(nick)];
@@ -391,7 +397,7 @@ globalThis.RotomSniper=(()=>{
         ${on?`<dl class="sn-filters">
           <dt>Prioridade</dt><dd>${cfg.team.filter(t=>cfg.slots.includes(t.id)).map(t=>esc(t.name)).join(' ou ')}</dd>
           <dt>Ganho mínimo</dt><dd>+${cfg.gain}% no time</dd>
-          <dt>Preço máximo</dt><dd>${money(cfg.limit)}${cfg.gemLimit?'<br>'+money(cfg.gemLimit,'Gemas'):''}</dd>
+          <dt>Avisos até</dt><dd>${money(I.alertCap({...cfg,wide},'Coins'))}${cfg.gemLimit?'<br>'+money(cfg.gemLimit,'Gemas'):''}</dd>
           <dt>Cobertura</dt><dd>Ataque 18/18<span class="sn-divider"> · </span><span class="sn-defense">Defesa 18/18</span></dd>
         </dl>`:'<small>Ataque e defesa precisam cobrir todos os 18 tipos.</small>'}</div>
         <div id="sn-recovery" hidden><small>Retoma a leitura pública. Autorizações anteriores do PvP e da Feira continuam valendo.</small>
@@ -400,14 +406,17 @@ globalThis.RotomSniper=(()=>{
         ${receipt?`<small>Autorização usada · ${stamp(receipt.at)} · ${esc(receipt.name)} · ${money(receipt.price,receipt.currency)}. Confira a entrega no RMT.</small>`:''}
         ${on?`<div class="sn-stack">${auto?'<button id="sn-cancel" class="sn-stop">Cancelar compra e só avisar</button>':''}
           <button id="sn-stop">Desligar sniper</button></div>`:''}
-        ${on?'<button class="sn-jump" id="sn-jump" hidden></button>':''}
+        ${on?`<label class="sn-check"><input id="sn-wide" type="checkbox" ${wide?'checked':''}>
+          Ampliar avisos até ${money(I.wideCap)}</label>
+          <small>Acima de ${money(cfg.limit)}, só avisos. Ganhos acima de 40% na vaga recebem destaque mesmo abaixo da meta do time.</small>
+          <button class="sn-jump" id="sn-jump" hidden></button>`:''}
         <details id="sn-setup" ${!on||draft?'open':''}><summary>${on?'Formação e filtros':'Configurar com a equipe de PvP'}</summary>
         <small>Lê apenas o tabuleiro. Não troca nem vende titulares.</small>
         <div class="sn-stack"><button id="sn-read">${team.length?'Atualizar equipe do PvP':'Ler equipe do PvP'}</button></div>
         ${team.length?`<b>Quais vagas podem receber uma compra?</b><small>As cinco vagas geram avisos. Só as marcadas podem usar uma autorização.</small>
         <div id="sn-slots">${team.map(t=>`<label class="sn-check"><input type="checkbox" value="${t.id}" ${selected.includes(t.id)?'checked':''}>
           ${esc(t.name)} · ${fmt(t.level)} <b>⚔ ${fmt(t.pvp)}</b></label>`).join('')}</div>
-        <div class="fields"><label>Até (Coins)<input id="sn-cap" type="number" min="1" step="1" value="${cfg?.limit??35000000}"></label>
+        <div class="fields"><label>Teto base (Coins)<input id="sn-cap" type="number" min="1" step="1" value="${cfg?.limit??35000000}"></label>
         <label>Até (Gemas)<input id="sn-gem-cap" type="number" min="1" step="1" placeholder="Desligado" value="${cfg?.gemLimit??''}"></label>
         <label>Ganho (%)<input id="sn-gain" type="number" min="1" max="1000" step="1" value="${cfg?.gain??15}"></label><small>Deixe Gemas em branco para acompanhar só Coins.</small></div>
         <div class="sn-stack"><button id="sn-watch">Ativar só avisos</button></div>
@@ -455,7 +464,13 @@ globalThis.RotomSniper=(()=>{
         });
         if(on){
           const e=epoch,owner=nick;
-          const change=RotomSniperReview.mount(root,{collector,cfg,env,valid:()=>contextOK(e,owner),verify,esc,money,pct,unit:()=>currency});
+          bind('wide',async()=>{
+            if(!contextOK(e,owner))return;
+            $('wide').disabled=true;
+            try{await db.set({[I.wideKey(owner)]:$('wide').checked});}
+            catch{if(contextOK(e,owner)){message='Falha ao salvar o teto dos avisos.';draw(true);}}
+          });
+          const change=RotomSniperReview.mount(root,{collector,cfg:{...cfg,order:null,wide},env,valid:()=>contextOK(e,owner),verify,esc,money,pct,unit:()=>currency});
           for(const b of $('units').children)b.onclick=()=>{currency=b.dataset.unit;change();draw();};
         }
         if(on)$('jump').onclick=()=>{
@@ -502,7 +517,7 @@ globalThis.RotomSniper=(()=>{
       if($('past').open||rebuild){
         const past=alerts.map(a=>`<article class="sn-tile">
           <b>${esc(a.name)} · ${money(a.price,a.currency)}</b>
-          <small>Nv. ${fmt(a.level)} · +${pct(a)} por ${esc(a.slot)}${a.advisory?' · vaga extra':''}</small>
+          <small>Nv. ${fmt(a.level)} · +${pct(a)} no time · ${esc(a.slot)}${a.slotPower?' +'+pct({...a,base:a.slotPower}):''}${a.extended?' · teto ampliado':''}</small>
           <small>${new Date(a.at).toLocaleString('pt-BR')} · #${esc(a.listingId)} · ${a.manual?'Manual':'Coletor'} · ${Date.now()-a.at>=S.lifetime?'Reconfirmar':'Recente'}</small></article>`).join('');
         const html=past||'<small>Nenhum aviso registrado.</small>';
         if($('alerts').innerHTML!==html)$('alerts').innerHTML=html;
@@ -549,15 +564,17 @@ globalThis.RotomSniper=(()=>{
         $('latency').textContent='Intervalo mediano · '+cadence+(evidence.losses<3?' · PvP por tipos e alcance. A análise de dano requer 3 derrotas com dano da mesma formação.':'');
       }
       const slot=active()&&suggestions.find(h=>units.includes(h.currency)&&I.slotAlert(h));
-      const alert=slot?`<article class="sn-tile"><b class="sn-tag">Melhora na vaga · só aviso</b>
-        <strong>${esc(slot.name)} · ${money(slot.price,slot.currency)}</strong>
-        <small>+${pct({...slot,base:slot.out.pvp})} na vaga · +${pct(slot)} no time · 18/18 nos dois lados · sem perder alcance</small></article>`:'';
+      const alert=slot?`<article class="sn-tile"><b class="sn-tag">${I.major(slot)?'Destaque':'Melhora'} na vaga · só aviso</b>
+        <div><strong>${esc(slot.name)} · ${money(slot.price,slot.currency)}</strong></div>
+        <small>+${pct({...slot,base:slot.out.pvp})} por ${esc(slot.out.name)} · +${pct(slot)} no time</small>
+        <small>Ataque ${slot.after.attack.length}/18 · Defesa ${slot.after.safe.length}/18 · Alcance ${slot.oldReach} → ${slot.reach}</small></article>`:'';
       if($('slot-alert').innerHTML!==alert)$('slot-alert').innerHTML=alert;
       const cards=active()?ranked([...leads,...others]).map(h=>{
         const seconds=Math.max(0,Math.ceil(((h.retainedUntil||0)-Date.now())/1000));
         return `<article class="sn-tile"><div class="sn-line"><strong>${esc(h.name)} · P${h.pokemon.power}</strong><b class="sn-tag">+${pct(h)}</b></div>
         <small>Nv. ${fmt(h.pokemon.level)} · IV ${h.pokemon.ivTotal} · ${money(h.price,h.currency)}</small>
-        ${h.advisory?'<small class="sn-tag">Vaga extra · só aviso</small>':''}
+        ${I.major(h)?'<small class="sn-tag">Destaque na vaga · acima de 40%</small>':''}
+        ${h.advisory?'<small class="sn-tag">'+(h.extended?'Teto ampliado':'Vaga extra')+' · só aviso</small>':''}
         <small>Vaga de ${esc(h.out.name)} · alcance ${h.oldReach} → ${h.reach}</small>
         <small class="${h.fit.risks.length?'sn-warn':''}">+${pct({...h,base:h.out.pvp})} na vaga · ${esc(I.describe(h.fit))}</small>
         <small>Time ⚔ ${fmt(h.base)} → ${fmt(h.base+h.delta)} · ${h.currency==='Gemas'?fmt(h.delta/h.price)+' pontos por Gema':fmt(h.price/h.delta)+' Coins por ponto'}</small>
@@ -566,7 +583,8 @@ globalThis.RotomSniper=(()=>{
       if(lastDraw!==cards){$('list').innerHTML=cards;lastDraw=cards;}
       const near=active()?ranked(suggestions):[];
       const review=near.length?`<b>Revisar · sem compra automática</b>
-        <small>+3% no time ou +20% na vaga, com até uma lacuna de cobertura.</small>`+near.map(h=>`<article class="sn-tile">
+        <small>+3% no time ou +20% na vaga com até uma lacuna. Acima de 40% na vaga, confira todas as perdas de cobertura.</small>`+near.map(h=>`<article class="sn-tile">
+        ${I.major(h)?'<small class="sn-tag">Destaque na vaga</small>':''}
         <strong>${esc(h.name)} · ${money(h.price,h.currency)}</strong>
         <small>Por ${esc(h.out.name)} · +${pct({...h,base:h.out.pvp})} na vaga · +${pct(h)} no time</small>
         <small>${h.blocked.includes('gain')?'Abaixo de +'+cfg.gain+'% · ':''}Ataque ${h.after.attack.length}/18 · Defesa ${h.after.safe.length}/18</small>
@@ -600,7 +618,7 @@ globalThis.RotomSniper=(()=>{
     function profile(){
       if(!watching())return null;
       const {v,nick,enabled,team,slots,gain,limit,gemLimit}=cfg;
-      return {evidence:report(),v,nick,enabled,team:team.map(t=>({...t})),slots:[...slots],gain,limit,gemLimit};
+      return {evidence:report(),wide,v,nick,enabled,team:team.map(t=>({...t})),slots:[...slots],gain,limit,gemLimit};
     }
     return {active,gems:()=>active()&&!!cfg.gemLimit,orderCurrency,armed:()=>active()&&S.armed(cfg),observe,mount,label,highlight,profile,
       warning:()=>watching()?health()?.detail:''};

@@ -155,7 +155,8 @@ globalThis.RotomSniperCore=(()=>{
     for(const h of hits){
       const {listingId,currency,price,name,base,delta,at}=h;
       rows.set(opportunity(h),{listingId,currency,price,name,base,delta,at,manual,
-        retainedUntil:h.retainedUntil||null,slot:h.out.name,level:h.pokemon.level,advisory:!!h.advisory});
+        retainedUntil:h.retainedUntil||null,slot:h.out.name,slotPower:h.out.pvp,level:h.pokemon.level,
+        extended:!!h.extended,advisory:!!h.advisory});
     }
     if(Array.isArray(previous))for(const h of previous){
       if(!h||!id(h.listingId)||!pos(h.at))continue;

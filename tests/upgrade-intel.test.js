@@ -181,3 +181,49 @@ test('same-species alerts require full coverage and range without lowering the p
   for(const change of [{delta:19},{name:'Dragonite'},{blocked:['limit']},{reach:1},
     {after:{...h.after,safe:Array(17)}}])assert.ok(!I.slotAlert({...h,...change}));
 });
+
+test('expanded Coins alerts leave both signatures and the one-shot queue untouched',()=>{
+  const wallet={...env,balance:250000000,gems:300};
+  for(const currency of ['Gemas','Coins']){
+    const cfg={...c,gemLimit:100};
+    cfg.order={currency,token:'once',listing:null,scope:S.fingerprint(cfg,currency)};
+    const snapshot=structuredClone(cfg),inspect=I.liveCache(),row={...offer,at:env.now,price:200000000};
+    assert.equal(inspect(cfg,row,wallet).other,null);
+    const {lead,other}=inspect(cfg,row,wallet,true);
+    assert.equal(lead,null);
+    assert.ok(other.extended&&other.advisory);
+    assert.equal(S.queue([other],cfg.order,new Set(),env.now).ready,null);
+    assert.equal(S.consume(cfg,'once',other,env.now),null);
+    assert.equal(S.score(cfg,row,wallet),null);
+    assert.equal(inspect(cfg,row,wallet,false).other,null);
+    for(const patch of [{price:200000001},{currency:'Gemas',price:101},{own:true},{auction:true},{observedState:'desconhecido'}]){
+      const result=inspect(cfg,{...row,...patch},wallet,true);
+      assert.ok(!result.lead&&!result.other&&!result.review);
+    }
+    const reader={...cfg,wide:true};
+    assert.ok(I.analyze([row],[],reader,wallet).good[0].advisory);
+    const archive=I.archive(reader,wallet,[]);
+    archive.visit({...row,lastSeenAt:env.now-U.TTL});
+    assert.ok(archive.list()[0].extended);
+    assert.deepEqual(cfg,snapshot);
+    assert.ok(S.armed(cfg));
+    assert.ok(inspect(cfg,{...row,currency,price:currency==='Coins'?c.limit:100},wallet,true).lead);
+  }
+});
+test('strictly above 40% in a slot flags even a different species below the team goal, with coverage warnings',()=>{
+  const h={name:'Dragonite',out:{name:'Lucario',pvp:100},delta:40,base:1000,
+    after:{attack:Array(17),safe:Array(17)},blocked:['gain','attack','defense']};
+  assert.ok(!I.slotAlert(h));
+  assert.ok(I.slotAlert({...h,delta:41}));
+  for(const reason of ['duplicate','limit','balance','level','unknown','state'])
+    assert.ok(!I.forReview({...h,delta:41,blocked:[reason]}));
+  const row={...smaller,price:95000000};
+  const {lead,review}=I.liveCache()(c,row,{...env,balance:100000000},true);
+  assert.ok(!lead&&review.extended&&I.major(review));
+  assert.ok(I.slotAlert(review));
+  assert.equal(review.out.name,'Charizard');
+  assert.ok(review.delta/review.base<.15);
+  const [alert]=S.alerts([], [review],false);
+  assert.equal(alert.slotPower,review.out.pvp);
+  assert.equal(alert.extended,true);
+});

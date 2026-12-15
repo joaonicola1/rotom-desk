@@ -19,7 +19,7 @@ globalThis.RotomUpgradeBoard=(()=>{
       config=profile;context=env;
       if(!profile?.gemLimit)unit='Coins';
       data=I.analyze(rows,sales,config,{...env,matrix,find,estimate,allSlots:true});
-      data.review=data.excluded.filter(I.near).sort((a,b)=>Number(env.now-a.at>=S.lifetime)-Number(env.now-b.at>=S.lifetime)||I.fitOrder(a,b));
+      data.review=data.excluded.filter(I.forReview).sort((a,b)=>Number(env.now-a.at>=S.lifetime)-Number(env.now-b.at>=S.lifetime)||Number(I.major(b))-Number(I.major(a))||I.fitOrder(a,b));
     }
     function select(key){
       if(!host||!Object.hasOwn(labels,key))return;
@@ -101,6 +101,7 @@ globalThis.RotomUpgradeBoard=(()=>{
       return `<article data-up-id="${esc(h.listingId)}">
         <div class="up-row"><strong>${esc(h.name)}</strong><b>${fmt(h.price)} ${h.currency}</b></div>
         <small>${esc(G.traits(h.pokemon))} · ${mins?'há '+fmt(mins)+' min':'agora'}</small>
+        ${I.major(h)?'<b class="ui-chip" style="color:#9becb8">Destaque na vaga · acima de 40%</b>':''}
         <div class="up-swap">${gain(h)} no time${h.fit.slot===null?'':' · +'+pct(h.fit.slot)+' na vaga'} · no lugar de ${esc(h.out.name)}${h.advisory?' · só aviso':''}</div>
         <small>Ataque ${h.after.attack.length}/18 · Defesa ${h.after.safe.length}/18 · Alcance ${h.oldReach} → ${h.reach}</small>
         <small class="${h.fit.risks.length?'ui-loss':''}">${esc(I.describe(h.fit))}</small>
@@ -108,7 +109,7 @@ globalThis.RotomUpgradeBoard=(()=>{
         ${h.minus.length?`<small class="ui-loss">Perde vantagem contra ${esc(h.minus.join(', '))}.</small>`:''}
         ${h.unsafe.length?`<small class="ui-loss">Perde resistência a ${esc(h.unsafe.join(', '))}.</small>`:''}
         ${h.duplicateTypes.length?`<small>Repete os tipos de ${esc(h.duplicateTypes.join(', '))}.</small>`:''}
-        ${price(h.pokemon,h.price,{blocked:h.blocked,risk,review:I.near(h)},h.currency)}
+        ${price(h.pokemon,h.price,{blocked:h.blocked,risk,review:I.near(h)||mode==='review'},h.currency)}
         <details><summary>${retention} · Ver comparação</summary>
           <small>${esc(time(h.at))} · #${esc(h.listingId)}${h.manual?' · RMT manual':''}</small>
           ${h.pvp?`<small>Poder PvP estimado ${fmt(h.pvp)} · Time ${fmt(h.base)} → ${fmt(h.base+h.delta)}</small>`:''}
@@ -126,7 +127,7 @@ globalThis.RotomUpgradeBoard=(()=>{
       if(mode==='farm')return;
       const c=config;
       put('lineup',c?c.team.map(x=>x.name).join(' · '):'Ative os avisos no sniper para comparar a formação do PvP.');
-      put('rules',mode==='review'?'Só análise · +3% no time ou +20% na vaga, no máximo uma lacuna de cobertura. Nunca gera compra.':c?`Até ${fmt(S.cap(c,unit))} ${unit} · +${c.gain}% · 18/18 · 5 vagas · prioridade para ${c.team.filter(t=>c.slots.includes(t.id)).map(t=>t.name).join(' ou ')}`:'');
+      put('rules',mode==='review'?'Só análise · +3% no time ou +20% na vaga com até uma lacuna. Acima de 40% na vaga, mostramos também as demais perdas de cobertura.':c?`Avisos até ${fmt(I.alertCap(c,unit))} ${unit} · +${c.gain}% · 18/18 · 5 vagas · prioridade para ${c.team.filter(t=>c.slots.includes(t.id)).map(t=>t.name).join(' ou ')}`:'');
       el('units').hidden=!c?.gemLimit;
       for(const key of S.units(c)){
         el(key).setAttribute('aria-pressed',String(key===unit));

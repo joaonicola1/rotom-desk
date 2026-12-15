@@ -16,8 +16,8 @@ globalThis.RotomSniperReview=(()=>{
       list.innerHTML=shown.length?shown.map(h=>`<article class="sn-tile">
         <strong>${esc(h.name)} · ${money(h.price,h.currency)}</strong>
         <small>Nv. ${h.pokemon.level} · P${h.pokemon.power} · IV ${h.pokemon.ivTotal} · #${h.listingId}</small>
-        <small>Por ${esc(h.out.name)} · +${pct({...h,base:h.out.pvp})} na vaga · +${pct(h)} no time</small>
-        <small>${esc(I.describe(I.fit(h,cfg,env())))}</small>
+        <small>${I.major(h)?'<b class="sn-tag">Destaque na vaga</b> · ':''}Por ${esc(h.out.name)} · +${pct({...h,base:h.out.pvp})} na vaga · +${pct(h)} no time</small>
+        <small>Ataque ${h.after.attack.length}/18 · Defesa ${h.after.safe.length}/18 · ${esc(I.describe(I.fit(h,cfg,env())))}</small>
         <small>Coleta automática · ${when(h.at)}</small>
         <small role="status">${esc(h.status||'Disponibilidade desconhecida')}</small>
         <button data-verify="${h.listingId}" ${busy?'disabled':''}>Reconfirmar no RMT</button>
@@ -46,7 +46,7 @@ globalThis.RotomSniperReview=(()=>{
       try{
         const result=await verify(hit,live);
         if(result?.price){
-          const outside=result.price>RotomSniperCore.cap(cfg,result.currency)||result.price>RotomSniperCore.funds(env(),result.currency);
+          const outside=result.price>I.alertCap(cfg,result.currency)||result.price>RotomSniperCore.funds(env(),result.currency);
           hit.status='Preço alterado para '+money(result.price,result.currency)+
             (outside?' · Acima do limite ou saldo.':' · Dentro do limite e do saldo. Só aviso.');
         }else hit.status=({confirmed:'Confirmado no RMT',power:'Ficha ou poder não confirmado.',

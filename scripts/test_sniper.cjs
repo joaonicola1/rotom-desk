@@ -317,6 +317,7 @@ $('[data-modal=community]').onclick=()=>{
     power:2,note:3.867,quality:1.796,ivTotal:141,individualIVs:{hp:26,atk:30,def:22,spatk:25,spdef:22,speed:16},
     shiny:false,zMove:false,aoeTm:false,refinement:0}});
   await observe(smaller);
+  assert.match(await run('ui("sn-slot-alert").textContent'),/Destaque na vaga/);
   await run('ui("sn-jump").click()');
   await shot('sniper-opportunities');
   await click('#sn-browse');
@@ -414,6 +415,17 @@ $('[data-modal=community]').onclick=()=>{
     await until(async()=>(await read()).order?.currency==='Gemas');
     await page.reload();await open();
     await until(()=>run('RotomRadar.orderCurrency()==="Gemas"&&!!RotomBuyer.snapshot().session?.locked'));
+    if(variant==='gem-drift'){
+      const original=await read();
+      await click('#sn-wide');
+      await until(()=>run('ui("sn-wide").checked&&ui("sniper-pvp").querySelector("dl").textContent.includes("200.000.000")'));
+      await page.reload();await open();
+      assert.ok(await run('ui("sn-wide").checked&&RotomRadar.armed()'));
+      await observe({listingId:'810',price:67000000});
+      assert.match(await run('ui("sn-list").textContent'),/Teto ampliado/);
+      assert.deepEqual(await read(),original);
+      assert.deepEqual(await calls(),[]);
+    }
     await page.evaluate(v=>window.variant=v,variant);
     await observe({}); // Same id and eligible in Coins.
     await observe({...gem,price:31});
