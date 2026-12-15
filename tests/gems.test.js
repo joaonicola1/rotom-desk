@@ -48,3 +48,13 @@ test('watched items alternate with normal rotation without shortening the shared
   assert.equal(next(ids,[88888],now+140000),70080);
   assert.equal(next([],[1],now+200000),null);
 });
+
+test('priority rotation shares a cooldown across currencies and cycles liquid and watched items',()=>{
+  const rotate=K.rotation(),ids=[1,2,3],names=new Map([[2,'Key Fragment'],[3,'Other']]);
+  const pick=t=>rotate(ids,names,new Set(['other']),now+t);
+  assert.deepEqual(pick(0),{itemId:2,currency:'orb'});
+  assert.equal(pick(34999),null);
+  assert.deepEqual(pick(35000),{itemId:2,currency:'gold'});
+  assert.deepEqual(pick(70000),{itemId:3,currency:'orb'});
+  assert.deepEqual(pick(105000),{itemId:3,currency:'gold'});
+});

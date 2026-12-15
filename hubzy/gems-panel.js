@@ -5,7 +5,7 @@ globalThis.RotomGemsPanel=(()=>{
   function create({db,esc,fmt,rules,collector,readListings,badge}){
     let current='',settings,own,gen=0,root,loading=false,problem='',search='',mode='eligible';
     let pages=new Map(),sales=[],hits=[],market=[],signature='',changed=0;
-    const known=new Map(),pick=K.scheduler();
+    const known=new Map(),pick=K.scheduler(),rotate=K.rotation();
     const $=id=>root.querySelector('#gm-'+id);
     const visible=()=>root?.isConnected&&!root.closest('.hidden');
     const enabled=()=>!!(current&&current===D.account()&&settings?.enabled&&collector.status().enabled);
@@ -15,8 +15,9 @@ globalThis.RotomGemsPanel=(()=>{
     function watched(){
       return new Set(rules().filter(r=>!r.paused&&r.name&&G.ceilings(r).Gemas).map(r=>G.normalize(r.name)));
     }
-    function next(ids,now){
+    function next(ids,now,priority){
       if(!enabled()||loading)return null;
+      if(priority)return rotate(ids,collector.itemNames(),watched(),now);
       const names=watched(),targets=[...known].filter(([,name])=>names.has(G.normalize(name))).map(([id])=>id);
       return pick(ids,targets,now);
     }

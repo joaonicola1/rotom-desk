@@ -53,6 +53,23 @@ globalThis.RotomGems=(()=>{
       (b.h?.profit??0)-(a.h?.profit??0)||b.at-a.at);
     return {market,hits:market.filter(x=>!x.why)};
   }
+  // One extra task at most per interval. While the sniper has priority the
+  // two item feeds share that same slot and keep independent cursors.
+  function rotation(){
+    let next=0,turn=0;
+    const cursors={gold:0,orb:0};
+    const popular=/^(boss token|key fragment|bicycle fragment|sacrifice bone|shiny stone fragment|water stone|venom stone|rock stone)$/;
+    return (ids,names,watched,now)=>{
+      if(now<next||!ids.length)return null;
+      const focused=ids.filter(id=>valid(id)&&(watched.has(G.normalize(names.get(id)))||popular.test(G.normalize(names.get(id)))));
+      const choices=focused.length?focused:ids;
+      const currency=turn%2?'gold':'orb';
+      const itemId=choices[cursors[currency]%choices.length];
+      if(!valid(itemId))return null;
+      turn++;cursors[currency]++;next=now+35000;
+      return {itemId,currency};
+    };
+  }
   function scheduler(){
     let next=0,priority=0,rotation=0,focused=true;
     return (ids,targets,now)=>{
@@ -64,6 +81,6 @@ globalThis.RotomGems=(()=>{
       return id;
     };
   }
-  return {key,settings,isItem,minimums,snapshot,scan,scheduler};
+  return {key,settings,isItem,minimums,snapshot,scan,scheduler,rotation};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.RotomGems;

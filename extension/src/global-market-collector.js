@@ -525,6 +525,8 @@
   async function storeRows(data, taskInfo) {
     const now = Date.now(), batch = {};
     const lines = (data.lines || []).filter(line => /^\d{1,24}$/.test(String(line.listingId || '')));
+    if (cache && ['item-page','pokemon-page'].includes(taskInfo.kind))
+      (index.lastReads ||= {})[taskInfo.kind + ':' + taskInfo.currency] = now;
     if (taskInfo.kind==='item-page' && taskInfo.currency==='orb' && globalThis.RotomGems) {
       // Empty pages also supersede old quotes. Keep the observations for history.
       (index.gemReads ||= {})[taskInfo.itemId] = now;
@@ -651,10 +653,12 @@
       const previous = task; task = nextTask(previous, data);
       const radar = globalThis.RotomRadar;
       // Use the same rate-limited queue. Keep the next regular task intact.
-      if (!previous.probe && !previous.gemReview && !previous.warmup && !task?.gemReview && !radar?.armed?.()) {
-        const itemId = radar?.itemTask?.(index.itemIds);
-        if (itemId && index.itemIds.includes(itemId))
-          task = { kind: 'item-page', itemId, currency: 'orb', gemReview: true, resumeTask: task };
+      if (!previous.probe && !previous.gemReview && !previous.warmup && previous.kind !== 'history-page' &&
+          task && !task.probe && !task.gemReview && !task.warmup && !task.resumeTask) {
+        const pick = radar?.itemTask?.(index.itemIds);
+        const { itemId, currency } = typeof pick === 'number' ? { itemId: pick, currency: 'orb' } : pick || {};
+        if (index.itemIds.includes(itemId) && ['orb','gold'].includes(currency))
+          task = { kind: 'item-page', itemId, currency, gemReview: true, resumeTask: task };
       }
       task = rotateSniper(previous, task, radar);
       if (previous.kind === 'history-page') await set({ [HISTORY_INDEX_KEY]: history });
@@ -765,6 +769,17 @@
     }
     return rows;
   }
+  // Explicit read-only archive scan. Yield between bounded storage batches.
+  async function visitPokemon(visit, valid) {
+    await initialLoad;
+    if (!initialized) throw Error('Catálogo ainda indisponível.');
+    const ids = index.ids.slice();
+    for (let at = 0; at < ids.length && valid(); at += 400) {
+      const batch = await get(ids.slice(at, at + 400).map(id => RECORD_PREFIX + id));
+      if (!valid()) return;
+      for (const row of Object.values(batch)) if (row?.kind === 'pokemon' && row.pokemon) visit(row);
+    }
+  }
   async function recentRows() {
     await initialLoad;
     if (!initialized) throw Error('Catálogo ainda indisponível.');
@@ -784,7 +799,7 @@
   }
   globalThis.__FeiraLabGlobalCollector = { toggle, toggleHistory, status: () => ({ ...stats, history: historySummary() }), exportRows, exportHistoryRows, pause: reason => { revision++; setState('pausada', reason); clearTimeout(timer); busy = false; } };
   if (cache) Object.assign(globalThis.__FeiraLabGlobalCollector, {
-    recentRows, metrics: cache.metrics, itemNames: cache.itemNames, gemReads: () => ({ ...index.gemReads })
+    lastReads: () => ({ ...index.lastReads }), visitPokemon, recentRows, metrics: cache.metrics, itemNames: cache.itemNames, gemReads: () => ({ ...index.gemReads })
   });
   initialLoad = load().catch(() => { stats.errors++; setState('pausada: armazenamento'); });
 })();

@@ -343,7 +343,19 @@ $('[data-modal=community]').onclick=()=>{
   await click('#up-sniper');
   await click('#sn-setup summary');await click('#sn-confirm summary');await click('#sn-arm');
   await until(async()=>!!(await read()).order);
-  await page.evaluate(()=>window.variant='drift');
+  // The old hit is eligible on paper and an order is armed. A manual
+  // reconfirmation can never promote that hit to the automatic queue.
+  await run(`__FeiraLabGlobalCollector.visitPokemon=async visit=>visit({...${JSON.stringify(row)},lastSeenAt:Date.now()-7200000});
+    ui("sn-archive").parentElement.open=true`);
+  const token=(await read()).order.token;
+  await click('#sn-archive');
+  await until(()=>run('!!ui("sn-results").querySelector("button")'));
+  await click('#sn-results button');
+  await until(()=>run('ui("sn-results").textContent.includes("Confirmado no RMT")'));
+  assert.deepEqual(await calls(),['market','ficha']);
+  assert.equal((await read()).order.token,token);
+  await shot('archive');
+  await page.evaluate(()=>{window.calls.length=0;window.variant='drift';});
   await observe({});
   await until(async()=>(await calls()).includes('review'));
   await until(async()=>(await history())[0]?.reason?.includes('Pedido divergente'));

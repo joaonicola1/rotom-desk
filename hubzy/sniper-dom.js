@@ -212,7 +212,15 @@ globalThis.RotomSniperDOM=(()=>{
       confirm.click();
       return true;
     }
-    return {valid,release,capture,prepare,submit,prepareItem,submitItem,interrupted:()=>manual};
+    async function verify(hit){
+      const el=await search(hit);
+      if(!el||!valid())return null;
+      const row=await until(()=>{const current=card(hit);return current&&D.pokemon(current)?.row;},1800);
+      if(!row||row.listingId!==hit.listingId)return null;
+      if(row.currency!==hit.currency||row.price!==hit.price)return 'changed';
+      return !!candidate(hit)&&checkPower(card(hit),hit)&&!!candidate(hit)?'confirmed':null;
+    }
+    return {valid,release,capture,verify,prepare,submit,prepareItem,submitItem,interrupted:()=>manual};
   }
   return {readTeam,free,trainer,operation,taken};
 })();

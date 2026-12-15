@@ -159,3 +159,25 @@ test('live scoring is reused only for the same observation, context and filters,
   assert.ok(S.score(c,row,context));
   assert.equal(calls,5);
 });
+
+test('archive screens 1–24 h, latest price and subsequent sales without checkout eligibility',()=>{
+  const old={...offer,lastSeenAt:env.now-U.TTL,price:70000000,lastPrice:18000000};
+  const run=(rows,sales=[])=>{
+    const a=I.archive(c,env,sales);
+    rows.forEach(a.visit);return a.list();
+  };
+  const [h]=run([old,{...old,listingId:'135',lastPrice:20000000}]);
+  assert.equal(h.listingId,'101');assert.equal(h.price,18000000);
+  assert.ok(h.advisory);assert.equal(S.score(c,h,env),null);
+  assert.equal(S.queue([h],{currency:'Coins'},new Set(),env.now).ready,null);
+  assert.deepEqual(run([offer,{...old,lastSeenAt:env.now-24*U.TTL},{...old,lastPrice:c.limit+1},
+    {...old,own:true},{...old,auction:true}]),[]);
+  assert.deepEqual(run([old],[{...old,unitPrice:h.price,at:env.now-500}]),[]);
+});
+test('same-species alerts require full coverage and range without lowering the purchase threshold',()=>{
+  const h={name:'Lucario',out:{name:'Lucario',pvp:100},base:1000,delta:20,reach:2,oldReach:2,
+    after:{attack:Array(18),safe:Array(18)},blocked:['gain']};
+  assert.ok(I.slotAlert(h));assert.ok(I.slotAlert({...h,delta:15,base:500}));
+  for(const change of [{delta:19},{name:'Dragonite'},{blocked:['limit']},{reach:1},
+    {after:{...h.after,safe:Array(17)}}])assert.ok(!I.slotAlert({...h,...change}));
+});

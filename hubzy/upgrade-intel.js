@@ -85,6 +85,35 @@ globalThis.RotomUpgradeIntel=(()=>{
     return S.review(all,row,env).filter(near).map(h=>({...h,advisory:true,fit:fit(h,c,env)}))
       .sort(reviewOrder)[0]||null;
   }
+  function slotAlert(h){
+    return h.name===h.out.name&&h.blocked.every(k=>k==='gain')&&h.reach>=h.oldReach&&
+      h.after.attack.length===18&&h.after.safe.length===18&&
+      (h.delta*5>=h.out.pvp||100*h.delta>=3*h.base);
+  }
+  // Keep the strongest affordable swap per species, currency and slot. This
+  // pass has no permissions, timer, recent-offer map or scoring for checkout.
+  function archive(c,env,sales){
+    const best=new Map(),scope={...c,order:null,slots:c.team.map(t=>t.id)};
+    const minimum=Math.min(...c.team.map(t=>t.pvp));
+    const index=U.indexSales(sales,env.now,24*U.TTL);
+    function visit(r){
+      const age=env.now-r.lastSeenAt,price=r.lastPrice??r.price;
+      if(!Number.isSafeInteger(r.lastSeenAt)||age<U.TTL||age>=24*U.TTL||r.kind!=='pokemon'||
+        r.own||r.auction||r.observedState!=='aberto'||price>S.cap(c,r.currency)||
+        price>S.funds(env,r.currency)||r.pokemon?.level>env.level||U.laterSale(r,index))return;
+      const power=env.estimate(r.pokemon);
+      if(!(power?.pvp>minimum))return;
+      const row={...r,price,at:r.lastSeenAt};
+      const h=S.review(scope,row,{...env,estimate:()=>power}).filter(x=>slotAlert(x)||!x.blocked.length)
+        .sort(slotOrder)[0];
+      if(!h)return;
+      const key=[h.currency,h.name,h.out.id].join('|');
+      if(!best.has(key)||S.rank(h,best.get(key))<0)best.set(key,{...h,advisory:true});
+    }
+    const list=()=>S.units(c).flatMap(unit=>[...best.values()].filter(x=>x.currency===unit)
+      .sort((a,b)=>Number(slotAlert(b))-Number(slotAlert(a))||S.rank(a,b)).slice(0,6));
+    return {visit,list};
+  }
   function liveCache(){
     let data=new WeakMap(),last,context;
     return (c,row,env)=>{
@@ -146,6 +175,6 @@ globalThis.RotomUpgradeIntel=(()=>{
       Number(a.blocked.includes('limit'))-Number(b.blocked.includes('limit'))||b.delta-a.delta||b.at-a.at);
     return {good,excluded};
   }
-  return {analyze,overlaps,advice,fit,describe,fitOrder,evidence,near,liveCache};
+  return {slotAlert,archive,analyze,overlaps,advice,fit,describe,fitOrder,evidence,near,liveCache};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.RotomUpgradeIntel;

@@ -31,7 +31,7 @@ globalThis.RotomMarketCache=(()=>{
       nextSweep=now+60000;
     }
     function put(id,row,now){
-      if(row?.kind==='item'&&row.currency==='Gemas'&&row.itemId&&row.itemName)
+      if(row?.kind==='item'&&['Gemas','Coins'].includes(row.currency)&&row.itemId&&row.itemName)
         items.set(row.itemId,row.itemName);
       if(overflow){updates++;return;}
       if(now>=nextSweep)sweep(now);

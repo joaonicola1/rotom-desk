@@ -175,7 +175,7 @@
     armed:()=>sniper?.armed()===true,
     gems:()=>sniper?.gems()===true,
     orderCurrency:()=>sniper?.orderCurrency(),
-    itemTask:ids=>gems?.next(ids,Date.now()),
+    itemTask:ids=>gems?.next(ids,Date.now(),sniper?.active()===true),
     observe(rows,timing) {
       try{fair?.observe(rows,timing);}catch{notice('Falha ao conferir a Feira real.');}
       try{sniper?.observe(rows,timing);}catch{notice('Não foi possível analisar o PvP.');}

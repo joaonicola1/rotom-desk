@@ -13,6 +13,7 @@ globalThis.RotomSniper=(()=>{
       fits.set(hit,{result,evidence});
       return result;
     }
+    let reviewing=false,nextReview=0;
     let suggestions=[],currency='',battles=[],summary=null,validUntil=0;
     function report(){
       if(!summary||Date.now()>=validUntil){
@@ -54,7 +55,7 @@ globalThis.RotomSniper=(()=>{
     RotomBuyer.prioritize(account=>account===nick&&!offline&&!document.hidden&&active()&&queue().priority);
     const env=()=>({nick:B.account(),level:D.trainer(),balance:B.balance('Coins'),gems:B.balance('Gemas'),now:Date.now(),find,matrix,estimate});
     const watching=()=>cfg?.enabled&&cfg.nick===B.account();
-    const featured=()=>leads.find(h=>h.currency===orderCurrency())||leads[0]||others[0];
+    const featured=()=>leads.find(h=>h.currency===orderCurrency())||leads[0]||others[0]||suggestions.find(I.slotAlert);
     const highlight=()=>watching()&&(featured()&&active()?'⚡ '+featured().name:health()?.short||(S.armed(cfg)?'Sniper · 1x':suggestions.length?'Revisar · '+suggestions.length:''));
     const label=()=>!watching()?'':[
       health()?.short,S.armed(cfg)?'1 compra · até '+orderLimit():'Só avisos',featured()?.name||(!S.armed(cfg)&&suggestions.length?'Revisar '+suggestions.length:'')
@@ -111,6 +112,7 @@ globalThis.RotomSniper=(()=>{
         else if(review)suggestions.push(review);
       }
       leads.sort(S.rank);others.sort(S.rank);
+      suggestions.sort((a,b)=>Number(I.slotAlert(b))-Number(I.slotAlert(a))||S.rank(a,b));
       if(S.armed(cfg))history.track(leads.filter(h=>h.currency===orderCurrency()&&!tried.has(h.listingId)&&
         (!cfg.order.listing||cfg.order.listing===h.listingId)),timing,state.now);
       clearTimeout(wakeTimer);
@@ -127,7 +129,7 @@ globalThis.RotomSniper=(()=>{
       for(const r of cards)recent.set(r.listingId,{...r,at:lastPage});
       if(timing?.manual)manualPages++;
       analyze(timing);
-      const fresh=[...leads,...others].filter(h=>h.at===lastPage);
+      const fresh=[...leads,...others,...suggestions.filter(I.slotAlert)].filter(h=>h.at===lastPage);
       logAlerts(fresh.filter(h=>h.advisory||h.currency!==orderCurrency()||
         (cfg.order?.listing&&h.listingId!==cfg.order.listing)),!!timing?.manual);
       for(const unit of new Set(cards.map(r=>r.currency))){
@@ -139,7 +141,7 @@ globalThis.RotomSniper=(()=>{
     window.addEventListener('feira-lab:sniper-page',event=>{
       // Never use a visible manual window for checkout. Only fresh search
       // results can enter the queue. The ordinary checks run again after close.
-      if(working||!active()||!B.visible(B.one('#modal:not(.hidden) .modal-caixa[data-modal="community"]')))return;
+      if(reviewing||working||!active()||!B.visible(B.one('#modal:not(.hidden) .modal-caixa[data-modal="community"]')))return;
       let page;
       try{page=JSON.parse(event.detail);}catch{return;}
       const now=Date.now();
@@ -175,8 +177,25 @@ globalThis.RotomSniper=(()=>{
       }catch{if(e===epoch)message='Não consegui ler os cinco titulares. Feche os menus e tente novamente.';}
       finally{working=false;draw(true);}
     }
+    async function verify(hit,live){
+      const ready=()=>live()&&active()&&!loading&&!document.hidden&&!queue().priority;
+      if(working||reviewing||!D.free()||!ready()||Date.now()<nextReview)return 'wait';
+      const owner=nick;
+      reviewing=true;
+      try{
+        return await RotomBuyer.exclusive(owner,async safe=>{
+          if(!safe()||!ready()||!D.free())return 'wait';
+          nextReview=Date.now()+7000;
+          const op=D.operation(()=>safe()&&ready());
+          try{return await op.verify(hit);}
+          finally{
+            if(!op.release()&&owner===nick)filterWarning='Confira os filtros do RMT. A restauração foi interrompida.';
+          }
+        })??'wait';
+      }finally{reviewing=false;draw();}
+    }
     async function attempt(){
-      if(!active()||!S.armed(cfg)||working||loading||offline)return;
+      if(!active()||!S.armed(cfg)||working||reviewing||loading||offline)return;
       const c=cfg,order=c.order,e=epoch,name=nick,key=S.key(name);
       const row=queue().ready;
       if(!row)return;
@@ -397,12 +416,15 @@ globalThis.RotomSniper=(()=>{
         </details>
         ${on?`<nav id="sn-units" class="rd-switch" aria-label="Moeda do sniper" ${cfg.gemLimit?'':'hidden'}>
           <button data-unit="">Todas</button><button data-unit="Coins">Coins</button><button data-unit="Gemas">Gemas</button>
-        </nav><div id="sn-flow" class="rd-stats"></div><small id="sn-latency"></small>`:''}
-        <div id="sn-list"></div><div id="sn-near"></div>
+        </nav><div id="sn-flow" class="rd-stats"></div><small id="sn-latency"></small><small id="sn-age"></small>`:''}
+        <div id="sn-slot-alert" role="status"></div><div id="sn-list"></div><div id="sn-near"></div>
         ${on&&openUpgrades?'<button id="sn-browse" class="sn-jump">Revisar a última hora →</button>':''}
         ${on?`<div class="fields">
           ${openUpgrades?'<button id="sn-review">Ver descartes no radar</button>':''}
           ${openMatches?'<button id="sn-matches">Partidas PvP</button>':''}</div>`:''}
+        ${on?`<details><summary>Buscar upgrades em 24 h</summary>
+        <small>Completa a revisão da última hora com registros de 1 a 24 h. Até seis por moeda. Só avisos. A conferência manual abre a vitrine e a ficha, sem fazer pedidos.</small>
+        <button id="sn-archive" class="sn-jump">Buscar no catálogo local</button><div id="sn-results"></div></details>`:''}
         <details id="sn-past"><summary>Avisos sem compra</summary>
         <small>Últimos 40 alertas sem autorização aplicável. Depois de 2 min, confira a oferta no RMT. Uma leitura antiga não significa venda.</small>
         <div id="sn-alerts"></div></details>
@@ -427,7 +449,11 @@ globalThis.RotomSniper=(()=>{
           }catch{message='Falha ao retomar a leitura pública.';}
           draw();
         });
-        if(on)for(const b of $('units').children)b.onclick=()=>{currency=b.dataset.unit;draw();};
+        if(on){
+          const e=epoch,owner=nick;
+          const change=RotomSniperReview.mount(root,{collector,cfg,env,valid:()=>contextOK(e,owner),verify,esc,money,pct,unit:()=>currency});
+          for(const b of $('units').children)b.onclick=()=>{currency=b.dataset.unit;change();draw();};
+        }
         if(on)$('jump').onclick=()=>{
           const target=leads.length||others.length?$('list'):$('near');
           currency='';draw();target.scrollIntoView({block:'start'});
@@ -504,10 +530,25 @@ globalThis.RotomSniper=(()=>{
         const html=[['Em 2 min',count([...recent.values()])],['Passaram',count([...leads,...others])],['Revisar',count(suggestions)]]
           .map(([title,n])=>`<div><b>${fmt(n)}</b>${title}</div>`).join('');
         if($('flow').innerHTML!==html)$('flow').innerHTML=html;
+        const reads=collector.lastReads?.()||{};
+        const age=(kind,feed)=>{
+          const at=reads[kind+'-page:'+feed],diff=Date.now()-at;
+          if(!at||diff<0)return '—';
+          return diff<60000?'<1 min':Math.floor(diff/60000)+' min';
+        };
+        $('age').textContent=['Coins','Gemas'].map((unit,i)=>{
+          const feed=i?'orb':'gold';
+          return unit+' · Pokémon '+age('pokemon',feed)+' · Itens '+age('item',feed);
+        }).join('  /  ');
         const cadence=units.map(unit=>{const gap=meters[unit].report().gap;
           return unit+' '+(gap==null?'—':fmt(Math.round(gap/1000))+' s');}).join(' · ');
         $('latency').textContent='Intervalo mediano · '+cadence+(evidence.losses<3?' · PvP por tipos e alcance. A análise de dano requer 3 derrotas com dano da mesma formação.':'');
       }
+      const slot=active()&&suggestions.find(h=>units.includes(h.currency)&&I.slotAlert(h));
+      const alert=slot?`<article class="sn-tile"><b class="sn-tag">Melhora na vaga · só aviso</b>
+        <strong>${esc(slot.name)} · ${money(slot.price,slot.currency)}</strong>
+        <small>+${pct({...slot,base:slot.out.pvp})} na vaga · +${pct(slot)} no time · 18/18 nos dois lados · sem perder alcance</small></article>`:'';
+      if($('slot-alert').innerHTML!==alert)$('slot-alert').innerHTML=alert;
       const cards=active()?ranked([...leads,...others]).map(h=>{
         const seconds=Math.max(0,Math.ceil(((h.retainedUntil||0)-Date.now())/1000));
         return `<article class="sn-tile"><div class="sn-line"><strong>${esc(h.name)} · P${h.pokemon.power}</strong><b class="sn-tag">+${pct(h)}</b></div>
