@@ -119,12 +119,12 @@ globalThis.RotomBuyerPanel=(()=>{
       const notice=message||(last?.account===account?last.text:'');
       host.innerHTML=heading+`${notice?'<div id="buy-last" class="result" role="status">'+esc(notice)+'</div>':''}
         ${screen('Coins disponíveis',coins==null?'—':fmt(coins),'Gemas disponíveis',gems==null?'—':fmt(gems))}
-        <h3 class="choice">Compras com saldo do jogo</h3>
-        <div class="shortcuts">
+        <div class="rd-info rd-real">Saldo do jogo · escolha a operação e confira antes de autorizar.</div>
+        <div class="shortcuts rd-grid">
           <button class="shortcut" id="buy-shop">${icon(true)}<span>Reposição contínua<small>Loja · defina o mínimo e até quanto repor</small></span><b aria-hidden="true">›</b></button>
           <button class="shortcut" id="buy-market">${icon(false)}<span>Comprar no RMT<small>Uma tentativa para um Pokémon ou item</small></span><b aria-hidden="true">›</b></button>
         </div>
-        <div class="bar choice"><small>Sem gastar saldo</small><button id="buy-sim" class="link">Simular reposição ›</button></div>
+        <div class="bar choice rd-info"><small>Treino · saldo virtual</small><button id="buy-sim" class="link">Simular reposição ›</button></div>
         <div class="bar"><h3>Alertas do Radar</h3><button id="buy-radar" class="link">${paused?'Retomar no Radar':'Ver Radar'} ›</button></div>
         ${paused?'<small>Radar pausado. Retome os alertas para comprar no RMT.</small>':
           eligible.length?eligible.slice(0,3).map(({rule:r,i})=>`<button class="offer" id="buy-rule-${i}">
@@ -156,6 +156,7 @@ globalThis.RotomBuyerPanel=(()=>{
       });
       host.innerHTML=`<style>${style}</style>
         <div class="bar"><button class="link" id="buy-back">‹ Compras</button><h3>Reposição contínua</h3></div>
+        <div class="rd-info">Abaixo do mínimo, repõe até a quantidade indicada. Continua após recarregar, até você desligar.</div>
         <p class="intro">Marque os itens. Abaixo do mínimo, a Rotom compra só o que falta para completar.</p>
         <div id="buy-refills">${rows.map(({title,options,category:i,checked,name,min,goal})=>`
           <div class="refill">

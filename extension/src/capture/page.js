@@ -87,25 +87,27 @@
           <div class="pair screen"><div data-sprite="ultra"><small>Ultra Ball</small><b id="ultra">—</b></div><div data-sprite="beast"><small>Beast Ball</small><b id="beast">—</b></div></div>
           <p id="state" class="small"></p>
           <p id="alert-line" class="bad" hidden></p>
-          <div id="plan" hidden>
+          <div class="actions"><button class="action" id="measure">Iniciar medição</button><button id="pause" hidden>Pausar</button></div>
+          <div id="plan" hidden><div data-switch></div>
+            <div data-part="forecast">
             <div class="choices">
               <label>Ritmo de consumo<select id="window"><option value="0">Sessão</option><option value="15">Últimos 15 min</option><option value="60">Última hora</option></select></label>
               <label>Planejar estoque<select id="hours">${[1,2,4,8,10,12,24].map(h=>'<option value="'+h+'" '+(h===8?'selected':'')+'>'+h+' h</option>').join('')}</select></label>
             </div>
             <table aria-label="Previsão de estoque"><thead><tr><th>Previsão</th><th>Ultra</th><th>Beast</th></tr></thead><tbody id="facts"></tbody></table>
             <p class="note" id="basis"></p>
-          </div>
-          <div class="actions"><button class="action" id="measure">Iniciar medição</button><button id="pause" hidden>Pausar</button></div>
-          <details id="history" hidden><summary>Totais da sessão</summary>
+            </div>
+          <details data-part="history" id="history" hidden open><summary>Totais da sessão</summary>
             <table aria-label="Movimentos da sessão"><thead><tr><th>Movimento</th><th>Ultra</th><th>Beast</th></tr></thead><tbody id="totals"></tbody></table>
             <p class="note" id="detail"></p><button id="stop">Encerrar medição</button>
           </details>
-          <details><summary>Como é calculado?</summary><p class="note">A previsão considera apenas o tempo ativo e o gasto observado. A reposição sugerida cobre o período escolhido no ritmo atual, sem reserva. Pausas, página oculta e intervalos maiores que 15 s ficam fora do ritmo. Uma reposição simultânea pode esconder o gasto. Nenhuma compra é feita.</p></details>
+          </div><details><summary>Como é calculado?</summary><p class="note">A previsão considera apenas o tempo ativo e o gasto observado. A reposição sugerida cobre o período escolhido no ritmo atual, sem reserva. Pausas, página oculta e intervalos maiores que 15 s ficam fora do ritmo. Uma reposição simultânea pode esconder o gasto. Nenhuma compra é feita.</p></details>
           </div>
         </div>
       </section>`;
     pill = shadow.querySelector('#toggle');
     card = shadow.querySelector('#card');
+    PiTools.sections(card.querySelector('#plan'),'Estoque de bolas',{forecast:['Previsão','ultra'],history:['Sessão','guia']});
     weekly.bind(card);
     pill.addEventListener('click', () => {
       card.hidden = !card.hidden;

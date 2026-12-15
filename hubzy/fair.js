@@ -181,12 +181,14 @@ globalThis.RotomFairPanel=(()=>{
         const signature=JSON.stringify([p,loading,stopping,error]);
         if(lastState!==signature){
           lastState=signature;
-          root.innerHTML=style+`<header><b>Feira real · Coins</b><button id="fr-sim">Simulação</button></header>
+          root.innerHTML=style+`<header><b>${on?"Compras ativas":"Feira real · Coins"}</b><button id="fr-sim">Simulação</button></header>
             ${small('Treinador · '+n)}<div id="fr-msg" role="status"></div>`;
           $('sim').onclick=()=>go('coins');
           if(loading||stopping){root.append('Conferindo a autorização…');return;}
           if(on){
             root.insertAdjacentHTML('beforeend',`<article class="fr-live"><strong>Restam ${coins(F.available(p,n))}</strong>
+              <progress max="${p.budget}" value="${p.budget-F.available(p,n)}" aria-label="Limite utilizado"></progress>
+              ${small('Limite utilizado · '+coins(p.budget-F.available(p,n))+' de '+coins(p.budget))}
               ${small(scope(p))}${small(labels[p.kind]+' · sem reinvestir')}
               <div id="fr-live"></div><button class="fr-action" id="fr-stop">Desligar Feira real</button></article>`);
             $('stop').onclick=e=>{if(e.isTrusted&&live())void change(n,p.token,null);};
@@ -199,7 +201,7 @@ globalThis.RotomFairPanel=(()=>{
               ${small('Alvo por unidade · '+coins(r.exit)+' · ganho estimado '+coins(r.profit))}</article>`).join('')}`:''));
           if(!on&&!error&&!p?.pending){
             root.insertAdjacentHTML('beforeend',`<article>
-              <b>Compras desligadas</b>
+              <div class="rd-info rd-real"><b>Compras desligadas</b> · ativar permite gastar Coins do jogo.</div>
               <label>Operação<select id="fr-plan">${F.presets.map((v,i)=>`<option value="${i}">${v.once?'Uma de até '+coins(v.cap):'5 milhões · até 1 milhão por lote'}</option>`).join('')}</select></label>
               <label>Ofertas permitidas<select id="fr-kind">${Object.entries(labels).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>
               <div id="fr-review"></div>

@@ -246,5 +246,5 @@ globalThis.RotomDirectory=(()=>{
     return {mount,remember};
   }
   const category=key=>groups.find(([, ,links])=>links.some(([id])=>id===key))?.[0];
-  return {css,create,preference,category,title:key=>titles.get(key)};
+  return {css,create,preference,category,sprite:key=>sprites[key]||groups.find(([, ,rows])=>rows.some(([id])=>id===key))?.[1]||"guia",title:key=>titles.get(key)};
 })();

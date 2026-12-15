@@ -62,7 +62,8 @@
         <p id="standing"></p>
         <div class="line"><span id="sync-state" role="status"></span><button class="action" type="button" id="sync">Atualizar</button></div>
         <p id="hint" class="small"></p>
-        <section id="race" aria-label="Projeção da vaga 2.000">
+        <div data-switch></div>
+        <section data-part="race" id="race" aria-label="Projeção da vaga 2.000">
           <div class="line">Ritmo em PR/dia<select id="pace-window" aria-label="Período da projeção">
             <option value="7">Até 7 dias</option><option value="3">Até 3 dias</option><option value="1">Últimas 24 h</option>
           </select></div>
@@ -75,7 +76,8 @@
             <p id="pace-basis" class="small"></p>
           </div>
         </section>
-        <p class="small" id="deadline"></p>
+        <p class="small" data-part="race" id="deadline"></p>
+        <div data-part="tracker"><div class="rd-info">Abra as partidas para consultar o Tracker oficial com seu apelido.</div>
         <details class="top2000-tracker">
           <summary id="recent">Partidas recentes · Tracker</summary>
           <div class="line"><strong id="score"></strong><span id="winrate"></span></div>
@@ -87,9 +89,10 @@
           <p id="tracker-note" class="small"></p>
           <a id="tracker-link" target="_blank" rel="noopener noreferrer">Abrir Tracker oficial ↗</a>
         </details>
+        </div>
         <label><input id="auto" type="checkbox" disabled>Monitorar com o painel fechado</label>
         <p class="small">O ranking é consultado a cada 5 min. Abrir as partidas ou ativar o monitoramento envia seu apelido ao Tracker do PokéIdle a cada minuto.</p>
-        <details><summary>Como interpretar</summary>
+        <details data-part="race"><summary>Como interpretar</summary>
           <p class="small">A meta usa o PR mensal e a última vaga premiada. Um ponto acima do corte evita o empate. O jogo decide a elegibilidade.</p>
           <p class="small">O ritmo considera a diferença entre os placares mais antigos e mais novos do período, incluindo o tempo offline. A meta é fechar com 1 PR de vantagem. Se o corte caiu, a projeção assume que ficará estável. Os valores de fechamento são aproximados.</p>
           <dl><dt>PR/dia com corte fixo</dt><dd data-value="basePerDay">—</dd>
@@ -101,7 +104,9 @@
         </details>
       </div>
     </section>`;
+  PiTools.sections($('ranking'),'PvP mensal',{race:['Projeção','pvp'],tracker:['Partidas','bolas']});
   const panel = $('ranking'), details = root.querySelector('.top2000-tracker');
+  panel.querySelector('[data-pane="race"]').addEventListener('click',()=>{details.open=false;});
   const demo = location.protocol==='file:' || location.hostname!=='pokeidle.io';
   const duration=ms=>{
     const min=Math.max(1,Math.ceil(ms/60000));

@@ -238,15 +238,21 @@ globalThis.RotomCompetitionPanel=(()=>{
           'No jogo, abra Torneio → '+C.modes[mode]+' → sua edição inscrita. Para ver o banco, abra também Editar tabuleiro por alguns segundos.';
         const intro=pvp?'Última leitura do PvP':active?'Equipe do torneio':'Sem inscrição lida';
         $('detail').innerHTML=`${!pvp&&active?tournament(e,now):''}
-          <h3>${intro}</h3>
+          <div data-switch></div><div data-part="team"><h3>${intro}</h3>
           ${at?note('Leitura · '+time(at)+(now-at>3600000?' · confira novamente no jogo':'')):''}
           ${t?`<div class="cp-hero">${totals(t)}</div>${roster(team,e?.benchAt&&now-e.benchAt<86400000?e.cells:[])}`:
             note(!pvp&&active?'Sem ficha completa. Confira os cinco titulares no jogo.':'Abra o painel correspondente para começar.')}
           ${pvp?stats(history,team):active&&e.slots===5?chances(e):''}
-          <div id="cp-plan"></div><div id="cp-market"></div>
+          </div><div data-part="plan" id="cp-plan"></div><div data-part="market" id="cp-market"></div>
           ${note(lastError||how)}
           ${pvp?'<div class="buttons"><button id="cp-read">Abrir Sniper de upgrades</button></div>':''}
           <details><summary>Sobre estas leituras</summary>${note('Base local por treinador. A cobertura usa tipos e alcance base. O banco registra fichas visíveis. Não reconstrói passivas ou posições não lidas. Uma nova leitura da edição atualiza a equipe inscrita. O Elenco livre é um treino por espécies.')}</details>`;
+        if(t&&team.length===5){
+          const items={team:['Equipe','pvp']};
+          if(available?.length)items.plan=['Escalar','bolas'];
+          items.market=['Reforços','feira'];
+          PiTools.sections($('detail'),'Formação',items);
+        }
         if($('read'))$('read').onclick=openSniper;
         if(!pvp&&active)simulate(e);
         if(t&&team.length===5)compare(team,profile);

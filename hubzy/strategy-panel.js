@@ -59,19 +59,19 @@ globalThis.RotomStrategyPanel=(()=>{
         note(duration(f.ms)+' medidos · '+num(f.kills)+' abates')+
         (f.unpriced?note(num(f.unpriced)+' usos sem preço. Líquido indisponível.','st-warn'):''):
         note('Sem abates medidos no período. A série por minuto começa na v2.7.','st-warn');
-      $('result').innerHTML=stats+
+      $('result').innerHTML='<div data-switch></div><div data-part="farm">'+stats+
         detail('breakdown','Farm por hunt',row('Coins brutos',num(f.gross))+row('Consumo conhecido',num(f.cost))+
           row('Coins líquidos/h',num(f.netHour))+row('Shiny · Auto Venda',num(f.shiny)+' · '+num(f.autoSold))+
           f.hunts.map(r=>row(r.name+' · Nv. '+num(r.level),num(r.net)+' Coins')+
           note(r.bike+' · '+(r.bonus?'evento '+r.bonus.join('/')+'%':'sem evento')+' · '+num(r.kills)+' abates · '+duration(r.ms))).join('')+
           note(f.drops.map(d=>num(d.qty)+'× '+d.name).join(' · ')||'Sem drops registrados.')+
           note('Intervalos atribuídos ao minuto do abate final. Pausas e períodos sem leitura ficam fora da medição.'))+
-        detail('pvp',!t.fetchedAt&&!t.wins&&!t.losses?'PvP · sem leitura':'PvP · '+num(t.wins)+'V / '+num(t.losses)+'D · '+num(t.pr)+' PR',
+        '</div><div data-part="team">'+detail('pvp',!t.fetchedAt&&!t.wins&&!t.losses?'PvP · sem leitura':'PvP · '+num(t.wins)+'V / '+num(t.losses)+'D · '+num(t.pr)+' PR',
           note('Partidas observadas · '+date(t.fetchedAt)+' · '+num(t.unassigned)+' sem equipe atribuída. Formações estimadas entre leituras.')+
           (t.partial?note('Coleta parcial neste período.','st-warn'):'')+
           t.formations.map((v,i)=>row(i?'Formação '+(i+1):'Mais vitórias',num(v.wins)+'V · '+num(v.losses)+'D · '+v.rate+'%')+
             note(roster(v.team))).join(''))+
-        detail('missed','Oportunidades passadas · '+o.length,
+        '</div><div data-part="market">'+detail('missed','Oportunidades passadas · '+o.length,
           note('Ordenadas por ganho estimado. Aviso antigo não confirma venda. O histórico é limitado aos últimos 40 avisos e 20 tentativas.')+
           o.slice(0,8).map(r=>row(r.name+' · '+num(r.price)+' '+r.currency,r.gain==null?'Sem estimativa':'+'+r.gain+'%')+
           note(r.status+' · vaga de '+r.slot+' · '+date(r.at))).join(''))+
@@ -79,7 +79,7 @@ globalThis.RotomStrategyPanel=(()=>{
         `<div class="st-card">${row('Sniper',!s.enabled?'Desligado':s.armed?'Uma compra autorizada':'Só avisos')}
         ${s.units.map(u=>note(u.currency+' · '+u.status+' · '+date(u.lastAuto),u.status==='Recebendo fichas'?'st-ok':'st-warn')).join('')}
         ${note('Sinal · '+date(s.at)+' · Coleta '+(s.collecting===null?'sem confirmação':s.collecting?'ligada':'pausada'))}</div>`+
-        detail('boards','Formações e torneios · '+t.boards.length,t.boards.map(b=>
+        '</div><div data-part="team">'+detail('boards','Formações e torneios · '+t.boards.length,t.boards.map(b=>
           row(b.label+(b.edition?' #'+b.edition:''),num(b.power)+' de poder')+
           note(roster(b.team)||'Equipe incompleta')+(b.planned.length?note('Plano local · '+roster(b.planned)):'')+
           (b.edition?note('Posição '+num(b.seed)+' de '+num(b.count)+' · Lutas '+date(b.start)+(b.lock?' · Trava '+date(b.lock):'')):'')+
@@ -87,7 +87,8 @@ globalThis.RotomStrategyPanel=(()=>{
         detail('boxes','Coleção e equipe · '+c.total+' fichas',Object.entries(c.counts).filter(([,n])=>n)
           .map(([k,n])=>row(C.roles[k],num(n))).join('')+plans.slice(0,6).map(p=>note(named(p))).join('')+
           note('Confira fichas e reservas no Gestor de coleção. Nenhuma venda automática.'))+
-        (tips.length?`<div class="st-card"><strong>Para conferir</strong>${tips.map(s=>note(s)).join('')}</div>`:'');
+        '</div>'+(tips.length?`<div class="st-card"><strong>Para conferir</strong>${tips.map(s=>note(s)).join('')}</div>`:'');
+      PiTools.sections($('result'),'Relatório',{farm:['Farm','grass'],team:['Time','pvp'],market:['Sniper','radar']});
       for(const id of active){const item=root.querySelector('#'+id);if(item)item.open=true;}
       $('sim').hidden=false;
     }
@@ -128,7 +129,7 @@ globalThis.RotomStrategyPanel=(()=>{
       clearInterval(timer);seq++;owner=trainer();
       root=document.createElement('section');root.id='strategy';host.replaceChildren(root);
       root.innerHTML=`<style>${style}</style>
-        <header><b>Relatório diário</b><button id="st-refresh">Atualizar</button></header>
+        <header><b>Resultados por período</b><button id="st-refresh">Atualizar</button></header>
         <label>Período<select id="st-period"><option value="today">Hoje</option><option value="yesterday">Ontem</option>
           <option value="1">Última hora</option><option value="8">Últimas 8 horas</option><option value="24">Últimas 24 horas</option>
           <option value="custom">Personalizado</option></select></label>

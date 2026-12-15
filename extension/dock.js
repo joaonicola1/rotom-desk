@@ -101,6 +101,30 @@ globalThis.PiTools = (() => {
   return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">'+Object.entries(paths).map(([c,d])=>'<path fill="'+colors[c]+'" d="'+d+'"/>').join('')+'</svg>';
  };
 
+ // Local navigation keeps the controls mounted, including unsaved inputs.
+ // Keep the selected view for this host only. No preference is persisted.
+ const selections=new WeakMap();
+ function sections(host,label,items){
+   const nav=host.querySelector('[data-switch]');
+   const panes=[...host.querySelectorAll('[data-part]')];
+   nav.classList.add('rd-switch');
+   nav.setAttribute('role','group');nav.setAttribute('aria-label',label);
+   nav.replaceChildren();
+   function select(id){
+     selections.set(host,id);
+     for(const el of panes)el.classList.toggle('rd-away',!el.dataset.part.split(' ').includes(id));
+     for(const b of nav.children)b.setAttribute('aria-pressed',String(b.dataset.pane===id));
+   }
+   for(const [id,[name,sprite]] of Object.entries(items)){
+     const b=document.createElement('button');
+     b.type='button';b.dataset.pane=id;
+     if(sprite)b.innerHTML=icon(sprite,18);
+     b.append(name);b.onclick=()=>select(id);
+     nav.append(b);
+   }
+   const last=selections.get(host);
+   select(Object.hasOwn(items,last)?last:Object.keys(items)[0]);
+ }
  const css=`
  :host{
    display:block;flex:1 1 0;min-width:0;color-scheme:dark;
@@ -139,7 +163,7 @@ globalThis.PiTools = (() => {
  #toggle[aria-expanded=true] small{color:#583225;text-shadow:none}
  #toggle.has-hit{box-shadow:inset 0 -3px #53d8a5}
  :host-context(html.dir-min:not(.mobile)) #toggle span{display:none}
- @container (max-width:330px){#toggle svg{width:19px;height:19px}#toggle small{display:none}#toggle{gap:3px;font-size:11px}}
+ @container (max-width:364px){#toggle svg{width:19px;height:19px}#toggle small{display:none}#toggle{gap:3px;font-size:11px}}
  @container (max-width:266px){#toggle span{display:none}}
  .panel{
    position:fixed;z-index:2147483500;pointer-events:auto;display:flex;flex-direction:column;
@@ -155,6 +179,44 @@ globalThis.PiTools = (() => {
  .head button{height:30px;flex:none;display:grid;place-items:center;width:30px;padding:0;font-size:19px;
    line-height:1;border:2px solid #681831;background:linear-gradient(#853449,#562034);box-shadow:inset 0 1px #ff9777,0 2px #91263a}
  .head #close{margin-left:auto;font-weight:bold;font-size:20px;border-radius:50%}
+ .head #expand-panel{margin-left:auto}
+ .head #expand-panel+#close{margin-left:0}
+ .panel .rd-away{display:none!important}
+ .panel{container-type:inline-size}
+ .panel .rd-switch{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;
+   padding:4px;border-radius:9px;background:#211520;border:1px solid #714059;margin:9px 0}
+ .panel .inside .rd-switch button{min-width:0;display:flex;justify-content:center;align-items:center;gap:5px;
+   min-height:34px;font-size:12px;line-height:1.25;font-weight:700;padding:6px 2px;background:transparent;
+   border:1px solid transparent;box-shadow:none;color:#ffe8cf;border-radius:5px}
+ .panel .inside .rd-switch button:hover{background:#543346}
+ .panel .inside .rd-switch button[aria-pressed=true],.panel .inside button.cl-box[aria-pressed=true]{
+   background:var(--gold);color:#381826;text-shadow:none;box-shadow:inset 0 2px #fff2b2,0 2px #ae4b39}
+ .rd-switch svg,.head svg{filter:drop-shadow(0 1px #45172a)}
+ .rd-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:8px 0}
+ .rd-stats>div{text-align:center;border-radius:6px;background:var(--slot);font-size:12px;color:var(--muted);padding:6px 2px}
+ .rd-stats b{display:block;color:var(--accent);font-size:18px}
+ .rd-stats>div:nth-child(2) b{color:var(--positive)}
+ .rd-group{background:#291926;border:1px solid var(--edge);border-radius:8px;padding:9px;margin:9px 0}
+ .rd-label{display:flex;gap:6px;align-items:center;margin:8px 0;color:var(--accent);font-size:12px;font-weight:bold}
+ .rd-info{padding:7px 10px;margin:7px 0;border-left:3px solid #67cbbe;background:#203737;color:#c6fae6;font-size:12px}
+ .rd-real{border-left-color:#ffb477;background:#492433;color:#ffe1ad}
+ @container (max-width:364px){.panel .inside .rd-switch button{flex-direction:column;font-size:11px;gap:4px}}
+ @media(max-width:719px){.panel .head #expand-panel{display:none}.head #expand-panel+#close{margin-left:auto}}
+ @media(min-width:720px){.panel.rd-wide{width:min(742px,calc(100vw - 16px))}}
+ @container (min-width:550px){
+   .panel .inside{font-size:14px}
+   :is(.rd-grid,#cl-list,#cc-cards,#up-options,#sn-list,#fm-stats,.tool-list):not(:empty){
+     display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:start}
+   :is(#up-options,#cc-cards,#sn-list,#cl-list)>:only-child{grid-column:1/-1}
+   .panel .rd-grid>*{min-width:0;margin-top:0}
+   #cc-cards article[data-part="today market"]{grid-column:1/-1}
+   #seller .rd-grid:has(#sv-calc[hidden]){display:block}
+   #seller .rd-grid:not(:has(#sv-calc[hidden])) .quotes{grid-template-columns:minmax(0,1fr)}
+   #directory .tool-row{border:1px solid var(--edge);border-radius:6px}
+   #directory .tool-list{background:none;border:0}
+   #directory .tool-row{background:var(--slot)}
+   #gm-list>article:only-child,.rd-grid>article:only-child{grid-column:1/-1}
+ }
  .head .lens{width:24px;height:24px;flex:none;margin:0 32px 0 4px;border:2px solid #322443;border-radius:50%;
    background:radial-gradient(circle at 32% 25%,white 0 11%,#aefaff 12% 17%,transparent 20%),radial-gradient(circle at 54% 68%,#6bffff,#01baf6 40%,#07439e 68%);
    box-shadow:0 0 0 2px #fff2dc,0 0 0 4px #8b1d38,0 3px 0 3px #791831}
@@ -238,6 +300,18 @@ globalThis.PiTools = (() => {
   toggle.innerHTML=icon(key)+'<span>'+title+'<small id="pi-mini">…</small></span>';
   toggle.title=caption;toggle.setAttribute('aria-label',caption);toggle.setAttribute('aria-controls',panel.id);
   root.querySelector('.head').insertAdjacentHTML('afterbegin','<i class="lens" aria-hidden="true"></i>');
+  const expand=document.createElement('button');
+  expand.id='expand-panel';expand.type='button';
+  close.before(expand);
+  function width(wide){
+    panel.classList.toggle('rd-wide',wide);
+    expand.textContent=wide?'↙':'↗';
+    expand.setAttribute('aria-pressed',String(wide));
+    expand.title=wide?'Voltar ao painel compacto':'Ampliar painel';
+    expand.setAttribute('aria-label',expand.title);
+  }
+  width(false);
+  expand.onclick=()=>{width(!panel.classList.contains('rd-wide'));place();};
   close.addEventListener('click',e=>{if(e.isTrusted)toggle.focus({preventScroll:true});});
   for(const node of root.querySelectorAll('[data-sprite]')) node.insertAdjacentHTML('afterbegin',icon(node.dataset.sprite,32));
   let bar=document.getElementById('pi-tools-dock');
@@ -270,7 +344,7 @@ globalThis.PiTools = (() => {
    if(toggle.getAttribute('aria-expanded')!=='true'||!host.isConnected)return;
    const r=bar.getBoundingClientRect(),w=innerWidth,h=innerHeight;
    const below=h-r.bottom>Math.min(360,h*.55),above=!below&&r.top>h*.5;
-   panel.style.right='clamp(8px,'+Math.max(8,w-r.right)+'px, max(8px, 100vw - 422px))';
+   panel.style.right='clamp(8px,'+Math.max(8,w-r.right)+'px, max(8px, 100vw - '+(panel.offsetWidth+8)+'px))';
    panel.style.top=above?'auto':(below?r.bottom+12:8)+'px';
    panel.style.bottom=above?(h-r.top+9)+'px':'auto';
    panel.style.maxHeight=Math.max(80,(above?r.top:below?h-r.bottom:h)-30)+'px';
@@ -333,5 +407,5 @@ globalThis.PiTools = (() => {
    bar.append(host);
    return host;
  }
- return {css,icon,mount,openTool,pilotStrip};
+ return {css,icon,sections,mount,openTool,pilotStrip};
 })();

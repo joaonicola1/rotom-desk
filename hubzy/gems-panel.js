@@ -91,7 +91,7 @@ globalThis.RotomGemsPanel=(()=>{
       for(const k of ['eligible','all'])$(k).setAttribute('aria-pressed',String(mode===k));
       $('search').value=search;
       const candidates=mode==='eligible'?hits:market;
-      const show=candidates.filter(x=>G.normalize(x.name).includes(G.normalize(search)))
+      const show=candidates.filter(x=>(!$('watched').checked||names.has(G.normalize(x.name)))&&G.normalize(x.name).includes(G.normalize(search)))
         .sort((a,b)=>Number(names.has(G.normalize(b.name)))-Number(names.has(G.normalize(a.name))));
       const html=show.map(x=>{
         const {name,unit,at,q,why,h,breakEven}=x;
@@ -137,7 +137,8 @@ globalThis.RotomGemsPanel=(()=>{
       <div class="gm-fields"><label>Nome do item<input type="search" id="gm-search" placeholder="Ex. Bicycle"></label>
       <label>Retorno mín.<select id="gm-min">${K.minimums.map(n=>`<option value="${n}">${n?n+'%':'Positivo'}</option>`).join('')}</select></label></div>
       <div class="tabs"><button id="gm-eligible"></button><button id="gm-all"></button></div>
-      <div id="gm-list"></div><small id="gm-warn"></small>
+      <label><input id="gm-watched" type="checkbox">Somente meus alertas</label>
+      <div class="rd-grid" id="gm-list"></div><small id="gm-warn"></small>
       <details><summary>Como estimamos</summary><small>O radar analisa o lote completo, com comissão de 15%. A saída é o menor preço entre o primeiro quartil das vendas de 14 dias e uma Gema abaixo do próximo anúncio. Exigimos leitura há menos de 15 min, confiança média ou alta, duas vendas em 24 h e volume para cobrir o lote.</small>
       <small>Os preços podem mudar. Verifique o anúncio e a quantidade no RMT. Esta análise não faz compras nem publica vendas.</small></details>`;
       async function save(next){
@@ -149,6 +150,7 @@ globalThis.RotomGemsPanel=(()=>{
       $('on').onclick=()=>save({...settings,enabled:!settings.enabled});
       $('min').onchange=()=>save({...settings,min:Number($('min').value)});
       for(const k of ['eligible','all'])$(k).onclick=()=>{mode=k;draw();};
+      $('watched').onchange=draw;
       $('search').oninput=()=>{search=$('search').value;if(search)mode='all';draw();};
       if(problem)void sync();else{tick();draw();}
     }

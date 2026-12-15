@@ -197,13 +197,14 @@
             <div><small>Lucro realizado</small><b id="pi-real">—</b></div>
             <div><small>Se vender o estoque</small><b id="pi-est">—</b></div>
           </div>
+          <div data-switch></div><div data-part="stock">
           <div class="line"><span>Em disputa</span><b id="pi-bids">—</b></div>
           <div class="line"><span>Em estoque</span><b id="pi-stock">—</b></div>
           <div class="line"><span>Sorteios recentes</span><b id="auto-draws">—</b></div>
           <p class="small" id="auto-last-draw"></p>
           <h3>Últimas posições</h3>
           <div id="auto-positions"></div>
-          <details><summary>Pedras · testar filtro no histórico</summary>
+          </div><details data-part="history" open><summary>Pedras · testar filtro no histórico</summary>
             <p class="small">Compara reservas antigas com a margem atual e as vendas já coletadas na época. Preserva os sorteios e os resultados registrados. Não altera a carteira.</p>
             <button type="button" id="stone-run">Rever reservas</button>
             <div class="small" id="stone-results" role="status"></div>
@@ -220,8 +221,8 @@
           <select id="trial-period" aria-label="Período" hidden><option value="all">Desde o início</option><option value="week">Primeiros 7 dias</option></select>
           <h3>Lucro líquido simulado · Coins</h3>
           <table id="trial-table"><thead><tr><th>Margem</th><th>Lucro</th><th>Por hora</th><th>Vendas / compras</th></tr></thead><tbody id="trial-rank"></tbody></table>
-          <label class="small">Detalhar carteira<select id="trial-select"><option value="0">Agressiva · 5%</option><option value="1">Moderada · 10%</option><option value="2">Conservadora · 15%</option><option value="3">Dinâmica · 10%, 15% ou 25%</option></select></label>
-          <dl id="trial-stats"></dl>
+          <div class="rd-group"><label class="small">Detalhar carteira<select id="trial-select"><option value="0">Agressiva · 5%</option><option value="1">Moderada · 10%</option><option value="2">Conservadora · 15%</option><option value="3">Dinâmica · 10%, 15% ou 25%</option></select></label>
+          <dl id="trial-stats"></dl></div>
           <details><summary>Como comparar</summary>
             <p class="small">Cada carteira começa com 90 milhões de Coins virtuais. As quatro recebem os mesmos anúncios e sorteios. A carteira original segue separada.</p>
             <p class="small">Uma venda pública compatível pelo preço pedido ou acima dele pode simular a saída após 2 min, descontada a fila observada. A comissão é de 15%. O estoque sem saída fica imobilizado e não entra no lucro.</p>
@@ -234,12 +235,13 @@
           <div class="pair screen"><div data-sprite="feira"><small>Anúncios únicos</small><b id="pi-ads">—</b></div><div><small>Vendas concluídas</small><b id="pi-sales">—</b></div></div>
           <div id="pi-types" class="line"></div>
           <p id="pi-time" class="small"></p>
-          <p class="small">Com a coleta ativa, Rotom consulta o mercado do PokéIdle periodicamente pela sessão do jogo, mesmo com o painel fechado. Dados no perfil local. Nenhuma compra real.</p>
+          <div data-switch></div>
+          <div data-part="control"><p class="small">Com a coleta ativa, Rotom consulta o mercado do PokéIdle periodicamente pela sessão do jogo, mesmo com o painel fechado. Dados no perfil local. Nenhuma compra real.</p>
           <label><input id="continuous" type="checkbox"> Coleta global de anúncios</label>
           <label><input id="history-enabled" type="checkbox"> Vendas de Pokémon e itens</label>
           <p id="pi-health"></p>
-          <div class="row"><button id="export-sales" class="action">Exportar vendas</button><button id="export">Anúncios e log</button></div>
-          <h3>Vendas recentes · por unidade</h3><div id="recent"></div><details><summary>Detalhes da coleta</summary>
+          </div><div data-part="export" class="row"><button id="export-sales" class="action">Exportar vendas</button><button id="export">Anúncios e log</button></div>
+          <div data-part="sales"><h3>Vendas recentes · por unidade</h3><div id="recent"></div></div><details data-part="control"><summary>Detalhes da coleta</summary>
             <p id="history-status" class="small"></p><p id="global-status" class="small"></p>
             <p id="refresh-status" class="small"></p>
             <p class="small">Anúncios retirados não contam como venda. Vendas idênticas sem ID no mesmo instante podem ser agrupadas.</p>
@@ -248,6 +250,7 @@
         <div data-page="manual" hidden>
           <div class="wallet"><span>Carteira manual</span><b id="wallet"></b></div>
           <p class="status" id="status"></p>
+          <div data-switch></div><div data-part="scenario">
           <h3>Simular Pokémon</h3>
         <div class="fields">
           <label class="wide">Espécie/forma exata<input id="species" placeholder="Pesquisar espécie ou forma" maxlength="70"></label>
@@ -268,15 +271,15 @@
         </div>
         <div class="row"><button class="secondary" id="preset" type="button">Exemplo Scizor</button><button class="action" id="simulate" type="button">Simular cenário</button></div>
         <div class="box hidden" id="manual-result"></div>
-        <h3>Vitrine visível</h3>
+        </div><div data-part="market"><h3>Vitrine visível</h3>
         <div id="opportunities" class="small">Abra Comunidade → Pokémon → Coins e clique numa espécie para abrir ofertas individuais. A leitura usa somente cartões visíveis.</div>
-        <h3>Posições e cenários</h3>
+        </div><div data-part="history"><h3>Posições e cenários</h3>
         <div id="positions" class="history"></div>
 
-          <div class="row"><button id="refresh-market" disabled>Atualizar vitrine visível</button></div>
+          </div><div data-part="market" class="row"><button id="refresh-market" disabled>Atualizar vitrine visível</button></div>
           <p class="small">A carteira manual usa retorno mínimo de 15%. A vitrine considera somente cartões visíveis.</p>
         </div>
-        <div data-page="prefs" hidden><h3>Simulação de revenda</h3>
+        <div data-page="prefs" hidden><div class="rd-info">Ajustes da carteira virtual · sem gastar Coins do jogo</div><h3>Simulação de revenda</h3>
         <label class="small"><input id="auto-sim-enabled" type="checkbox"> Simulação automática</label>
         <label class="small"><input id="items-sim-enabled" type="checkbox"> Simular também itens em Coins</label>
         <div class="fields">
@@ -293,6 +296,10 @@
           </details>
         </div></div>
       </section>`;
+    const sections=(id,title,groups)=>PiTools.sections(shadow.querySelector('[data-page="'+id+'"]'),title,groups);
+    sections('auto','Carteira virtual',{stock:['Posições','feira'],history:['Testar pedras','gem']});
+    sections('data','Coleta',{control:['Coleta','radar'],sales:['Vendas','coin'],export:['Exportar','guia']});
+    sections('manual','Carteira manual',{scenario:['Simular','bolas'],market:['Vitrine','feira'],history:['Posições','guia']});
     for (const tab of shadow.querySelectorAll('[data-tab]')) {
       tab.addEventListener('click',()=>{
         for(const button of shadow.querySelectorAll('[data-tab]'))button.setAttribute('aria-pressed',String(button===tab));

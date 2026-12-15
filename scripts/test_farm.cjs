@@ -114,6 +114,12 @@ const fixture=`<!doctype html><meta charset="utf-8">
     }finally{Date.now=date;}
   })()`);
   await until('ui("fm-pick").textContent.includes("Marshtomp")');
+  const hunt=await run('ui("fm-hunt").value');
+  for(const [key,id] of [['compare','pick'],['loot','loot'],['now','stats']]){
+    await run('ui("fm-data").querySelector("[data-pane='+key+']").click()');
+    assert.ok(await run('ui("fm-'+id+'").getClientRects().length'));
+    assert.equal(await run('ui("fm-hunt").value'),hunt);
+  }
   for(const width of [320,1280]){
     await page.setViewportSize({width,height:820});
     assert.ok(await run('ui("rd-farm").scrollWidth<=ui("rd-farm").clientWidth+1'));
@@ -299,6 +305,12 @@ const fixture=`<!doctype html><meta charset="utf-8">
   assert.match(await run('ui("cl-status").textContent'),/PvP/);
   await run('ui("cl-refresh").click()');
   await until('ui("cl-list").querySelectorAll("article").length===7');
+  await run('ui("cl-stats").querySelector("[data-source=collection]").click()');
+  assert.equal(await run('ui("cl-source").value'),'collection');
+  assert.equal(await run('ui("cl-list").querySelectorAll("article").length'),2);
+  await run('ui("cl-clear").click()');
+  assert.equal(await run('ui("cl-source").value'),'');
+  assert.equal(await run('ui("cl-list").querySelectorAll("article").length'),7);
   await run('ui("cl-source").value="collection";ui("cl-source").dispatchEvent(new Event("change"))');
   assert.equal(await run('ui("cl-list").querySelectorAll("article").length'),2);
   for(const width of [320,1280]){

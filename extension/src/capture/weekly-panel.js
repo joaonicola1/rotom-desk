@@ -4,9 +4,9 @@ const WeeklyPanel=(()=>{
   const controls=[['reserve','Reserva Ultra',0,999999],['limit','Por sessão',1,1000],
     ['perTarget','Por espécie',1,100],['buffer','Folga no corte',1,20]];
   const markup=`
-    <div class="tabs" id="ball-tabs">
-      <button aria-pressed="true" id="stock-tab">Estoque</button>
-      <button aria-pressed="false" id="weekly-tab">Top Catch</button>
+    <div class="rd-switch" id="ball-tabs">
+      <button aria-pressed="true" id="stock-tab">${PiTools.icon("ultra",19)}Estoque</button>
+      <button aria-pressed="false" id="weekly-tab">${PiTools.icon("pvp",19)}Top Catch</button>
     </div>
     <section id="weekly" hidden aria-label="Top Catch semanal">
       <div class="screen">
@@ -16,13 +16,13 @@ const WeeklyPanel=(()=>{
           <div><small>Meta</small><b id="tc-goal">—</b></div></div>
         <small id="tc-gap">Aguardando leitura</small>
       </div>
-      <label class="line" id="tc-choice">Meta semanal
+      <div class="rd-group"><label class="line" id="tc-choice">Meta semanal
         <select id="tc-target"><option value="">Top 100 + folga</option>
           ${TopCatch.goals.map(n=>'<option value="'+n+'">'+n+' espécies</option>').join('')}
         </select>
       </label>
       <label class="note"><input type="checkbox" id="tc-practice"> Treinar com Ultra fictícias, sem usar o estoque</label>
-      <p id="tc-time" class="note"></p>
+      </div><p id="tc-time" class="note"></p>
       <div class="actions"><button id="tc-start" class="action">Simular rota</button>
         <button id="tc-reset" hidden>Nova sessão</button></div>
       <p id="tc-action" role="status"></p>
@@ -168,6 +168,7 @@ const WeeklyPanel=(()=>{
     function bind(el){
       card=el;
       const tab=weekly=>{
+        card.querySelector('.inside').scrollTop=0;
         $('weekly').hidden=!weekly;$('stock-panel').hidden=weekly;
         $('stock-tab').setAttribute('aria-pressed',String(!weekly));
         $('weekly-tab').setAttribute('aria-pressed',String(weekly));

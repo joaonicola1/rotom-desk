@@ -21,7 +21,7 @@ globalThis.RotomArenaPanel=(()=>{
     function competitions(x){
       return txt('Cada troca parte dos titulares atuais e preserva a cobertura e o número de atacantes à distância.')+
         (x.boards.length?'':txt('Abra o PvP e as inscrições no jogo para ler as formações.'))+
-        x.boards.map(({board:b,swap,options,available,reason})=>`<article>
+        '<div class="rd-grid">'+x.boards.map(({board:b,swap,options,available,reason})=>`<article>
           ${pair(b.label+(b.edition?' #'+b.edition:''),b.power?fmt(b.power)+' poder':'—')}
           ${txt(rules[b.mode])}
           ${b.seed?txt('Seed '+fmt(b.seed)+' de '+fmt(b.count)+(b.lock?' · trava em '+time(b.lock):' · início '+time(b.start))):''}
@@ -30,7 +30,7 @@ globalThis.RotomArenaPanel=(()=>{
             available===false?txt('Abra o editor desta modalidade para ler os reservas.'):available?txt('Sem ganho seguro no banco lido.') :''}
           ${options.map(h=>pair(A.replacement(h,b.team.find(p=>p.name===h.out)),change(h.delta))+
             txt('Nv. '+fmt(h.level)+' · '+fmt(h.price)+' '+h.currency+' · +'+ratio(h.gain)+'% · '+time(h.at))).join('')}
-          ${reason?txt(reason):''}</article>`).join('')+
+          ${reason?txt(reason):''}</article>`).join('')+'</div>'+
         txt('Ofertas abertas há menos de 15 min, limitadas ao saldo e aos tetos disponíveis. O poder não prevê o vencedor.')+
         '<button id="ar-team">Abrir Montar time</button>';
     }
@@ -64,15 +64,15 @@ globalThis.RotomArenaPanel=(()=>{
       return `<article class="ar-main">${pair('PvP observado · 7 dias',rate(h.matches-h.losses,h.matches))}
         ${txt(count(h.matches-h.losses,'vitória')+' · '+count(h.losses,'derrota')+' · '+count(h.matches,'partida'))}</article>`+
         txt('Amostra parcial do Tracker. Abra as partidas no PvP mensal para atualizar o histórico.')+
-        '<h3>Formações</h3>'+txt(h.formations.length?'Mesmas cinco espécies, em qualquer posição e com qualquer exemplar.':
+        '<div data-switch></div><div data-part="lineups"><h3>Formações</h3>' +txt(h.formations.length?'Mesmas cinco espécies, em qualquer posição e com qualquer exemplar.':
           'Nenhum quinteto confirmado. As estimativas de hoje usam as leituras do time.')+
         formations.map(f=>`<article>${pair(f.wins+' V · '+f.losses+' D',rate(f.wins,f.wins+f.losses)+' · '+change(f.pr)+' PR')}
           ${txt(f.team.map(p=>p.name||p).join(' · '))}</article>`).join('')+
-        '<h3>Desempenho individual</h3>'+members(x)+
-        '<h3>Adversários nas derrotas</h3>'+txt('Seu retrospecto contra cada rival.')+
+        '</div><div data-part="roles"><h3>Desempenho individual</h3>'+members(x)+
+        '</div><div data-part="losses"><h3>Adversários nas derrotas</h3>'+txt('Seu retrospecto contra cada rival.')+
         (h.opponents.slice(0,10).map(o=>pair(o.name,o.wins+' V · '+o.losses+' D')).join('')||txt('Sem adversários observados.'))+
         '<h3>Dano recebido nas derrotas</h3>'+txt(h.known+' de '+h.losses+' derrotas com golpes conhecidos. O tipo do golpe sozinho não explica o resultado.')+
-        h.damage.map(d=>pair(d.name,fmt(d.damage)+' · '+d.count+' partidas')).join('');
+        h.damage.map(d=>pair(d.name,fmt(d.damage)+' · '+d.count+' partidas')).join('')+'</div>';
     }
     function simulator(x,body,$){
       const rows=x.view.collection.rows.filter(p=>lab.simulate(p));
@@ -82,7 +82,7 @@ globalThis.RotomArenaPanel=(()=>{
         $('collection').onclick=()=>go('collection');return;
       }
       const input=(name,id,n,max)=>`<label>${name}<input type="number" min="0" max="${max}" id="ar-${id}" value="${n}"></label>`;
-      body.innerHTML=`<label>Exemplar<select id="ar-pick">${rows.map((p,i)=>`<option value="${i}">${esc(p.name)} · Nv. ${fmt(p.level)} · P${p.power} · IV ${p.iv} · ${esc(p.source)}</option>`).join('')}</select></label>
+      body.innerHTML=`<div class="rd-grid"><div><label>Exemplar<select id="ar-pick">${rows.map((p,i)=>`<option value="${i}">${esc(p.name)} · Nv. ${fmt(p.level)} · P${p.power} · IV ${p.iv} · ${esc(p.source)}</option>`).join('')}</select></label>
         <div class="ar-grid"><label>Destino<select id="ar-target"></select></label>
         <label>Objetivo<select id="ar-goal"><option value="pvp">PvP</option><option value="pve">Farm</option></select></label></div>
         <label id="ar-pay">Pedra e outros custos da evolução em Coins<input type="number" id="ar-cost" min="0" placeholder="Informe o custo total"></label>
@@ -91,7 +91,7 @@ globalThis.RotomArenaPanel=(()=>{
             ${A.stats.slice(0,5).map((s,i)=>`<b>${s}</b>${input('', 'base'+i,0,9999)}${input('', 'add'+i,0,9999)}`).join('')}</div></details>
         <details><summary>Conferir IVs individuais</summary>
           <div class="ar-grid">${A.stats.map((s,i)=>input(s,'iv'+i,0,32)).join('')}</div></details>
-        <div id="ar-result" role="status"></div>
+        </div><div id="ar-result" role="status"></div></div>
         ${txt('Projeção com mesmo nível, potência e qualidade. Verifique no jogo a rota, requisitos, outros bônus e IVs. Nenhum recurso é usado.')}`;
       const card=()=>rows[+$('pick').value];
       const select=()=>{
@@ -162,7 +162,10 @@ globalThis.RotomArenaPanel=(()=>{
         for(const b of root.querySelectorAll('[data-tab]'))b.setAttribute('aria-pressed',String(b.dataset.tab===mode));
         const body=$('body');body.oninput=null;
         if(mode==='sim')simulator(x,body,$);
-        if(mode==='matches')body.innerHTML=matches(x);
+        if(mode==='matches'){
+          body.innerHTML=matches(x);
+          PiTools.sections(body,'Análise PvP',{lineups:['Quintetos','pvp'],roles:['Individual','bolas'],losses:['Derrotas','radar']});
+        }
         if(mode==='events'){body.innerHTML=competitions(x);$('team').onclick=()=>go('team');}
       }
       for(const b of root.querySelectorAll('[data-tab]'))b.onclick=()=>{mode=b.dataset.tab;draw();};

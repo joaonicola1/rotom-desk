@@ -95,7 +95,8 @@ globalThis.RotomSeller=(()=>{
     const num=(id,label,min,max,step=1,defaultValue='')=>`<label>${label}<input type="number" id="sv-${id}" min="${min}" max="${max}" step="${step}" value="${defaultValue}" placeholder="—"></label>`;
     const yesNo=(id,label)=>`<label>${label}<select id="sv-${id}"><option value="">Não sei</option><option value="0">Não</option><option value="1">Sim</option></select></label>`;
     host.innerHTML=`<style>${css}</style>
-      <h3>Por quanto vender?</h3>
+      <div class="rd-grid"><div>
+      <div class="rd-label">${PiTools.icon('feira',20)} Escolher produto</div>
       <p class="hint">Compare vendas dos últimos 14 dias. Nada será anunciado.</p>
       <div class="source"><select id="sv-owned" aria-label="Equipe, depósito ou mochila"></select>
         <button id="sv-refresh">Atualizar</button></div>
@@ -114,8 +115,10 @@ globalThis.RotomSeller=(()=>{
       <div id="sv-lot" hidden>${num('quantity','Quantidade do lote',1,9999999,1,1)}</div>
       <div class="actions"><button class="action" id="sv-run">Avaliar em Coins e Gemas</button></div>
       <p id="sv-status" role="status" class="hint"></p>
-      <div id="sv-results"></div>
+      </div><div><div id="sv-results"></div>
       <section id="sv-calc" hidden><h3>Simular meu preço</h3>
+        <div class="rd-switch" id="sv-scenarios" role="group" aria-label="Preencher preço de referência">
+          <button>Faixa baixa</button><button>Mediana</button><button>Faixa alta</button></div>
         <div class="fields"><label>Moeda<select id="sv-currency"><option>Coins</option><option>Gemas</option></select></label>
           ${num('ask','Preço por unidade',1,Number.MAX_SAFE_INTEGER)}
           ${num('cost','Custo por unidade',0,Number.MAX_SAFE_INTEGER)}
@@ -123,7 +126,7 @@ globalThis.RotomSeller=(()=>{
         <div id="sv-receipt" aria-live="polite"></div>
         <small>Custo opcional na moeda escolhida. Comissão estimada pelo total do lote. Vendas em partes podem mudar o arredondamento.</small>
       </section>
-      <details><summary>Como ler a avaliação</summary><p>As faixas são os quartis das vendas comparáveis. O preço mais baixo pode ajudar a vender rápido, sem garantia de prazo. Anúncios ficam separados.</p>
+      </div></div><details><summary>Como ler a avaliação</summary><p>As faixas são os quartis das vendas comparáveis. O preço mais baixo pode ajudar a vender rápido, sem garantia de prazo. Anúncios ficam separados.</p>
       <p>Com 3 ou 4 negócios recentes e consistentes, a mediana descreve apenas essas vendas. As fichas próximas têm diferenças maiores e ficam fora do cálculo.</p>
       <p>Vendas recentes pesam mais. Negócios no mesmo minuto dividem o peso. Exigimos 5 vendas em 3 minutos distintos e pelo menos uma nas últimas 72 h. Ative os dois coletores em Feira → Coleta.</p></details>`;
     const field=$('name');
@@ -209,6 +212,12 @@ globalThis.RotomSeller=(()=>{
     function receipt(){
       if(!reports)return;
       const currency=$('currency').value,price=number('ask'),r=reports[currency];
+      for(const [i,b] of [...$('scenarios').children].entries()){
+        const v=r.prices?.[i];
+        b.disabled=!v;b.title=v?fmt(v)+' '+currency:'Sem referência';
+        b.setAttribute('aria-pressed',String(!!v&&v===price));
+        b.onclick=()=>{if(v)choose(currency,v);};
+      }
       const args={price,currency,kind,days:number('days'),quantity:query.quantity,cost:number('cost')};
       const n=V.proceeds(args);
       if(!n){$('receipt').textContent=price==null?'Digite o preço para simular o líquido.':'Confira preço, custo e dias de pensão.';return;}

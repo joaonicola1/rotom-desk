@@ -72,7 +72,8 @@ globalThis.RotomCollectionPanel=(()=>{
     });
     function layout(){
       root.innerHTML=`<style>${styles}</style>
-        <header><b>Gestor de coleção</b><button id="cl-refresh">Atualizar</button></header>
+        <style>#cl-stats .cl-box[aria-pressed=true] :is(b,small){color:inherit}#cl-stats button{text-align:left}</style>
+        <header><b>Origem e planos</b><button id="cl-refresh">Atualizar</button></header>
         <div id="cl-stats" class="cl-stats"></div>
         <small id="cl-status" role="status" class="cl-status">Aguardando o treinador…</small>
         <details id="cl-help"><summary>Leituras e proteção</summary>
@@ -86,9 +87,18 @@ globalThis.RotomCollectionPanel=(()=>{
           Object.entries(C.sources).map(([k,v])=>option(k,v)).join('')}</select></label>
           <label>Função<select id="cl-role"></select></label></div>
         <input type="search" id="cl-query" placeholder="Buscar espécie" aria-label="Buscar espécie" maxlength="60">
-        <small id="cl-count" class="cl-result"></small><div id="cl-list"></div>
+        <div class="cl-line"><small id="cl-count" class="cl-result"></small><button id="cl-clear" hidden>Limpar filtros</button></div><div id="cl-list"></div>
         <button id="cl-more" hidden>Mostrar mais</button>`;
       $('refresh').onclick=async()=>{await tick(true);await load();};
+      $('clear').onclick=()=>{
+        $('source').value=$('role').value=$('query').value='';renderList();$('query').focus();
+      };
+      $('stats').onclick=e=>{
+        const b=e.target.closest('[data-source]');
+        if(!b)return;
+        $('source').value=$('source').value===b.dataset.source?'':b.dataset.source;
+        renderList();
+      };
       $('query').oninput=()=>renderList();
       $('source').onchange=$('role').onchange=()=>renderList();
     }
@@ -96,7 +106,7 @@ globalThis.RotomCollectionPanel=(()=>{
       const role=$('role').value;
       $('stats').innerHTML=Object.entries(C.sources).map(([id,name])=>{
         const box=inventory[id],count=box?.rows.length;
-        return `<div class="cl-box"><small>${name}</small><b>${number(count)}</b></div>`;
+        return `<button data-source="${id}" class="cl-box"><small>${name}</small><b>${number(count)}</b></button>`;
       }).join('');
       $('dates').innerHTML=Object.entries(C.sources).map(([id,name])=>{
         const box=inventory[id];
@@ -127,6 +137,8 @@ globalThis.RotomCollectionPanel=(()=>{
       finally{saving=false;}
     }
     function renderList(max=24){
+      for(const b of $('stats').children)b.setAttribute('aria-pressed',String(b.dataset.source===$('source').value));
+      $('clear').hidden=!['source','role','query'].some(k=>$(k).value);
       const role=$('role').value,source=$('source').value,term=RotomGuide.normalize($('query').value);
       const list=model.rows.filter(r=>(!source||source===r.source)&&(!role||(role==='out'?C.candidate(r):role===r.role))&&
         RotomGuide.normalize(r.name).includes(term));

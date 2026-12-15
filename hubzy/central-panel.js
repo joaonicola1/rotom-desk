@@ -80,15 +80,15 @@ globalThis.RotomCentral=(()=>{
       return r.board.label+' #'+r.board.edition+' · '+plan;
     });
     return [
-      {title:'Quanto ganhamos hoje?',lines:revenue,links:[['strategy','Relatório'],['sales','Vendas reais']]},
-      {title:'Onde farmar?',lines:hunt,links:[['farm','Comparar hunts']]},
-      {title:'Quem evoluir?',lines:evolution,links:[['arena','Simular custos']]},
-      {title:'Quem avaliar para venda?',lines:sell,links:[['collection','Conferir proteções'],['assets','Patrimônio']]},
-      {title:'Qual upgrade vale a pena?',lines:upgrade(x,x.boards.find(b=>b.board.mode==='pvp')),
+      {part:'today',sprite:'coin',title:'Quanto ganhamos hoje?',lines:revenue,links:[['strategy','Relatório'],['sales','Vendas reais']]},
+      {part:'today',sprite:'grass',title:'Onde farmar?',lines:hunt,links:[['farm','Comparar hunts']]},
+      {part:'team',sprite:'dex',title:'Quem evoluir?',lines:evolution,links:[['arena','Simular custos']]},
+      {part:'market',sprite:'feira',title:'Quem avaliar para venda?',lines:sell,links:[['collection','Conferir proteções'],['assets','Patrimônio']]},
+      {part:'market team',sprite:'radar',title:'Qual upgrade vale a pena?',lines:upgrade(x,x.boards.find(b=>b.board.mode==='pvp')),
         links:[['events','Conferir opções'],['sniper','Sniper']]},
-      {title:'Como melhorar nos torneios?',lines:events.length?events:['Abra as inscrições no jogo para conferir cada modalidade.'],
+      {part:'team',sprite:'pvp',title:'Como melhorar nos torneios?',lines:events.length?events:['Abra as inscrições no jogo para conferir cada modalidade.'],
         links:[['events','Torneios'],['matches','Partidas']]},
-      {title:'Como estão as automações?',lines:automation(x,state),links:[['fair','Feira real'],['buy','Reposição'],['ads','Anúncios'],['economy','Feira em Gemas']]}
+      {part:'today market',sprite:'guia',title:'Como estão as automações?',lines:automation(x,state),links:[['fair','Feira real'],['buy','Reposição'],['ads','Anúncios'],['economy','Feira em Gemas']]}
     ];
   }
   function create({arena,db,go,time,esc,fair,paused,collector}){
@@ -118,8 +118,8 @@ globalThis.RotomCentral=(()=>{
         #central article:first-child b{color:#aaf5d6}
         #central p{color:#fff0df;font-size:13px;line-height:1.38;margin:5px 0}
         #central nav{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}</style>
-        <header><b>Central de comando</b><button id="cc-refresh">Atualizar</button></header>
-        <small id="cc-time" role="status">Lendo o dia…</small><div id="cc-cards"></div>`;
+        <header><b>Decisões do dia</b><button id="cc-refresh">Atualizar</button></header>
+        <small id="cc-time" role="status">Lendo o dia…</small><div data-switch></div><div id="cc-cards"></div>`;
       const $=id=>root.querySelector('#cc-'+id);
       const live=()=>root.isConnected&&nick&&nick===trainer();
       let next=0;
@@ -131,9 +131,10 @@ globalThis.RotomCentral=(()=>{
           if(!live())return;
           const cards=daily(x,state);
           $('time').textContent='Hoje em Brasília · '+time(x.now)+' · dados parciais. Ganhos sem as carteiras virtuais.';
-          $('cards').innerHTML=cards.map(c=>`<article><b>${esc(c.title)}</b>
+          $('cards').innerHTML=cards.map(c=>`<article data-part="${c.part}"><b class="rd-label">${PiTools.icon(c.sprite,22)}${esc(c.title)}</b>
             ${c.lines.map(v=>`<p>${esc(v)}</p>`).join('')}
             <nav>${c.links.map(([k,v])=>`<button data-open="${k}">${v}</button>`).join('')}</nav></article>`).join('');
+          PiTools.sections(root,'Decisões do dia',{today:['Hoje','dex'],team:['Equipe','pvp'],market:['Mercado','feira']});
           for(const button of root.querySelectorAll('[data-open]'))button.onclick=()=>{if(live())go(button.dataset.open);};
         }catch{
           if(live()){$('cards').replaceChildren();$('time').textContent='Dados indisponíveis. Confira a sessão e atualize.';}

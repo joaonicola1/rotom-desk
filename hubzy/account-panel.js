@@ -72,6 +72,7 @@ globalThis.RotomAccountPanel=(()=>{
       <div class="ac-row"><b>Minha conta · Nv. ${number(w?.level)}</b><button id="ac-update">Atualizar</button></div>
       <small>Saldo observado · ${date(w?.at)}</small>
       <div class="ac-wallet">${amount('Coins','coins')}${amount('Gemas','gems')}</div>
+      <div data-switch></div><section data-part="now">
       <small>${balances.length>1?'Variação desde '+date(first.at):'A cada hora, guardamos o último saldo por até 7 dias.'}</small>
       ${detail('balances','Histórico de saldo',balances.slice().reverse().map(x=>line(date(x.at),number(x.coins)+' Coins · '+number(x.gems)+' Gemas')).join(''))}
       <h3>PvP · esta semana</h3>
@@ -82,18 +83,21 @@ globalThis.RotomAccountPanel=(()=>{
       <h3>Farm · última medição</h3>
       ${hunt?line(esc(hunt.name),number(hunt.xpHour)+' XP/h')+
         `<small>${esc(hunt.bike)} · ${number(hunt.netHour)} Coins líquidos/h · ${date(hunt.at)}</small>`:'<small>Sem medições recentes.</small>'}
-      <h3>Patrimônio observado</h3>
+      ${tips.length?'<h3>Próximos passos</h3>'+tips.map(t=>`<p>${esc(t)}</p>`).join(''):''}
+      </section><section data-part="stock"><h3>Patrimônio observado</h3>
       <small>Parcial. Abra a Mochila e o Depósito no jogo para registrar os itens e Pokémon visíveis. Estoques podem se repetir entre telas.</small>
       ${inventory.map((g,i)=>detail('list-'+i,g.source+' · '+g.rows.length,`<small>${date(g.at)}</small>`+
         g.rows.map(x=>line((x.shiny?'✨ ':'')+esc(x.name),x.level?'Nv. '+number(x.level):number(x.stock))).join(''))).join('')}
       ${detail('market',listedAt?'Anúncios · '+listings.length:'Anúncios · sem leitura',
         listedAt?`<small>${date(listedAt)} · valores brutos, fora do saldo</small>`+line('Coins',fmt(total('Coins')))+line('Gemas',fmt(total('Gemas')))+
         listings.map(r=>line(number(r.quantity)+' × '+esc(r.name),number(r.price)+' '+r.currency+' / un.')).join(''):'Abra Meu mercado e atualize seus anúncios.')}
-      ${tips.length?'<h3>Próximos passos</h3>'+tips.map(t=>`<p>${esc(t)}</p>`).join(''):''}
+      </section><section data-part="access">
+      <div class="rd-info">${sharing?strategy?'Resumo e relatório disponíveis para a IA':'Apenas o resumo está disponível para a IA':'Compartilhamento desligado'} · ${esc(shown)}</div>
       <label><input id="ac-share" type="checkbox" ${sharing?'checked':''}>Compartilhar resumo com IA via MCP</label>
       <small>Clientes MCP locais vinculados a este treinador podem consultar saldos, estoque, anúncios, PvP, farm e avisos deste treinador. O cliente pode enviar respostas ao seu provedor de IA.</small>
       <label><input id="ac-strategy" type="checkbox" ${strategy?'checked':''} ${sharing?'':'disabled'}>Compartilhar também o relatório estratégico</label>
-      <small>Inclui coleção, planos, torneios, períodos de farm, diagnóstico do sniper e simulações. Requer o resumo acima. Desligar o resumo revoga ambos. O relatório no Guia funciona com as duas opções desligadas.</small>`;
+      <small>Inclui coleção, planos, torneios, períodos de farm, diagnóstico do sniper e simulações. Requer o resumo acima. Desligar o resumo revoga ambos. O relatório no Guia funciona com as duas opções desligadas.</small></section>`;
+      PiTools.sections(root,'Minha conta',{now:['Resumo','dex'],stock:['Inventário','feira'],access:['IA local','guia']});
       for(const id of opened){const d=root.querySelector('#'+id);if(d)d.open=true;}
       root.querySelector('#ac-update').onclick=()=>refresh({force:true});
       root.querySelector('#ac-share').onclick=e=>{

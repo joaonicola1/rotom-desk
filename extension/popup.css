@@ -34,3 +34,7 @@ nav{justify-content:space-between}
 nav a:first-child{padding:8px 10px;background:linear-gradient(#ffe492,#ffbf54);box-shadow:inset 0 2px #ffefbd,0 2px #8f3b2d;color:#3d1c2d;border-radius:6px;font-weight:bold;text-decoration:none}
 #coffee:not([hidden]){display:block;margin-top:12px}
 :focus-visible{outline:2px solid #97ecc0;outline-offset:2px}
+
+#bar{display:flex;gap:4px;text-align:center;background:#bd6951;border:2px solid #ffca9b;box-shadow:0 2px #1e1120;
+  padding:4px;border-radius:6px;margin:0 0 8px;font-size:12px;font-weight:bold;justify-content:center}
+#bar span{flex:1;display:flex;align-items:center;justify-content:center;gap:4px;background:#3c2333;border-radius:4px;padding:4px 2px}

@@ -43,6 +43,7 @@ globalThis.RotomTrade=(()=>{
       <label>Categoria<select id="trd-kind"><option value="all">Tudo</option><option value="item">Itens</option><option value="pokemon">Pokémon</option></select></label>
       <label>Retorno mín.<select id="trd-min"><option value="0">Positivo</option><option value="5" selected>5%</option><option value="10">10%</option><option value="20">20%</option></select></label>
     </div>
+    <label id="trd-competition" hidden><input type="checkbox" id="trd-lower">Só com concorrente mais barato</label>
     <div id="trd-content"></div>
     <details><summary>Origem dos dados</summary>
       <small>Ler meu RMT abre Meus anúncios e a primeira página de Vendas. Salva a leitura só neste perfil. Não compra, edita ou remove anúncios. Interagir com o jogo interrompe a leitura.</small>
@@ -53,8 +54,7 @@ globalThis.RotomTrade=(()=>{
     const title=r=>esc((r.quantity>1?fmt(r.quantity)+'× ':'')+r.name);
     const partial=page=>(page.more?'<small>Há mais registros no RMT.</small>':'')+
       (page.omitted?'<small>'+fmt(page.omitted)+' registros fora do recorte de itens e Pokémon.</small>':'');
-    function listing(r){
-      const report=M.compare(r,groups,now);
+    function listing(r,report){
       const other=report.offers[0],floor=other?.lastPrice??other?.price;
       const delta=r.price-floor;
       const unit=n=>money(n,r.currency);
@@ -116,10 +116,20 @@ globalThis.RotomTrade=(()=>{
       $('stamp').innerHTML=book?'<small>Seu RMT · '+date(book.at)+' · Preços consultados '+date(now)+'</small>':
         '<small>Leia seus anúncios e vendas sem alterar as ofertas.</small>';
       $('filters').hidden=tab!=='resale';
+      $('competition').hidden=tab!=='own'||!book;
       if(tab==='resale'){$('content').innerHTML=resale();return;}
       if(!book){$('content').innerHTML='<p>Use <b>Ler meu RMT</b> com os menus do jogo fechados para começar.</p>';return;}
-      $('content').innerHTML=tab==='sales'?sales():partial(book.own)+(book.own.rows.length?
-        book.own.rows.map(listing).join(''):'<p>Nenhum anúncio ativo na última leitura.</p>');
+      if(tab==='sales'){$('content').innerHTML=sales();return;}
+      const rows=book.own.rows.map(r=>{
+        const report=M.compare(r,groups,now),other=report.offers[0];
+        return {r,report,under:(other?.lastPrice??other?.price)<r.price};
+      });
+      const lower=rows.filter(x=>x.under);
+      const list=$('lower').checked?lower:rows;
+      $('content').innerHTML=partial(book.own)+
+        (rows.length?`<div class="rd-info">${lower.length} de ${rows.length} com concorrente mais barato</div>`:'')+
+        (list.length?'<div class="rd-grid">'+list.map(x=>listing(x.r,x.report)).join('')+'</div>':
+          rows.length?'<p>Nenhum concorrente mais barato observado.</p>':'<p>Nenhum anúncio ativo na última leitura.</p>');
     }
     async function load(sync){
       if(busy||!alive())return;
@@ -142,7 +152,7 @@ globalThis.RotomTrade=(()=>{
       finally{busy=false;$('sync').disabled=$('refresh').disabled=false;}
     }
     for(const btn of buttons)btn.onclick=()=>{tab=btn.dataset.tab;draw();};
-    $('filters').onchange=draw;
+    $('lower').onchange=$('filters').onchange=draw;
     $('sync').onclick=e=>{if(e.isTrusted)void load(true);};
     $('refresh').onclick=()=>load(false);
     const watch=setInterval(()=>{

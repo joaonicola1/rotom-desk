@@ -59,6 +59,8 @@ globalThis.RotomMarketRadar=(()=>{
         #market-radar>.tabs:first-of-type button{grid-column:span 3;padding-inline:1px}
         #market-radar>.tabs:first-of-type:has(#show-upgrades) button:nth-child(-n+3){grid-column:span 2}
       }
+      #market-radar .radar-panes button{display:grid;justify-items:center;gap:3px;flex:1;padding:6px 1px}
+      #market-radar .radar-panes button::before{display:none}
       #market-radar .fields{align-items:end}
       #market-radar .line>*{min-width:0}
       #market-radar .box .buttons button{font-size:11px;padding:6px}
@@ -72,7 +74,7 @@ globalThis.RotomMarketRadar=(()=>{
       #market-radar .market-note{padding:6px 0;font-size:12px;margin:0}
       #market-radar h3{margin:9px 0}
     </style>
-    <div class="tabs">${Object.entries(panes).map(([k,title])=>`<button id="show-${k}">${title}</button>`).join('')}</div>
+    <div class="tabs radar-panes">${Object.entries(panes).map(([k,title])=>`<button id="show-${k}">${PiTools.icon(({alerts:'radar',upgrades:'pvp',catalog:'guia',events:'dex',stock:'ultra'})[k],20)}${title}</button>`).join('')}</div>
     <p class="intro" id="collection"></p>
     <section id="pane-alerts">
       <div class="catalog-heading"><h3 id="rule-count"></h3><button id="pause-all"></button></div>
@@ -103,6 +105,7 @@ globalThis.RotomMarketRadar=(()=>{
         <label>Categoria<select id="category"><option value="">Todas</option>${categories.map(c=>'<option>'+c+'</option>').join('')}</select></label></div>
       <div class="checks">${check('catalog-shiny','Shiny')}${check('catalog-p5','P5')}</div>
       <div class="fields">${numeric('catalog-note','Nota mínima',10,0.001)}${check('catalog-mine','Marcados por mim')}</div>
+      <button id="catalog-clear">Limpar filtros</button>
       <p id="catalog-state" class="market-note" role="status"></p><div id="catalog-list"></div>
       <div class="buttons"><button id="catalog-prev">Anterior</button><button id="catalog-next">Próxima</button></div>
     </section>
@@ -316,6 +319,11 @@ globalThis.RotomMarketRadar=(()=>{
       }catch{if(attached()&&token===loadToken)$('catalog-state').textContent='Falha ao ler os anúncios locais.';}
     }
     $('pane-catalog').oninput=()=>{page=0;renderCatalog();};
+    $('catalog-clear').onclick=()=>{
+      for(const k of ['catalog-name','category','catalog-note'])$(k).value='';
+      for(const k of ['catalog-shiny','catalog-p5','catalog-mine'])$(k).checked=false;
+      page=0;renderCatalog();$('catalog-name').focus();
+    };
     $('catalog-reload').onclick=loadCatalog;
     $('catalog-prev').onclick=()=>{page--;renderCatalog();};
     $('catalog-next').onclick=()=>{page++;renderCatalog();};

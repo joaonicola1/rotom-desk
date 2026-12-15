@@ -76,6 +76,39 @@ const fixture=`<!doctype html><meta charset="utf-8">
     })()`);
   }
   await shot('dock','document.getElementById("pi-tools-dock")');
+  const checkPanel=async (selector,label,width)=>{
+    const layout=await run(`(()=>{
+      const panel=${selector},body=panel.querySelector(".inside");
+      const check=()=>{
+        const r=panel.getBoundingClientRect();
+        return r.left>=0&&r.top>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&body.clientHeight>35&&
+          body.scrollWidth<=body.clientWidth+1;
+      };
+      function panes(){
+        for(const nav of body.querySelectorAll("[data-switch]")){
+          if(!nav.offsetHeight)continue;
+          const initial=nav.querySelector('[aria-pressed=true]');
+          for(const b of nav.children){
+            b.click();
+            if(!check()||b.getAttribute("aria-pressed")!=="true"||
+              ![...body.querySelectorAll('[data-part]')].some(p=>p.dataset.part.split(" ").includes(b.dataset.pane)&&!p.classList.contains('rd-away')))return b.dataset.pane;
+          }
+          initial.click();
+        }
+        return check()?"ok":"overflow";
+      }
+      const compact=panes(),button=panel.querySelector("#expand-panel");
+      if(innerWidth<720)return button.offsetWidth?"mobile":compact;
+      button.click();
+      return panel.offsetWidth>600&&compact==="ok"?panes():"expand "+compact;
+    })()`);
+    assert.equal(layout,'ok',label+' '+width+' '+layout);
+    if(width>=720){
+      if(['central','account','matches','collection','upgrades','price','feira','bolas','pvp'].includes(label))
+        await shot(label+'-wide',selector);
+      await run(selector+'.querySelector("#expand-panel").click()');
+    }
+  };
   const pages=await run('[...ui("directory").querySelectorAll(".tool-row")].map(row=>row.dataset.id)');
   for(const width of [1280,320]){
     await page.setViewportSize({width,height:860});
@@ -93,9 +126,10 @@ const fixture=`<!doctype html><meta charset="utf-8">
       const layout=await run(`(()=>{
         const panel=ui("guide"),r=panel.getBoundingClientRect(),body=panel.querySelector(".inside");
         return {fits:r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight,
-          overflow:body.scrollWidth-body.clientWidth,filled:ui("view").childElementCount>0};
+          overflow:body.scrollWidth-body.clientWidth,filled:ui("view").childElementCount>0&&ui("view").offsetHeight>0};
       })()`);
       await shot(key+'-ui-'+width);
+      await checkPanel('ui("guide")',key,width);
       assert.ok(layout.fits&&layout.overflow<=1&&layout.filled,key+' '+width+' '+JSON.stringify(layout));
       await run('ui("guide-back").click()');
       assert.ok(await run('!!ui("tool-search")'));
@@ -144,6 +178,13 @@ const fixture=`<!doctype html><meta charset="utf-8">
       const selector='tool("'+key+'").querySelector(".panel")';
       assert.ok(await run('(()=>{const panel='+selector+',body=panel.querySelector(".inside");return panel.offsetHeight>0&&body.scrollWidth<=body.clientWidth+1})()'),key+' '+width);
       await shot(key+'-'+width,selector);
+      await checkPanel(selector,key,width);
+      if(key==='feira'){
+        for(const id of ['trial','data','manual','prefs','auto']){
+          await run(selector+'.querySelector("[data-tab='+id+']").click()');
+          await checkPanel(selector,key+'-'+id,width);
+        }
+      }
     }
   }
   assert.ok(messages.every(type=>type==='pvp.mensal'));

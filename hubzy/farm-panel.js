@@ -138,23 +138,25 @@ globalThis.RotomFarmPanel=(()=>{
         #fm-rank .fm-row{border-bottom:1px solid #794e59;padding-top:5px}
         #rd-farm [hidden]{display:none!important}
       </style>
-      <div class="fm-row"><b>Farm inteligente</b><button id="fm-pause"></button></div>
+      <div class="fm-row"><b>Hunt e rendimento</b><button id="fm-pause"></button></div>
       <small id="fm-status" role="status"></small>
       <div id="fm-data" hidden>
         <select aria-label="Hunt e condições" id="fm-hunt"></select>
-        <div class="fm-card"><b id="fm-name"></b><small id="fm-context"></small><small id="fm-time"></small>
+        <div data-switch></div>
+        <div class="fm-card" data-part="now"><b id="fm-name"></b><small id="fm-context"></small><small id="fm-time"></small>
           <div id="fm-stats"></div><small id="fm-money"></small><small id="fm-used"></small>
         </div>
-        <b id="fm-loot"></b><small id="fm-stored"></small><div id="fm-value"></div><button id="fm-prices"></button>
-        <div class="fm-card" id="fm-balanced"></div>
+        <div class="rd-group" data-part="loot"><b id="fm-loot"></b><small id="fm-stored"></small><div id="fm-value"></div><button id="fm-prices"></button></div>
+        <div data-part="compare" class="rd-grid"><div class="fm-card" id="fm-balanced"></div>
         <div class="fm-card"><label>Comparar por<select id="fm-goal">${Object.entries(F.goals).map(([k,v])=>`<option value="${k}">${v} por hora</option>`).join('')}</select></label>
-        <div id="fm-pick"></div><div id="fm-rank"></div><small id="fm-other"></small></div>
+        <div id="fm-pick"></div><div id="fm-rank"></div><small id="fm-other"></small></div></div>
       </div>
       <details><summary>Como medimos</summary>
         <small>Equilíbrio dá peso igual a XP do treinador, Coins líquidos, capturas e quantidade de drops por hora. Cada média é dividida pelo maior valor absoluto do grupo. Métricas zeradas em todas as hunts ficam de fora. O preço dos drops não entra no cálculo.</small>
         <small>Até 7 dias de intervalos entre abates. Uma pausa de mais de 90 s, troca de hunt, bike ou evento inicia uma nova amostra. O primeiro abate marca o início. Outros bônus e mudanças no time podem afetar as médias.</small>
         <small>Consumo pelo preço de loja. Revenda separada do lucro da caça, com comissão e um dia de pensão para Pokémon. Até 24 fichas recentes por grupo com dados de avaliação. Auto-vendas ficam fora dessa projeção.</small>
       </details>`;
+      PiTools.sections($('data'),'Farm',{now:['Medição','grass'],compare:['Comparar','guia'],loot:['Drops','feira']});
       $('hunt').onchange=()=>{selected=$('hunt').value;draw();};
       $('goal').onchange=()=>{if(book&&account()===nick){book.goal=$('goal').value;save();draw();}};
       $('pause').onclick=()=>{if(book&&account()===nick){book.paused=!book.paused;reset();save();draw();}};

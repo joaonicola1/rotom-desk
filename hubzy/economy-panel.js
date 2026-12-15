@@ -71,16 +71,40 @@ globalThis.RotomEconomyPanel=(()=>{
       const live=()=>session===gen&&root.isConnected&&nick&&nick===trainer();
       let result,seq=0;
       root.innerHTML=`<style>${styles}</style><div class="ec-line"><b>Economia e Feira</b><button id="ec-update">Atualizar</button></div>
-        <nav>${[['Gemas','Simular em Gemas'],['Coins','Simular em Coins'],['assets','Patrimônio'],['ads','Anúncios'],['sales','Vendas reais']].map(([key,v])=>
-          `<button data-mode="${key}">${v}</button>`).join('')}<button id="ec-market">Meu mercado</button></nav>
+        <div class="rd-group">
+          <nav aria-label="Dados da conta" class="ec-account">
+            <button data-mode="assets">Patrimônio</button><button data-mode="ads">Anúncios</button>
+            <button data-mode="sales">Vendas reais</button><button id="ec-market">Meu mercado</button>
+          </nav>
+          <div class="rd-label">${PiTools.icon('guia',18)} Simulações · saldo virtual</div>
+          <nav aria-label="Carteiras virtuais"><button data-mode="Gemas">Gemas</button><button data-mode="Coins">Coins</button></nav>
+        </div>
         <small id="ec-status" role="status"></small><div id="ec-body"></div>`;
       const tiles=(rows,render)=>{
         const container=document.createElement('div'),more=document.createElement('button');
+        const filters={assets:['Sem valor estimado',p=>!E.units.some(k=>p.quotes[k].value)],
+          ads:['Concorrente mais barato',p=>p.cheaper],sales:['Custo pendente',p=>p.profit==null]};
+        const [label,matches]=filters[mode];
+        const filtered=rows.filter(matches);
+        let selected=rows;
+        if(filtered.length){
+          const focus=document.createElement('input'),line=document.createElement('label');
+          focus.type='checkbox';line.append(focus,label+' · '+fmt(filtered.length));$('body').append(line);
+          focus.onchange=()=>{
+            selected=focus.checked?filtered:rows;
+            shown=0;container.replaceChildren();append();
+          };
+        }
+        container.className='rd-grid';
         $('body').append(container,more);
+        const rendered=new Map();
         let shown=0;
         function append(){
-          for(const item of rows.slice(shown,shown+20))container.append(render(item));
-          shown+=20;more.hidden=shown>=rows.length;
+          for(const item of selected.slice(shown,shown+20)){
+            if(!rendered.has(item))rendered.set(item,render(item));
+            container.append(rendered.get(item));
+          }
+          shown+=20;more.hidden=shown>=selected.length;
         }
         more.textContent='Mostrar mais';more.onclick=append;append();
       };
@@ -109,11 +133,12 @@ globalThis.RotomEconomyPanel=(()=>{
           <details><summary>Ofertas com margem · ${scan.hits.length}</summary>
             ${small('Inclui lotes acima do teto. Últimos 15 min · '+scan.priced+' com preço de referência em '+scan.checked+' examinados.')}
             ${signals||small('Nenhuma oferta atingiu a margem com confiança e giro suficientes.')}</details>
-          <h3>Estoque virtual</h3>${w.open.length?'':small('Nenhuma entrada pendente.')}
+          <div data-switch></div><div data-part="open"><h3>Estoque virtual</h3>${w.open.length?'':small('Nenhuma entrada pendente.')}
           ${w.open.map(p=>`<article>${pair(p.name,amount(p.cost))}${small('Alvo por unidade · '+amount(p.exit)+' · mediana '+amount(p.mid))}
             ${small(time(p.at)+(p.kind==='pokemon'&&result.now-p.at>=86400000?' · pensão vencida, capital preso':''))}</article>`).join('')}
-          <h3>Saídas simuladas</h3>${w.closed.length?'':small('Sem saídas confirmadas na simulação.')}
-          ${w.closed.map(p=>`<article>${pair(p.name,amount(p.profit))}${small('Custo '+amount(p.cost)+' · saída '+amount(p.exit*p.quantity)+' · '+time(p.sold))}</article>`).join('')}`;
+          </div><div data-part="closed"><h3>Saídas simuladas</h3>${w.closed.length?'':small('Sem saídas confirmadas na simulação.')}
+          ${w.closed.map(p=>`<article>${pair(p.name,amount(p.profit))}${small('Custo '+amount(p.cost)+' · saída '+amount(p.exit*p.quantity)+' · '+time(p.sold))}</article>`).join('')}</div>`;
+        PiTools.sections($('body'),'Carteira virtual',{open:['Estoque','feira'],closed:['Saídas','coin']});
         if($('real'))$('real').onclick=()=>go('fair');
         const reset=tile('<summary>Reiniciar carteira virtual</summary>'+small('Apaga só a simulação em '+unit+' e deixa a carteira pausada.')+
           '<button>Confirmar reinício</button>','details');
@@ -133,7 +158,7 @@ globalThis.RotomEconomyPanel=(()=>{
         if(!live()||!result)return;
         for(const b of root.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
         const {view,book,groups,ledger,wallets,account,now,listings,latest}=result;
-        $('status').textContent='Leitura local · '+time(now);
+        $('status').textContent=(E.units.includes(mode)?'Simulação em '+mode+' · sem gastar saldo':{assets:'Patrimônio estimado',ads:'Anúncios da conta',sales:'Vendas da conta'}[mode])+' · '+time(now);
         $('body').replaceChildren();
         if(E.units.includes(mode))return wallet(mode,wallets[mode]);
         if(mode==='assets'){

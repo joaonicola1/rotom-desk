@@ -11,6 +11,10 @@ const api=chrome.storage.local;
 const edition=document.body.dataset.edition;
 byId('edition').textContent=edition==='Hubzy'?'Hubzy · Compras opcionais':'Chrome · Somente simulação';
 for(const key of tabs)byId(key).parentElement.insertAdjacentHTML('afterbegin',PiTools.icon(key,24));
+function preview(){
+  const active=tabs.filter(k=>byId(k).checked);
+  byId('bar').innerHTML=active.map(k=>'<span>'+PiTools.icon(k,19)+byId(k).parentElement.querySelector('span').firstChild.textContent+'</span>').join('')||'Barra oculta';
+}
 async function load(){
   const data=await api.get([viewsKey,'cfg','feiraLab:config']);
   const views=data[viewsKey]||{};
@@ -19,7 +23,7 @@ async function load(){
   if(data['feiraLab:config']?.enabled===false)byId('feira').checked=false;
   byId('alert').value=data.cfg?.alertaEstoque??300;
   byId('beast-alert').value=data.cfg?.alertaBeast??10;
-  fieldset.disabled=false;
+  fieldset.disabled=false;preview();
   message('Ajustes locais · Salvamento automático');
 }
 fieldset.addEventListener('change',async event=>{
@@ -41,7 +45,7 @@ fieldset.addEventListener('change',async event=>{
       patch.cfg={...saved.cfg,alertaEstoque:alert,alertaBeast:beast,...(views.bolas?{selo:true}:{})};
     if(views.feira&&saved['feiraLab:config']?.enabled===false)
       patch['feiraLab:config']={...saved['feiraLab:config'],enabled:true};
-    await api.set(patch);
+    await api.set(patch);preview();
     message('Ajustes salvos neste perfil.');
   }catch{message('Falha ao salvar. Abra o painel novamente.',true)}
   finally{fieldset.disabled=false;}

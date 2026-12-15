@@ -120,7 +120,7 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{
   };
   assert.ok(world);
   await run('globalThis.tool=(k,s)=>chrome.dom.openOrClosedShadowRoot(document.querySelector("[data-rotom-tool="+k+"]")).querySelector(s);true');
-  const call=(key,selector,prop='click()')=>run('tool("'+key+'","'+selector+'").'+prop);
+  const call=(key,selector,prop='click()')=>run('tool("'+key+'",'+JSON.stringify(selector)+').'+prop);
   const guide=(selector,prop)=>call('guia',selector,prop);
   const fill=(id,v)=>guide('#'+id,'value='+JSON.stringify(v));
   assert.equal(await page.locator('[data-rotom-tool=guia]').isVisible(),false);
@@ -233,12 +233,16 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{
   await pause(300);assert.equal(requests.length,0);
   await until(async()=> (await call('pvp','[data-value=player]','textContent'))==='3.456');
   assert.equal(await call('pvp','[data-value=cutoff]','textContent'),monthStart?'14.480':'—');
+  await call('pvp','[data-pane="tracker"]');
+  assert.equal(requests.length,0);
   await call('pvp','.top2000-tracker summary');
   await until(()=>requests.length===1);
   assert.deepEqual(requests,['Teste']);
   await until(async()=> (await call('pvp','#score','textContent'))==='+15 PR');
   await until(async()=> (await call('pvp','[data-value=cutoff]','textContent'))==='14.500',13000);
   assert.deepEqual(frames,[{t:'pvp.mensal',pagina:19},{t:'pvp.mensal',pagina:20}]);
+  await call('pvp','[data-pane="race"]');
+  assert.equal(await call('pvp','.top2000-tracker','open'),false);
   assert.equal(await call('pvp','#gap','textContent'),'11.045 PR');
   if(monthStart){
     assert.equal(await call('pvp','#race-detail','hidden'),false);
@@ -283,6 +287,7 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{
   assert.equal(trialKeys.length,4);
   console.log('Independent trial wallets, dynamic strategy and collection controls OK');
   await call('feira','[data-tab=auto]');
+  await call('feira','[data-page="auto"] [data-pane="history"]');
   await call('feira','#stone-run');
   await until(async()=> (await call('feira','#stone-results','textContent')).includes('5 vendas'));
   assert.match(await call('feira','#stone-results','textContent'),/teto 73.913/);
@@ -400,6 +405,8 @@ const html='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>body{
   await until(async()=> (await action('#sv-results','textContent'))?.includes('63.000'));
   assert.match(await action('#sv-results','textContent'),/Gemas/);
   assert.match(await action('#sv-status','textContent'),/Preços por unidade/);
+  await action('#sv-scenarios button:nth-child(2)');
+  assert.equal(await action('#sv-ask','value'),'63000');
   await action('#sv-ask','set:10000');assert.match(await action('#sv-receipt','textContent'),/abaixo/);
   await action('#sv-cost','set:4000');await action('[data-currency=Gemas]');
   assert.equal(await action('#sv-cost','value'),'');
