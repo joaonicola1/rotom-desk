@@ -8,6 +8,7 @@ O Radar de upgrades guarda filtros e espécies escolhidas por treinador. Lê o s
 
 ## Dados usados pelo painel
 
+- No Hubzy 3.7, Progresso guarda por treinador a leitura do inicial, o perfil visível do Pokémon em campo, os abates estimados, os prazos de XP e até 48 amostras de rendimento e 48 lacunas. A comparação usa até sete dias. Esses registros são locais e ficam fora do MCP.
 - No Hubzy 3.6, o perfil local guarda por treinador até 40 pedidos enviados pelo PvP e pela Feira real e até 250 recibos de Pokémon lidos nas fichas que você abre no Histórico de compras. Inclui códigos, espécie ou item, nível, preço, moeda, horários, contagem de participantes e resultado quando disponíveis. A leitura de disputas dura até 12 segundos por pedido. Não guarda os apelidos dos concorrentes. Os novos registros ficam fora das consultas MCP.
 - Negociação e revenda no Hubzy guarda por treinador os parâmetros de treino, até 100 sinais por sete dias e 500 registros manuais por código. O CSV de Pokémon é opcional e lido localmente. São mantidos até 200 negócios da conta e 50 pares de cada tipo com apelidos de compradores e vendedores, além do resumo de até 20 revendedores da última importação. O arquivo completo não é gravado. Esses registros ficam fora das consultas do MCP. A rotação do cache descarta apenas ofertas e vendas públicas antigas.
 

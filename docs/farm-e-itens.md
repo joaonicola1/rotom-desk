@@ -1,4 +1,4 @@
-# Farm e revenda de itens no Hubzy 2.4
+# Farm e revenda de itens no Hubzy
 
 Abra **Guia → Início** dentro do jogo. Os dois painéis funcionam com o Guia fechado e têm controles de pausa separados. A sessão precisa estar conectada para receber novas observações.
 
@@ -30,3 +30,13 @@ Em **Comparar por**, escolha Coins líquidos, XP do treinador, XP do Pokémon, c
 **Equilíbrio** usa as taxas por hora de XP do treinador, Coins líquidos, capturas e quantidade de drops. Divide cada taxa pelo maior valor absoluto do grupo e calcula a média com pesos iguais, em pontos. Não usa o preço dos drops. Ignora métricas zeradas em todas as hunts e exclui custos incompletos. Empates ficam sem recomendação.
 
 Ao trocar de hunt, evento ou bicicleta, reconectar ou passar mais de 90 segundos sem abate, a contagem de intervalos recomeça. O seletor permite consultar as condições separadamente. Para testar uma bicicleta, compare a mesma hunt a pé e equipada sob o mesmo evento. A medição considera até sete dias de registros locais e não muda o local de caça.
+
+### Progresso do treinador e do inicial
+
+No Hubzy 3.7, abra **Guia → Farm inteligente → Progresso** com a medição ligada. O painel só observa a caça. Os avisos ficam no Guia, sem abrir janelas, comprar bônus, retomar uma sessão ou trocar seu Pokémon.
+
+- **Treinador** começa no próximo múltiplo de 50. Digite outro nível na meta para recalcular. A curva da Poképédia usa 50 × (L³ − 6L² + 17L − 12) ÷ 3. A previsão desconta o XP parcial quando a barra confirma o total do nível. Na falta dele, mostra o prazo desde o começo do nível. São horas efetivas de caça, mantendo a taxa observada. A média do dia para a hunt pode incluir outros bônus e Pokémon até haver uma amostra comparável.
+- **Ao2** usa o contador de Habilidades do Inicial. Com o inicial em campo, abra a ficha dele e aguarde alguns segundos. O painel separa os abates confirmados dos estimados desde a leitura, até 150.000. A identificação usa espécie, potência, soma de IV, qualidade e brilho visíveis. Exemplares idênticos podem se confundir. Se trocar de sessão ou de equipe, reabra a ficha para corrigir a estimativa. Só a ficha confirma o desbloqueio.
+- **Recomendação de hunt** dá prioridade aos abates do inicial durante o treino e ao XP do treinador nas demais situações. São necessários pelo menos cinco minutos e 20 abates por hunt, com o mesmo perfil do Pokémon em campo, evento, multiplicador de XP, bicicleta e fase do Ao2. A comparação específica começa na 3.7. O nível e o refinamento podem variar entre medições.
+- **Bônus de XP** lê os prazos exibidos quando você abre o detalhe de XP +% na caça. Deixe a janela aberta alguns segundos. O Guia avisa na última hora estimada. Os prazos são arredondados pelo jogo. Reabra o detalhe após renovações ou para conferir um prazo vencido.
+- **Histórico diário** reúne XP, abates, Coins líquidos do farm e níveis observados por dia de Brasília. O tempo mede intervalos entre abates. **Lacunas** mostra até 48 intervalos acima de 90 segundos. Na primeira leitura, o painel verifica também os minutos disponíveis das últimas 24 horas. Uma lacuna pode indicar troca de área, sessão pausada, queda de conexão ou falha na medição. Não é prova de perda de XP.
