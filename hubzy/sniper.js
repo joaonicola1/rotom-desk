@@ -45,7 +45,7 @@ globalThis.RotomSniper=(()=>{
     }
     const history=RotomSniperHistory.create(db,()=>draw());
     let wakeTimer=0,manualPages=0,watchClose;
-    const meters={};
+    const meters={},priceMeters={};
     const $=k=>root?.querySelector('#sn-'+k);
     const active=()=>!!(cfg?.enabled&&nick&&nick===B.account()&&collector?.status().enabled&&!paused&&!offline&&!D.taken());
     const manual=()=>!working&&B.visible(B.one('#modal:not(.hidden) .modal-caixa[data-modal="community"]'));
@@ -68,7 +68,7 @@ globalThis.RotomSniper=(()=>{
       clearTimeout(wakeTimer);manualPages=0;
       watchClose?.disconnect();watchClose=null;
       history.clear('Autorização ou sessão alterada.');
-      for(const unit of ['Coins','Gemas'])meters[unit]=S.meter();
+      for(const unit of ['Coins','Gemas']){meters[unit]=S.meter();priceMeters[unit]=S.meter();}
       recent.clear();tried.clear();leads=[];others=[];suggestions=[];lastPage=0;seen=0;message='';draft=null;lastDraw='';
     }
     async function sync(){
@@ -136,7 +136,7 @@ globalThis.RotomSniper=(()=>{
         (cfg.order?.listing&&h.listingId!==cfg.order.listing)),!!timing?.manual);
       for(const unit of new Set(cards.map(r=>r.currency))){
         if(!timing?.manual)lastAuto[unit]=lastPage;
-        meters[unit].record(timing,performance.now(),fresh.filter(h=>h.currency===unit),Date.now());
+        (timing?.order==='price'?priceMeters:meters)[unit].record(timing,performance.now(),fresh.filter(h=>h.currency===unit),Date.now());
       }
       draw();onBadge();void attempt();
     }
@@ -605,7 +605,9 @@ globalThis.RotomSniper=(()=>{
             last?last.name+' às '+stamp(last.at)+' · '+ms(last.elapsed)+(last.lead===null?' · sem horário de liberação':
               ' · '+seconds(Math.abs(last.lead))+(last.lead>0?' antes':' após a liberação')):''
           ].filter(Boolean).join('\n'):'Aguardando a primeira consulta…';
-          return unit+'\n'+auto;
+          const cheap=priceMeters[unit].report();
+          return unit+' · Recentes\n'+auto+'\nMenor preço · '+fmt(cheap.n)+' consultas · mediana '+ms(cheap.median)+
+            ' · intervalo '+(cheap.gap===null?'—':seconds(cheap.gap));
         };
         const summary=S.units(cfg).map(stats).join('\n\n')+'\nRMT manual nesta sessão · '+pages;
         if($('speed').textContent!==summary){$('speed').style.whiteSpace='pre-line';$('speed').textContent=summary;}

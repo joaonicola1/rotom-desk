@@ -24,7 +24,10 @@ function setup(values,RotomRadar,hubzy=false) {
     setTimeout: (cb, ms) => { const id = ++timerId; timers.set(id, cb); delays.set(id,ms); return id; },
     clearTimeout: id => timers.delete(id), Date, structuredClone, console });
   context.globalThis = context;
-  if(hubzy)context.RotomMarketCache=require('../hubzy/market-cache');
+  if(hubzy){
+    context.RotomMarketCache=require('../hubzy/market-cache');
+    context.RotomMarketPriority=require('../hubzy/market-priority');
+  }
   const src = path.join(__dirname, '../extension/src');
   for (const file of ['global-market-protocol.js','global-market-scheduler.js','global-market-collector.js'])
     vm.runInContext(fs.readFileSync(path.join(src, file), 'utf8'), context, { filename: file });
@@ -434,4 +437,31 @@ test('armed dual sniper preserves its catalog cursor across both priority item r
   for(const kind of ['pokemon','item'])for(const unit of ['gold','orb'])assert.ok(ages[kind+'-page:'+unit]);
   assert.ok(r.emitted.some(t=>t.page>10));
   assert.equal(r.emitted.length,30);
+});
+
+test('summary shares the history clock, never enters observe and advances a discounted item without displacing the catalog',async()=>{
+  const values={[globalKey]:true,[preference]:true,[listKey]:{ids:[],species:{},pages:{},itemIds:[12],
+    warmupDone:true,cursor:{kind:'pokemon-page',currency:'gold',page:9}}};
+  const mode={id:{},cap:1000000,gems:true,pokemon:true},observed=[];
+  const r=setup(values,{priority:()=>true,armed:()=>true,gems:()=>true,orderCurrency:()=>'Gemas',
+    marketFocus:()=>mode,observe:(_,t)=>observed.push(t)},true);
+  await r.collector.exportRows();bridge(r.window,'ready');
+  for(let i=0;i<64;i++){
+    await r.fire();
+    const t=r.emitted.at(-1),data=Protocol.sanitizeResponse(t,t.summary?
+      {aba:'itens',resumo:{12:{minGold:20000-i}}}:t.kind==='history-page'?
+      {aba:'historicoGlobal',pagina:t.page,seq:t.seq,linhas:[]}:t.kind==='item-page'?
+      {aba:'item',itemId:t.itemId,moeda:t.currency,linhas:[]}:
+      {aba:'vitrine',pagina:t.page,total:3000,moeda:t.currency,linhas:[]});
+    r.window.dispatchEvent(new DetailEvent('feira-lab:market-result',{detail:JSON.stringify({task:t,data})}));
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(r.delay(),7000);
+  }
+  const all=r.emitted,stats=r.collector.priorityStats();
+  assert.equal(all.length,64);assert.equal(all.filter(t=>t.kind==='history-page').length,8);
+  assert.equal(stats.summaries,6);assert.ok(stats.details>=4);
+  const second=all.map((t,i)=>t.summary?i:-1).filter(i=>i>=0)[1];
+  assert.equal(all[second+1].itemId,12);assert.equal(all[second+1].currency,'gold');
+  assert.equal(observed.length,64-8-6);assert.ok(observed.some(t=>t.order==='price'));
+  assert.ok(all.some(t=>t.page>10));assert.equal(r.collector.status().errors,0);
 });

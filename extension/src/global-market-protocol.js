@@ -22,7 +22,8 @@ globalThis.__FeiraLabMarketProtocol = (() => {
   function validTask(task) {
     if (!task || typeof task !== 'object') return false;
     if (task.kind === 'pokemon-page') return currencies.has(task.currency)
-      && integer(task.page) !== null && task.page <= 100000;
+      && integer(task.page) !== null && task.page <= 100000
+      && (task.order === undefined || task.order === 'price' && task.page === 0 && task.probe === true);
     if (task.kind === 'items-catalog') return true;
     if (task.kind === 'item-page') return positive(task.itemId) !== null && currencies.has(task.currency);
     if (task.kind === 'history-page') return ['pokemon','item'].includes(task.type)
@@ -36,7 +37,7 @@ globalThis.__FeiraLabMarketProtocol = (() => {
     let read;
     if (task.kind === 'pokemon-page') {
       read = {
-        t: 'market.listar', tipo: 'pokemon', moeda: task.currency, busca: '', ordem: 'recentes',
+        t: 'market.listar', tipo: 'pokemon', moeda: task.currency, busca: '', ordem: task.order === 'price' ? 'menor_preco' : 'recentes',
         criterios: [], elementos: [], tiposUnidos: true, categoria: '',
         soShiny: false, soP5: false, soMega: false, soLendario: false,
         soTmElemental: false, soTmAoe: false, semOutland: false,
@@ -55,6 +56,7 @@ globalThis.__FeiraLabMarketProtocol = (() => {
   function matchesResponse(task, response) {
     if (!validTask(task) || !response || typeof response !== 'object') return false;
     if (task.kind === 'pokemon-page') {
+      if (response.ordem && response.ordem !== (task.order === 'price' ? 'menor_preco' : 'recentes')) return false;
       const unit = currencyLabel(response.moeda ?? response.moedaId);
       return response.aba === 'vitrine' && Number(response.pagina) === Number(task.page)
         && (!['Coins', 'Gemas'].includes(unit) || unit === currencyLabel(task.currency));
@@ -208,6 +210,18 @@ globalThis.__FeiraLabMarketProtocol = (() => {
     if (!matchesResponse(task, response)) return null;
     if (task.kind === 'items-catalog') {
       const itemIds = Object.keys(response.resumo).map(positive).filter(Boolean).sort((a, b) => a - b);
+      // Summary probes are separate from the full catalog bootstrap. No
+      // account, seller, quantity or listing identity belongs to this hint.
+      if (task.summary === true) {
+        const unit = v => typeof v === 'number' || typeof v === 'string' && /^[1-9]\d*$/.test(v) ? positive(v) : null;
+        const minima = [];
+        for (const itemId of itemIds.slice(0,10000)) {
+          const r = response.resumo[itemId];
+          const gold = unit(r?.minGold), orb = unit(r?.minOrb);
+          if (gold || orb) minima.push({ itemId, gold, orb });
+        }
+        return { kind: 'items-catalog', minima };
+      }
       const itemCurrencies = {};
       for (const itemId of itemIds) {
         const summary = response.resumo[itemId];

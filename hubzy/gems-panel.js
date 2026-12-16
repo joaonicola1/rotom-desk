@@ -156,7 +156,7 @@ globalThis.RotomGemsPanel=(()=>{
       if(problem)void sync();else{tick();draw();}
     }
     void sync();setInterval(tick,3000);
-    return {mount,next,observe,storage,summary,highlight};
+    return {mount,next,observe,storage,summary,highlight,enabled};
   }
   return {create};
 })();

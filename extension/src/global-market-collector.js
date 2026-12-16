@@ -51,6 +51,7 @@
   let enabled = false, modalWasOpen = false, saving = false, revision = 0;
 
   const rotateSniper = Scheduler.sniperRotation();
+  const priority = globalThis.RotomMarketPriority?.create();
   let initialLoad = null, initialized = false, requestedAt = null;
   let responsesSincePrune = 0, lastPruneAt = 0, nextExpiryAt = 0;
 
@@ -83,8 +84,8 @@
       schedule(30000);
     }), Math.max(MIN_MS, delay));
   }
-  function taskKey(t) { return t.kind === 'pokemon-page' ? `${t.currency}:${t.page}` : t.kind === 'item-page' ? `item:${t.itemId}:${t.currency}` : t.kind === 'history-page' ? `history:${t.currency}:${t.type}:${t.page}:${t.seq}` : t.kind; }
-  function taskLabel(t) { return t.kind === 'pokemon-page' ? `Pokémon ${t.currency}, página ${t.page + 1}` : t.kind === 'history-page' ? `Vendas ${t.type} · ${Protocol.currencyLabel(t.currency)}, página ${t.page + 1}` : t.kind === 'items-catalog' ? 'Catálogo de itens' : `Item ${t.itemId} ${t.currency}`; }
+  function taskKey(t) { return t.kind === 'pokemon-page' ? `${t.currency}:${t.page}${t.order === 'price' ? ':price' : ''}` : t.kind === 'items-catalog' && t.summary ? 'summary' : t.kind === 'item-page' ? `item:${t.itemId}:${t.currency}` : t.kind === 'history-page' ? `history:${t.currency}:${t.type}:${t.page}:${t.seq}` : t.kind; }
+  function taskLabel(t) { return t.summary ? 'Menores preços dos itens' : t.order === 'price' ? 'Pokémon por preço · ' + Protocol.currencyLabel(t.currency) : t.kind === 'pokemon-page' ? `Pokémon ${t.currency}, página ${t.page + 1}` : t.kind === 'history-page' ? `Vendas ${t.type} · ${Protocol.currencyLabel(t.currency)}, página ${t.page + 1}` : t.kind === 'items-catalog' ? 'Catálogo de itens' : `Item ${t.itemId} ${t.currency}`; }
   // Keep legacy gold keys intact. Each feed has its own pagination and rechecks.
   const feedKey=(type,currency)=>currency==='orb'?type+'Orb':type;
   function historyTask(resumeTask) {
@@ -475,6 +476,7 @@
       history.turns = 0;
       return resume;
     }
+    if (done.priorityRead && done.resumeTask) return done.resumeTask;
     if (done.warmup) return stepWarmup(done, data);
     if (done.kind === 'pokemon-page') {
       const key = done.currency;
@@ -586,11 +588,15 @@
     }
     if (modalWasOpen) {
       modalWasOpen = false;
-      task = rotateSniper(null, task, globalThis.RotomRadar);
+      if (!task?.priorityRead) task = rotateSniper(null, task, globalThis.RotomRadar);
       setState('retomando ciclo');
     }
     if (!apiReady) { setState('aguardando conexão do jogo'); schedule(10000); return; }
     if (!task) task = firstTask();
+    if (task.priorityRead && (!priority?.focus(globalThis.RotomRadar) ||
+        task.signalAt && (task.signalAt > Date.now() || Date.now()-task.signalAt >= 120000))) {
+      task = task.resumeTask || firstTask();
+    }
     busy = true; stats.current = taskLabel(task); setState('consultando');
     requestedAt = performance.now();
     clearTimeout(timer);
@@ -642,25 +648,43 @@
       }
       if (task.kind==='history-page' && (data.kind!==task.kind || data.seq!==task.seq ||
           data.type!==task.type || data.currency!==Protocol.currencyLabel(task.currency)))throw Error('Página de vendas divergente.');
-      if (data.kind === 'history-page') await storeSales(data);
+      if (task.priorityRead && (data.kind !== task.kind || !task.summary &&
+          (data.currency !== Protocol.currencyLabel(task.currency) ||
+           (task.kind === 'item-page' ? data.itemId !== task.itemId : data.page !== task.page))))
+        throw Error('Página prioritária divergente.');
+      if (task.summary && priority) {
+        const mode = priority.focus(globalThis.RotomRadar);
+        if (mode && Array.isArray(data.minima)) {
+          const sales = await exportHistoryRows().catch(() => []);
+          if (current === revision && enabled) priority.record(data.minima, cache.itemNames(), sales, mode, Date.now());
+        }
+      } else if (data.kind === 'history-page') await storeSales(data);
       else await storeRows(data, task);
       // A response being saved when the user pauses must not reach the sniper.
       if (current !== revision || !enabled) return;
+      priority?.received(task, Date.now());
+      if (task.order) timing.order = task.order;
+      if (task.signalAt) timing.signalAt = task.signalAt;
       if (data.kind === 'pokemon-page' || data.kind === 'item-page')
         globalThis.RotomRadar?.observe(data.lines || [], { ...timing, itemId: data.itemId, currency: data.currency });
       if ((data.kind === 'pokemon-page' || data.kind === 'item-page') && data.currency === 'Coins')
         emit('observations', { rows: data.lines || [], observedAt: Date.now(), task: taskKey(task) });
       const previous = task; task = nextTask(previous, data);
       const radar = globalThis.RotomRadar;
-      // Use the same rate-limited queue. Keep the next regular task intact.
-      if (!previous.probe && !previous.gemReview && !previous.warmup && previous.kind !== 'history-page' &&
-          task && !task.probe && !task.gemReview && !task.warmup && !task.resumeTask) {
-        const pick = radar?.itemTask?.(index.itemIds);
-        const { itemId, currency } = typeof pick === 'number' ? { itemId: pick, currency: 'orb' } : pick || {};
-        if (index.itemIds.includes(itemId) && ['orb','gold'].includes(currency))
-          task = { kind: 'item-page', itemId, currency, gemReview: true, resumeTask: task };
+      const focused = priority?.select(previous,task,radar,Date.now(),index.itemIds);
+      if (focused) task = focused;
+      else {
+        // Use the same rate-limited queue. Keep the next regular task intact.
+        if (!previous.probe && !previous.gemReview && !previous.warmup && previous.kind !== 'history-page' &&
+            task && !task.probe && !task.gemReview && !task.warmup && !task.resumeTask) {
+          const pick = radar?.itemTask?.(index.itemIds);
+          const { itemId, currency } = typeof pick === 'number' ? { itemId: pick, currency: 'orb' } : pick || {};
+          if (index.itemIds.includes(itemId) && ['orb','gold'].includes(currency))
+            task = { kind: 'item-page', itemId, currency, gemReview: true, resumeTask: task };
+        }
+        task = rotateSniper(previous, task, radar);
       }
-      task = rotateSniper(previous, task, radar);
+      if (priority && previous.kind !== 'history-page') task = priority.order(task);
       if (previous.kind === 'history-page') await set({ [HISTORY_INDEX_KEY]: history });
       if (previous.kind !== 'history-page' && history.enabled && ++history.turns >= 7) {
         history.turns = 0;
@@ -799,7 +823,7 @@
   }
   globalThis.__FeiraLabGlobalCollector = { toggle, toggleHistory, status: () => ({ ...stats, history: historySummary() }), exportRows, exportHistoryRows, pause: reason => { revision++; setState('pausada', reason); clearTimeout(timer); busy = false; } };
   if (cache) Object.assign(globalThis.__FeiraLabGlobalCollector, {
-    lastReads: () => ({ ...index.lastReads }), visitPokemon, recentRows, metrics: cache.metrics, itemNames: cache.itemNames, gemReads: () => ({ ...index.gemReads })
+    priorityStats: () => priority?.metrics(), lastReads: () => ({ ...index.lastReads }), visitPokemon, recentRows, metrics: cache.metrics, itemNames: cache.itemNames, gemReads: () => ({ ...index.gemReads })
   });
   initialLoad = load().catch(() => { stats.errors++; setState('pausada: armazenamento'); });
 })();

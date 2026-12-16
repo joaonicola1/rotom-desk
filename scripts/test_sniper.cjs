@@ -226,6 +226,7 @@ $('[data-modal=community]').onclick=()=>{
   await observe({retainedUntil:Date.now()+60000});
   assert.match(await run('ui("sn-list").textContent'),/Retido/);
   assert.match(await run('ui("sn-speed").textContent'),/Mediana .* ms/);
+  assert.match(await run('ui("sn-speed").textContent'),/Menor preço/);
   await run('ui("sn-speed").parentElement.open=true');
   await shot('speed');
   await checkSummary(true);
