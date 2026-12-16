@@ -122,3 +122,10 @@ test('scoped pricing keeps all competitors and comparable sales and matches full
   assert.equal(full.get(M.group(bike)).sales.length,8);
   assert.deepEqual(full.get(M.group(item)).offers.map(r=>r.listingId),['12','14']);
 });
+
+test('ranking weighs net gain, turnover and limited time left on an observation',()=>{
+  const a={profit:100,liquidity:'médio',lastSeenAt:now};
+  assert.ok(F.score({...a,liquidity:'alto'},now)>F.score({...a,profit:110},now));
+  assert.ok(F.score({...a,lastSeenAt:now-90000},now)>F.score({...a,profit:110},now));
+  assert.ok(F.score({...a,profit:160},now)>F.score({...a,liquidity:'alto',lastSeenAt:now-F.age+1},now));
+});

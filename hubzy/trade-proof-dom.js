@@ -64,7 +64,8 @@ globalThis.RotomProofDOM=(()=>{
           const state=r.result==='win'?'Vitória':r.result==='loss'?'Derrota':r.entered?'Entrou no sorteio':'Pedido enviado';
           const facts=[new Date(r.at).toLocaleString('pt-BR'),r.name+' · #'+r.listingId,r.gross.toLocaleString('pt-BR')+' '+r.currency,
             r.lag==null?'':r.lag+' ms da liberação prevista',r.enteredAt?'Entrada em '+(r.enteredAt-r.at)+' ms':'',
-            state,r.participants?r.participants+' participantes':'',
+            state,r.resultAt?'Resultado em '+(r.resultAt-r.at)+' ms':'',
+            r.deliveredAt?'Entrega em '+(r.deliveredAt-r.at)+' ms':'',r.participants?r.participants+' participantes':'',
             r.delivered?'Entrega confirmada':r.result==='loss'?'':'Entrega pendente'];
           const line=document.createElement('small');
           line.textContent=facts.filter(Boolean).join(' · ');
@@ -131,8 +132,8 @@ globalThis.RotomProofDOM=(()=>{
       }
       setTimeout(inspect,0);
     },true);
-    function sent(mode,h,owner,code){
-      const row=P.attempt(mode,h,Date.now(),code);
+    function sent(mode,h,owner,code,at=Date.now()){
+      const row=P.attempt(mode,h,at,code);
       if(!row||!owner||owner!==trainer())return;
       write(owner,b=>({...b,attempts:[row,...b.attempts].slice(0,40)}));
       // A short check of visible RMT messages after this exact submit.

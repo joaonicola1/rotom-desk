@@ -11,8 +11,14 @@ globalThis.RotomFairPanel=(()=>{
     let view,notice='',last=0,checked=0,attempting='',error=false;
     const queue=new Map(),tried=new Set(),plans=new Map(),occupied=new Set();
     const stats={cap:0,liquidity:0,confidence:0,other:0,prepared:0,full:0,expired:0,
-      screen:0,priority:0,lock:0,resumed:0};
-    let prepMs=0,wakeTimer,watch,retry=80;
+      screen:0,priority:0,lock:0,resumed:0,early:0};
+    const ahead=1500;
+    let prepMs=0,wakeTimer,watch,retry=80,owner={},lastAnalysis=null;
+    function focus(gems){
+      if(!active()||state.kind==='pokemon'||status())return null;
+      return {id:owner,cap:Math.min(state.cap,F.available(state,nick),B.balance('Coins')),
+        gems,pokemon:state.kind==='all'};
+    }
     function cancelWake(){
       clearTimeout(wakeTimer);wakeTimer=null;
       watch?.disconnect();watch=null;
@@ -23,8 +29,10 @@ globalThis.RotomFairPanel=(()=>{
       if(working||closed||!queue.size)return;
       const now=Date.now();
       let next=Infinity;
-      for(const r of queue.values())next=Math.min(next,r.retainedUntil>now?r.retainedUntil-now:delay,
-        r.lastSeenAt+F.age-now);
+      for(const r of queue.values()){
+        const due=(r.retainedUntil||0)-(plans.get(r.listingId)?.ready?ahead:0);
+        next=Math.min(next,due>now?due-now:delay,r.lastSeenAt+F.age-now);
+      }
       wakeTimer=setTimeout(process,Math.max(0,next));
     }
     function waiting(rows,reason){
@@ -76,7 +84,7 @@ globalThis.RotomFairPanel=(()=>{
     }
     const update=()=>{badge();view?.refresh();};
     function reset(){
-      clear();tried.clear();for(const k in stats)stats[k]=0;prepMs=last=checked=0;notice='';attempting='';error=false;
+      owner={};lastAnalysis=null;clear();tried.clear();for(const k in stats)stats[k]=0;prepMs=last=checked=0;notice='';attempting='';error=false;
     }
     async function sync(){
       const n=account(),g=++epoch;
@@ -123,7 +131,9 @@ globalThis.RotomFairPanel=(()=>{
         if(!row||row.currency!=='Coins')continue;
         const r={...row,lastSeenAt:now};
         const prior=queue.get(r.listingId);
-        const waited=prior&&occupied.has(r.listingId)&&F.same(prior,r);
+        const same=prior&&F.same(prior,r);
+        r.detectedAt=same?prior.detectedAt:now;
+        const waited=same&&occupied.has(r.listingId);
         drop(r.listingId);
         if(state.kind!=='all'&&r.kind!==state.kind||tried.has(r.listingId))continue;
         checked++;
@@ -156,6 +166,7 @@ globalThis.RotomFairPanel=(()=>{
           plans.set(r.listingId,plan);stats.prepared++;
         }
         prepMs=Math.round(performance.now()-start);
+        if(!working)schedule();
         view?.refresh();
       }catch{} // The release pass must still read and reprice independently.
     }
@@ -166,11 +177,13 @@ globalThis.RotomFairPanel=(()=>{
       if(!active()||status()){clear();return;}
       const now=Date.now();
       expire(now);
-      const batch=[...queue.values()].filter(r=>!(r.retainedUntil>now));
+      const rows=[...queue.values()];
+      let batch=rows.filter(r=>!(r.retainedUntil>now));
+      if(!batch.length)batch=rows.filter(r=>plans.get(r.listingId)?.ready&&r.retainedUntil<=now+ahead);
       if(!batch.length){schedule();return;}
       let blocked=obstacle();
       if(blocked){waiting(batch,blocked);resume(blocked);return;}
-      batch.sort((a,b)=>(plans.get(b.listingId)?.profit||0)-(plans.get(a.listingId)?.profit||0));
+      const start=performance.now();
       const n=nick,g=epoch,grant=state;
       const current=()=>g===epoch&&n===account()&&!closed&&!stopping&&!error&&!status();
       working=true;
@@ -180,12 +193,21 @@ globalThis.RotomFairPanel=(()=>{
         const live=batch.filter(r=>queue.get(r.listingId)===r);
         blocked=obstacle();
         if(blocked){waiting(live,blocked);return;}
-        const ready=live.filter(r=>plans.get(r.listingId)?.ready);
         const context={...env(),groups};
-        const h=(ready.length&&F.choose(grant,ready,context))||
-          F.choose(grant,live.filter(r=>!plans.get(r.listingId)?.ready),context);
+        let h=F.choose(grant,live,context);
+        // A preview can open the exact card. It has no exit price or
+        // debit authority. Only a new choose() after release can supply it.
+        if(!h)for(const r of live){
+          if(!(r.retainedUntil>context.now))continue;
+          const plan=F.preview(grant,r,context);
+          if(!plan?.ready){plans.delete(r.listingId);continue;}
+          const candidate={...r,...plan,cost:r.price*r.quantity};
+          if(!h||F.score(candidate,context.now)>F.score(h,context.now))h=candidate;
+        }
+        lastAnalysis=Math.round(performance.now()-start);
         if(!h){
           for(const r of live){
+            if(r.retainedUntil>context.now)continue;
             stats[F.refusal(r,groups,Date.now())]++;
             drop(r.listingId);
           }
@@ -193,21 +215,38 @@ globalThis.RotomFairPanel=(()=>{
         }
         const selected=live.find(r=>r.listingId===h.listingId);
         const record='feira-lab:global:v1:listing:'+h.listingId;
-        const valid=()=>current()&&!RotomBuyer.priority(n)&&F.eligible(grant,h,env());
+        const preview=h.ready===true;
+        const available=()=>current()&&!RotomBuyer.priority(n);
+        const valid=()=>available()&&F.eligible(grant,h,env());
+        const canOpen=()=>preview?available()&&F.eligible(grant,h,{...env(),now:Math.max(Date.now(),h.retainedUntil)}):valid();
         // exclusive() can decline without calling us. Keep only the exact
         // observation queued until ownership, never retry a started checkout.
         let started=false;
         await RotomBuyer.exclusive(n,async safe=>{
-          if(queue.get(h.listingId)!==selected||!safe()||!valid()||!D.free())return;
+          if(queue.get(h.listingId)!==selected||!safe()||!canOpen()||!D.free())return;
           started=true;
           if(occupied.has(h.listingId))stats.resumed++;
           drop(h.listingId);
-          const op=D.operation(()=>safe()&&current());
+          const op=D.operation(()=>safe()&&available());
+          const openedAt=Date.now();
+          if(h.retainedUntil>openedAt)stats.early++;
           attempting=h.name;tried.add(h.listingId);notice='Conferindo '+h.name+' no RMT…';update();
           try{
             const item=h.kind==='item';
             const prepared=item?await op.prepareItem(h):await op.prepare(h,{mark(){}});
-            if(!prepared||!op.valid()||!valid()||prepared.plan.total!==h.cost||
+            if(!prepared||!op.valid())throw Error();
+            if(preview){
+              const wait=h.retainedUntil-Date.now();
+              if(wait>0)await new Promise(resolve=>setTimeout(resolve,wait));
+              if(!op.valid()||!valid())throw Error();
+              const check=performance.now();
+              const updated=await prices(n,[selected]);
+              const fresh=F.choose(grant,[selected],{...env(),groups:updated});
+              if(!fresh||!F.same(h,fresh)||h.pvp!==fresh.pvp||h.name!==fresh.name)throw Error();
+              h=fresh;
+              lastAnalysis=Math.round(performance.now()-check);
+            }
+            if(!op.valid()||!valid()||prepared.plan.total!==h.cost||
               prepared.plan.units!==h.quantity||prepared.plan.currency!=='Coins')throw Error();
             await locked(n,async()=>{
               const k=F.key(n),snapshot=await db.get([k,record,'rotom:radarPaused']);
@@ -216,6 +255,8 @@ globalThis.RotomFairPanel=(()=>{
                  JSON.stringify(stored)!==JSON.stringify(grant)||!F.same(h,latest)||!F.eligible(stored,latest,env()))throw Error();
               const held=F.debit(stored,grant.token,h,env());
               if(!held)throw Error();
+              Object.assign(held.orders.at(-1),{detectedAt:h.detectedAt,analysisMs:lastAnalysis,
+                openedAt,releaseAt:h.retainedUntil||null});
               await write(held);
               if(g===epoch)state=held;
               // A partial write, navigation or interruption leaves this grant
@@ -229,7 +270,9 @@ globalThis.RotomFairPanel=(()=>{
                 // persisted pending reservation untouched, never refundable.
                 skipped=sent===false&&op.valid()&&current()&&op.discard();
               }
+              const sentAt=sent===true?Date.now():null;
               const next=skipped?F.skip(held,reason):F.finish(held,sent,sent?null:reason);
+              if(sentAt)next.orders.at(-1).sentAt=sentAt;
               if(!current())next.enabled=false;
               await write(next);
               if(g===epoch){
@@ -238,7 +281,7 @@ globalThis.RotomFairPanel=(()=>{
                   'Lote ignorado sem envio. '+(next.enabled?'Buscando outras ofertas.':'Tentativa encerrada.'):
                   'Confirmação bloqueada. Teste interrompido.';
               }
-              if(sent===true)proof?.sent('Feira',h,n,prepared.individual);
+              if(sent===true)proof?.sent('Feira',h,n,prepared.individual,sentAt);
             });
           }catch{
             if(g===epoch)notice='Conferência interrompida. Confira o estado dos pedidos no jogo.';
@@ -280,6 +323,9 @@ globalThis.RotomFairPanel=(()=>{
         const status={sent:'Enviado, confira a entrega',skipped:'Ignorado sem envio',blocked:'Confirmação bloqueada'}[r.status];
         return `<article><b>${esc(r.name)} × ${esc(String(r.quantity))} · ${esc(coins(r.cost))}</b>
           ${small(time(r.at)+' · #'+r.listingId+' · '+(status||'Interrompido, confira no jogo'))}
+          ${r.detectedAt?small('Detectado '+time(r.detectedAt)+' · análise '+r.analysisMs+' ms'+
+            (r.releaseAt?' · abertura '+(r.openedAt-r.releaseAt)+' ms da liberação':'')):''}
+          ${r.sentAt?small('Envio '+(r.sentAt-(r.releaseAt||r.detectedAt))+' ms após '+(r.releaseAt?'a liberação prevista':'a detecção')):''}
           ${r.reason?small(r.reason):''}
           ${r.status==='sent'?small('Alvo por unidade · '+coins(r.exit)+' · ganho estimado '+coins(r.profit)):''}</article>`;
       };
@@ -358,7 +404,12 @@ globalThis.RotomFairPanel=(()=>{
           checked?checked+(checked===1?' oferta lida · ':' ofertas lidas · ')+time(last):'Aguardando novas ofertas em Coins.'))+
           small('Fila · '+queue.size+'/48 · '+[...plans.values()].filter(p=>p.ready).length+' com margem na fila')+
           (stats.prepared?small('Pré-avaliações · '+stats.prepared+' · '+prepMs+' ms na última'):'');
-        if($('stats'))$('stats').innerHTML=small('Acima do lote '+stats.cap+' · pouca liquidez '+stats.liquidity+
+        const speed=collector.priorityStats?.();
+        if($('stats'))$('stats').innerHTML=(speed?small('Resumos '+speed.summaries+' · '+speed.items+' itens no último · '+speed.drops+' quedas ou novas ofertas')+
+          small('Detalhes '+speed.details+' · na espera '+speed.pending+(speed.delay==null?'':' · último em '+(speed.delay/1000).toFixed(1)+' s')+
+            ' · Pokémon por menor preço '+speed.cheap):'')+
+          small('Aberturas antecipadas '+stats.early+(lastAnalysis==null?'':' · última análise '+lastAnalysis+' ms'))+
+          small('Acima do lote '+stats.cap+' · pouca liquidez '+stats.liquidity+
             ' · baixa confiança '+stats.confidence+' · outros filtros '+stats.other)+
           small('Primeira espera por lote · tela '+stats.screen+' · PvP '+stats.priority+' · outra compra '+stats.lock)+
           small('Retomados para conferência '+stats.resumed+' · fila cheia '+stats.full+' · expirados '+stats.expired);
@@ -390,7 +441,7 @@ globalThis.RotomFairPanel=(()=>{
       view?.refresh();
     },1000);
     void sync();
-    return {observe,mount,summary,active};
+    return {observe,mount,summary,active,focus};
   }
   return {create};
 })();

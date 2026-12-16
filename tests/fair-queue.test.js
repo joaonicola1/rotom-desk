@@ -134,3 +134,37 @@ test('paused and expired queues never resume after the screen becomes available'
     assert.equal(s.timers.size,0);assert.deepEqual(s.opened,[]);assert.equal(s.reads,0);
   }
 });
+
+test('a held lot opens 1.5 s early but reprices and reserves only on release',async()=>{
+  const s=await setup(),release=s.now()+5000;
+  await s.see({...item(1),retainedUntil:release});
+  await s.advance(3499);assert.deepEqual(s.opened,[]);
+  await s.advance(1);assert.deepEqual(s.opened,['1']);
+  await s.advance(1499);assert.deepEqual(s.sent,[]);assert.equal(s.wallet().orders.length,0);
+  await s.advance(1);assert.deepEqual(s.sent,['1']);assert.equal(s.reads,3);
+  const [o]=s.wallet().orders;
+  assert.equal(o.openedAt,release-1500);assert.equal(o.detectedAt,release-5000);
+  assert.equal(o.at,release);assert.equal(o.sentAt,release);assert.equal(o.analysisMs,0);
+  await s.advance(10000);assert.equal(s.wallet().orders.length,1);
+});
+
+test('a change during preopening cancels without a debit, send or repeat',async()=>{
+  for(const change of [s=>s.unitPrice=11000,s=>s.priority=true,s=>s.paused=true,
+    s=>s.wallet().enabled=false,s=>s.see({...item(1),price:2000})]){
+    const s=await setup(),held={...item(1),retainedUntil:s.now()+4000};
+    await s.see(held);await s.advance(2500);assert.deepEqual(s.opened,['1']);
+    await change(s);await s.advance(1500);
+    s.priority=false;s.paused=false;await s.see(held);await s.advance(500);
+    assert.deepEqual(s.sent,[]);assert.deepEqual(s.opened,['1']);
+    assert.equal(s.wallet().orders.length,0);
+  }
+});
+
+test('competing releases prefer greater net profit and do not open a low-margin lot early',async()=>{
+  const s=await setup(),held={retainedUntil:s.now()+5000};
+  await s.see({...item(1),...held},{...item(2,'Water Stone'),...held,price:5000},
+    {...item(3,'Metal Stone'),...held,price:19000});
+  await s.advance(3500);assert.deepEqual(s.opened,['2']);
+  await s.advance(1500);assert.deepEqual(s.sent,['2','1']);
+  assert.deepEqual(s.opened,['2','1']);
+});

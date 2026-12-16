@@ -108,6 +108,10 @@ module.exports=async({page,run,until,click,open,shot,calls,row})=>{
   await page.setViewportSize({width:320,height:760});
   assert.ok(await run('ui("fair-real").scrollWidth<=ui("fair-real").clientWidth+1'));
   await shot('fair-320');
+  await run('ui("fr-stats").parentElement.open=true');
+  assert.match(await run('ui("fr-stats").textContent'),/Resumos .*menor preço/);
+  assert.ok(await run('ui("fair-real").scrollWidth<=ui("fair-real").clientWidth+1'));
+  await shot('fair-stats-320');
   await page.setViewportSize({width:1240,height:890});
   await run('ui("close").click()');
   await observe({...mon,currency:'Gemas'});await observe({...mon,price:1000001});await observe(mon,true);
@@ -125,11 +129,17 @@ module.exports=async({page,run,until,click,open,shot,calls,row})=>{
   await until(()=>run('ui("fair-real").textContent.includes("4.000.000 Coins")'));
   await observe(mon);assert.deepEqual(await calls(),[]);
   await page.evaluate(()=>{window.itemDelay=250;});
-  await observe({...item,retainedUntil:Date.now()+2100});
+  const release=Date.now()+3900;
+  await observe({...item,retainedUntil:release});
   await until(()=>run('ui("fr-live").textContent.includes("1 com margem na fila")'));
   assert.equal((await read()).orders.length,1);
   assert.deepEqual(await calls(),[]);
+  await until(async()=>(await calls()).includes('market'));
+  assert.deepEqual(await calls(),['market']);
+  assert.equal((await read()).orders.length,1);
   await until(async()=>(await read())?.orders[1]?.status==='sent');
+  const heldOrder=(await read()).orders[1];
+  assert.ok(heldOrder.openedAt<release&&heldOrder.at>=release&&heldOrder.sentAt>=heldOrder.at);
   assert.deepEqual(await calls(),['market','lot','item:7']);
   await page.evaluate(()=>document.body.insertAdjacentHTML('beforeend',
     '<aside id="cm-sorteio" data-anuncio="200">Sorteio · Você entrou · 4 participantes · Vencedor: Teste</aside>'));

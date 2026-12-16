@@ -51,6 +51,12 @@ globalThis.RotomFair=(()=>{
       pos(m.level)&&pos(level)&&m.level<=level&&Number.isFinite(m.note)&&m.note>0&&m.note<=10&&
       (m.power===5||m.level>=50&&m.note>=3.5)&&balance-r.price>=100000;
   }
+  // Only compare lots already approved by the same filters. Give up to
+  // 25% extra weight to turnover and 20% to the expiring observation.
+  function score(hit,now){
+    const elapsed=Math.max(0,Math.min(age,now-hit.lastSeenAt));
+    return hit.profit*(hit.liquidity==='alto'?1.25:1)*(1+0.2*elapsed/age);
+  }
   function choose(p,rows,{groups,now,balance,level,nick,find,moves}){
     const env={now,balance,level,nick},relevant=new Map(),byId=new Map();
     for(const r of rows){
@@ -62,15 +68,17 @@ globalThis.RotomFair=(()=>{
       byId.set(r.listingId,r);relevant.set(k,pool);
     }
     const {hits}=E.signals('Coins',relevant,now,level);
+    let best=null;
     for(const h of hits){
       const r=byId.get(h.id);
       if(!r||h.currency!=='Coins'||r.kind!==h.kind||h.cost!==r.price*r.quantity||h.q!==r.quantity||
          !pos(h.exit)||!pos(h.profit)||h.profit*100<h.cost*margin)continue;
       const mon=r.kind==='pokemon',pvp=mon?B.tournamentPower(r.pokemon,'pvp',find,moves):null;
       if(mon&&!pos(pvp))continue;
-      return {...r,name:h.name,pvp,exit:h.exit,profit:h.profit,cost:h.cost,pension:h.pension};
+      const hit={...r,name:h.name,pvp,exit:h.exit,profit:h.profit,cost:h.cost,pension:h.pension,liquidity:h.liquidity};
+      if(!best||score(hit,now)>score(best,now))best=hit;
     }
-    return null;
+    return best;
   }
   function same(r,t){
     if(!r||!t||!['kind','listingId','currency','price','quantity','itemId','itemName'].every(k=>r[k]===t[k]))return false;
@@ -92,7 +100,7 @@ globalThis.RotomFair=(()=>{
     const projected={...rows[0],retainedUntil:null};
     const local=new Map([[k,{...pool,offers:pool.offers.map(o=>o===rows[0]?projected:o)}]]);
     const hit=choose(p,[projected],{...env,groups:local});
-    if(hit)return {ready:true,name:hit.name,profit:hit.profit,release};
+    if(hit)return {ready:true,name:hit.name,profit:hit.profit,pvp:hit.pvp,liquidity:hit.liquidity,release};
     return {ready:false,reason:refusal(r,groups,now)};
   }
   function refusal(r,groups,now){
@@ -130,6 +138,6 @@ globalThis.RotomFair=(()=>{
     return settle(held,'skipped',reason);
   }
   const finish=(held,sent,reason)=>settle(held,sent===true?'sent':'blocked',reason);
-  return {key,initial,available,eligible,choose,same,preview,refusal,debit,finish,skip,presets,margin,age};
+  return {key,initial,available,eligible,score,choose,same,preview,refusal,debit,finish,skip,presets,margin,age};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.RotomFair;

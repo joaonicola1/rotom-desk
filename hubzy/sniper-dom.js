@@ -157,7 +157,8 @@ globalThis.RotomSniperDOM=(()=>{
         controls('.cmi-painel.aberto .cmp-switch button[data-swmoeda="gold"]',surface()),2200);
       if(!gold||!valid())return null;
       if(!gold.classList.contains('on'))gold.click();
-      return until(()=>itemCandidate(hit),3600);
+      const left=Math.max(0,(hit.retainedUntil||0)-Date.now());
+      return until(()=>!(hit.retainedUntil>Date.now())&&itemCandidate(hit),3600+Math.min(left,1500));
     }
     // Remember the exact confirmation opened by the fair. A different sheet,
     // a manual takeover or a missing close control must never count as a skip.

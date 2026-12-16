@@ -173,6 +173,7 @@
 
   // Only the isolated collector passes validated, public listing rows here.
   if (!standalone) globalThis.RotomRadar = {
+    marketFocus:()=>!paused&&fair?.focus(gems?.enabled()===true),
     priority:()=>sniper?.active()===true||resale?.active()===true,
     armed:()=>sniper?.armed()===true,
     gems:()=>sniper?.gems()===true,
