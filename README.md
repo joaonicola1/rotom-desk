@@ -6,6 +6,8 @@
 
 [Experimentar offline](#experimente-em-um-minuto) · [Instalar](docs/uso.md) · [Privacidade](docs/privacidade.md) · [Arquitetura](docs/arquitetura.md) · [Modelo de preços](docs/modelo.md) · [Testes](#testes) · [Entregas](docs/fila.md)
 
+Na **Rotom Desk 3.9.1 para Hubzy**, a [Feira real](docs/uso.md#feira-real-em-coins) separa entregas confirmadas, reservas e sorteios perdidos sem cobrança. Confira o resultado de pedidos antigos em **Revisar pedido**. Uma verificação humana pausa a fila.
+
 Na **Rotom Desk 3.9 para Hubzy**, a [Feira real](docs/uso.md#feira-real-em-coins) acompanha os menores preços dos itens em uma única consulta, busca os lotes com desconto e pode abrir a vitrine até 1,5 segundo antes da liberação. O [sniper de Pokémon](docs/sniper-hubzy.md#velocidade-de-detecção) alterna anúncios recentes e mais baratos. O Guia separa os tempos de leitura, análise, envio e resultado. As autorizações existentes mantêm seus limites.
 
 Na **Rotom Desk 3.8.2 para Hubzy**, a [Feira real](docs/uso.md#feira-real-em-coins) retoma a fila assim que a janela do jogo fecha e reavalia os lotes após uma disputa com a reposição ou o PvP. Em **Triagem e esperas da sessão**, veja quantos lotes voltaram para conferência, expiraram ou ficaram fora por falta de espaço.
