@@ -249,7 +249,12 @@ globalThis.RotomShinyLeads=(()=>{
       auto.checked=automatic;
       auto.onchange=async()=>{
         if(!trainer||account()!==trainer)return;
-        if(auto.checked)observeListings(document.body);
+        if(auto.checked){
+          for(const listing of document.querySelectorAll(controls)){
+            if(linkedSale(listing.textContent,find))attempted.add(listing);
+          }
+          observeListings(document.body);
+        }
         automatic=auto.checked;
         try{await save();status.textContent=automatic?'Envio automático habilitado.':'Envio automático desativado.';}
         catch{automatic=false;auto.checked=false;status.textContent='Não foi possível salvar o envio automático.';}
