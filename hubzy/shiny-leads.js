@@ -87,12 +87,13 @@ globalThis.RotomShinyLeads=(()=>{
     const account=RotomBuyDOM.account;
     let trainer='', watched=[], copied={}, alerts=[], root, ready=false, revision=0;
     let automatic=false, sending=false, lastAttempt=0;
+    let attempted=new WeakSet();
     const key=name=>'rotom:shiny-leads:v1:'+encodeURIComponent(name);
     async function sync(){
       const name=account();
       if(name===trainer&&ready)return;
       const version=++revision;
-      trainer=name;ready=false;automatic=false;watched=[];copied={};alerts=[];
+      trainer=name;ready=false;automatic=false;watched=[];copied={};alerts=[];attempted=new WeakSet();
       if(name){
         const saved=(await db.get(key(name)))[key(name)];
         if(version!==revision||account()!==name)return;
@@ -108,9 +109,10 @@ globalThis.RotomShinyLeads=(()=>{
       const nick=trainer, seller=normalize(hit.player);
       const active=()=>automatic&&trainer===nick&&account()===nick&&
         document.visibilityState==='visible'&&!RotomSniperDOM.taken();
-      if(sending||!active()||!hit.listing?.isConnected||copied[seller]||Date.now()-lastAttempt<60000||
+      if(attempted.has(hit.listing)||sending||!active()||!hit.listing?.isConnected||copied[seller]||Date.now()-lastAttempt<60000||
           document.activeElement?.matches('input,textarea,[contenteditable="true"]')||
           [...document.querySelectorAll('[role="dialog"],dialog[open]')].some(visible))return;
+      attempted.add(hit.listing);
       sending=true;lastAttempt=Date.now();
       try{
         if(listingDm(hit)||privateChat(hit))return;
@@ -139,13 +141,13 @@ globalThis.RotomShinyLeads=(()=>{
       if(!hit||normalize(hit.player)===normalize(trainer)||!watched.includes(hit.species))return;
       const player=normalize(hit.player),now=Date.now();
       if(copied[player]>now-30*day)return;
+      if(live&&hit.listing&&hit.minute===new Intl.DateTimeFormat('pt-BR',{
+        timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
+      }).format(now))void sendStandard(hit);
       const previous=alerts.find(old=>normalize(old.player)===player);
       if(previous&&(!hit.selling||previous.listing?.isConnected||previous.selling&&!hit.listing))return;
       alerts=[{...hit,at:now},...alerts.filter(old=>old!==previous)].slice(0,30);
       onAlert?.(hit);
-      if(live&&hit.listing&&hit.minute===new Intl.DateTimeFormat('pt-BR',{
-        timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
-      }).format(now))void sendStandard(hit);
     }
 
     const controls='button,[role="button"],a';
@@ -171,8 +173,11 @@ globalThis.RotomShinyLeads=(()=>{
           const player=label?.match(/^Responder a @([\p{L}\p{N}_-]{1,32})$/u)?.[1]||
             listingAuthor(line)||listingAuthor(row.textContent.replace(/\s+/g,' ').trim());
           if(!player)continue;
+          const minute=(line.match(/^\s*(\d{2}:\d{2})(?!\d)/)||
+            row.textContent.match(/^\s*(\d{2}:\d{2})(?!\d)/))?.[1];
+          if(!minute&&live)continue;
           counts.authors++;
-          record({player,species,selling:true,listing,minute:line.match(/\b\d{2}:\d{2}/)?.[0]},live);
+          record({player,species,selling:true,listing,minute},live);
           break;
         }
       }
@@ -211,7 +216,15 @@ globalThis.RotomShinyLeads=(()=>{
       }
     }
     const observer=new MutationObserver(records=>{
-      for(const record of records)for(const node of record.addedNodes)observe(node);
+      for(const mutation of records){
+        if(!mutation.addedNodes.length)continue;
+        for(const node of mutation.addedNodes)observe(node);
+        const target=mutation.target;
+        if(ready&&trainer&&account()===trainer&&watched.length&&target.nodeType===1&&
+          target.textContent.length<=350&&target.querySelectorAll(response).length===1){
+          observeListings(target,true);
+        }
+      }
     });
     observer.observe(document.body,{childList:true,subtree:true});
     void sync().catch(()=>{});
