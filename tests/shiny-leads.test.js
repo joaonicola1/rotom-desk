@@ -40,3 +40,10 @@ test('uses only game-formatted links to shiny listings of watched species',()=>{
   assert.equal(linkedSale(announcement.replace('✨ ',''),find),null);
   assert.equal(linkedSale(announcement.replace('Croagunk','Pikachu'),find),null);
 });
+
+test('recognizes the seller when chat widgets join timestamp and nickname',()=>{
+  const {listingAuthor}=require('../hubzy/shiny-leads');
+  assert.equal(listingAuthor('18:49PedroMTR[3069]:estou anunciando 1x de ✨ Whiscash'),'PedroMTR');
+  assert.equal(listingAuthor('18:49 [ FON ] PedroMTR [3069] estou anunciando 1x de ✨ Whiscash'),'PedroMTR');
+  assert.equal(listingAuthor('Alguém conhece PedroMTR?'),null);
+});

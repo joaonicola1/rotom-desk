@@ -28,6 +28,10 @@ globalThis.RotomShinyLeads=(()=>{
     return match?find(match[1])?.name??null:null;
   }
 
+  function listingAuthor(line){
+    return line.match(/(?:^|\s|\d{2}:\d{2})([\p{L}\p{N}_-]{1,32})\s*\[\s*[\d.]+\s*\]\s*[:：]?\s*estou anunciando/iu)?.[1]??null;
+  }
+
   function comparable(rows,species,currency,now){
     const prices=rows.filter(row=>row.kind==='pokemon'&&row.currency===currency&&
       row.at<=now&&row.at>=now-7*day&&row.pokemon?.shiny===true&&
@@ -67,21 +71,35 @@ globalThis.RotomShinyLeads=(()=>{
       onAlert?.(hit);
     }
 
+    const controls='button,[role="button"],a';
     function observeListings(node){
-      const buttons=node.matches('button')?[node]:node.querySelectorAll('button');
+      const buttons=node.matches(controls)?[node]:node.querySelectorAll(controls);
+      const counts={links:0,watched:0,authors:0};
       for(const listing of buttons){
-        const species=linkedSale(listing.innerText||listing.textContent,find);
-        if(!species||!watched.includes(species))continue;
+        const species=[listing.innerText,listing.textContent,listing.getAttribute('aria-label')]
+          .map(value=>linkedSale(value,find)).find(Boolean);
+        if(!species)continue;
+        counts.links++;
+        if(!watched.includes(species))continue;
+        counts.watched++;
         let row=listing.parentElement;
-        for(let depth=0;row&&depth<5;depth++,row=row.parentElement){
+        for(let depth=0;row&&depth<7;depth++,row=row.parentElement){
           const line=(row.innerText||row.textContent).trim().replace(/\s+/g,' ');
-          if(line.length>260)break;
-          const match=line.match(/^\d{2}:\d{2}\s+(?:\[.*?\]\s*)?([\p{L}\p{N}_-]{1,32})\s*\[\d+\]\s*:/u);
-          if(!match)continue;
-          record({player:match[1],species,selling:true,listing});
+          if(line.length>350)break;
+          const replies=[...row.querySelectorAll(response)];
+          if(replies.length>1)break;
+          const reply=replies[0];
+          const label=reply&&[reply.title,reply.getAttribute('aria-label')]
+            .find(value=>value?.startsWith('Responder a @'));
+          const player=label?.match(/^Responder a @([\p{L}\p{N}_-]{1,32})$/u)?.[1]||
+            listingAuthor(line)||listingAuthor(row.textContent.replace(/\s+/g,' ').trim());
+          if(!player)continue;
+          counts.authors++;
+          record({player,species,selling:true,listing});
           break;
         }
       }
+      return counts;
     }
 
     const response='button[title^="Responder a @"],button[aria-label^="Responder a @"]';
@@ -213,12 +231,18 @@ globalThis.RotomShinyLeads=(()=>{
         try{await save();status.textContent='Espécies salvas.';draw();}
         catch{status.textContent='Não foi possível salvar as espécies.';}
       };
-      const refresh=()=>{if(account()===trainer&&watched.length)observeListings(document.body);draw();};
+      const refresh=()=>{
+        if(account()===trainer&&watched.length){
+          const counts=observeListings(document.body);
+          status.textContent=counts.links+' anúncios shiny visíveis · '+counts.watched+' da sua lista · '+counts.authors+' com vendedor identificado';
+        }
+        draw();
+      };
       get('refresh').onclick=refresh;
       refresh();
     }
     return {mount};
   }
-  return {create,parse,saleIntent,linkedSale,comparable};
+  return {create,parse,saleIntent,linkedSale,listingAuthor,comparable};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.RotomShinyLeads;
