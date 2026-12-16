@@ -603,6 +603,14 @@
     timer = setTimeout(() => {
       if (!busy) return;
       busy = false; failures += 1; stats.errors += 1;
+      // An optional sort must not hold both feeds through a second timeout.
+      if (task.probe && task.order === 'price' && task.resumeTask) {
+        priority?.deferPrice(Date.now());
+        task = task.resumeTask; index.cursor = task; failures = 0;
+        void saveIndex().catch(() => {});
+        setState('menor preço adiado', 'Sem resposta. As consultas por anúncios recentes continuam.');
+        schedule(MIN_MS); return;
+      }
       if ((task.probe || task.kind !== 'pokemon-page' || task.currency !== 'gold') && failures >= 2) {
         const failedTask = task;
         task = skipFailedTask(failedTask);

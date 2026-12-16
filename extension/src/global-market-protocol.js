@@ -37,7 +37,7 @@ globalThis.__FeiraLabMarketProtocol = (() => {
     let read;
     if (task.kind === 'pokemon-page') {
       read = {
-        t: 'market.listar', tipo: 'pokemon', moeda: task.currency, busca: '', ordem: task.order === 'price' ? 'menor_preco' : 'recentes',
+        t: 'market.listar', tipo: 'pokemon', moeda: task.currency, busca: '', ordem: task.order === 'price' ? 'baratos' : 'recentes',
         criterios: [], elementos: [], tiposUnidos: true, categoria: '',
         soShiny: false, soP5: false, soMega: false, soLendario: false,
         soTmElemental: false, soTmAoe: false, semOutland: false,
@@ -56,7 +56,7 @@ globalThis.__FeiraLabMarketProtocol = (() => {
   function matchesResponse(task, response) {
     if (!validTask(task) || !response || typeof response !== 'object') return false;
     if (task.kind === 'pokemon-page') {
-      if (response.ordem && response.ordem !== (task.order === 'price' ? 'menor_preco' : 'recentes')) return false;
+      if (response.ordem && response.ordem !== (task.order === 'price' ? 'baratos' : 'recentes')) return false;
       const unit = currencyLabel(response.moeda ?? response.moedaId);
       return response.aba === 'vitrine' && Number(response.pagina) === Number(task.page)
         && (!['Coins', 'Gemas'].includes(unit) || unit === currencyLabel(task.currency));

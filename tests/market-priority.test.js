@@ -12,12 +12,13 @@ const sales=[...names.values()].flatMap(itemName=>Array.from({length:8},(_,i)=>(
 
 test('fixed public reads project only unit minima and reject arbitrary order, type and out-of-order replies',()=>{
   const price={...cursor,order:'price',probe:true,page:0};
-  assert.equal(P.buildRequest(price).pedidos[0].ordem,'menor_preco');
+  assert.equal(P.buildRequest(price).pedidos[0].ordem,'baratos');
   assert.equal(P.buildRequest({...price,order:'other'}),null);
   assert.equal(P.buildRequest({...price,page:1}),null);
   assert.equal(P.buildRequest({...price,probe:false}),null);
   assert.equal(P.buildRequest(cursor).pedidos[0].ordem,'recentes');
   assert.equal(P.sanitizeResponse(price,{aba:'vitrine',pagina:0,ordem:'recentes'}),null);
+  assert.equal(P.sanitizeResponse(price,{aba:'vitrine',pagina:0,moeda:'gold',ordem:'baratos',linhas:[]}).currency,'Coins');
   const data={aba:'itens',resumo:{12:{minGold:'14000',minOrb:4,listingId:'123',nome:'XX'},
     13:{minGold:true,minOrb:[]},14:{minGold:-10,minOrb:'0'},15:{minGold:2.5,minOrb:1}}};
   assert.deepEqual(P.sanitizeResponse(summary,data),{kind:'items-catalog',minima:[

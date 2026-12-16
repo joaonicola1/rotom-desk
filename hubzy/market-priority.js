@@ -28,6 +28,7 @@ globalThis.RotomMarketPriority=(()=>{
     return out;
   }
   function create(){
+    let priceAfter=0;
     let owner,step,prices,queue,seen,report,swap,loan,turns;
     function reset(id){
       owner=id;step=0;swap=null;loan=false;turns={gold:0,orb:0};
@@ -112,8 +113,9 @@ globalThis.RotomMarketPriority=(()=>{
       if(cursor.kind==='pokemon-page'&&cursor.page===0&&cursor.currency===currency)return cursor;
       return {...probe,kind:'pokemon-page',page:0,currency};
     }
-    function order(task){
-      if(!task?.probe||task.kind!=='pokemon-page'||task.page!==0||task.order)return task;
+    function deferPrice(now){priceAfter=now+300000;}
+    function order(task,now=Date.now()){
+      if(now<priceAfter||!task?.probe||task.kind!=='pokemon-page'||task.page!==0||task.order)return task;
       return ++turns[task.currency]%4===0?{...task,order:'price'}:task;
     }
     function received(task,now){
@@ -122,7 +124,7 @@ globalThis.RotomMarketPriority=(()=>{
         report.details++;report.delay=now-task.signalAt;
       }
     }
-    return {focus,record,select,order,received,reset,metrics:()=>({...report,pending:queue.size})};
+    return {focus,record,select,order,deferPrice,received,reset,metrics:()=>({...report,pending:queue.size})};
   }
   return {create,references};
 })();

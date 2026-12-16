@@ -465,3 +465,21 @@ test('summary shares the history clock, never enters observe and advances a disc
   assert.equal(observed.length,64-8-6);assert.ok(observed.some(t=>t.order==='price'));
   assert.ok(all.some(t=>t.page>10));assert.equal(r.collector.status().errors,0);
 });
+
+test('an unanswered price sort immediately yields the clock to its cursor and defers further price probes',async()=>{
+  const cursor={kind:'pokemon-page',currency:'gold',page:19};
+  const task={kind:'pokemon-page',currency:'orb',page:0,order:'price',probe:true,resumeTask:cursor};
+  const values={[globalKey]:true,[preference]:false,[listKey]:{ids:[],warmupDone:true,cursor:task}};
+  const r=setup(values,{priority:()=>true,gems:()=>true,observe(){}},true);
+  await r.collector.exportRows();bridge(r.window,'ready');
+  await r.fire();assert.equal(r.emitted[0].order,'price');
+  await r.fire();assert.equal(r.delay(),7000);
+  for(let i=0;i<18;i++){
+    await r.fire();const t=r.emitted.at(-1);
+    if(!i)assert.deepEqual(t,cursor);
+    assert.equal(t.order,undefined);
+    const data=Protocol.sanitizeResponse(t,{aba:'vitrine',pagina:t.page,total:3000,moeda:t.currency,linhas:[]});
+    r.window.dispatchEvent(new DetailEvent('feira-lab:market-result',{detail:JSON.stringify({task:t,data})}));
+    await new Promise(resolve=>setImmediate(resolve));
+  }
+});

@@ -62,7 +62,7 @@ Para verificar a implementação, rode `node --test tests/sniper.test.js tests/u
 
 Em **Velocidade de detecção**, a mediana e o P90 medem o tempo do início da consulta até a análise, incluindo a resposta e a gravação local. O P90 indica o tempo em que 90% das análises terminaram. A frequência de consulta aparece separada. As estatísticas da primeira página de Pokémon usam até 60 amostras por moeda na sessão. Cada combinação de anúncio, moeda, preço e liberação conta uma vez nas últimas mil oportunidades distintas. A antecedência usa a hora de liberação informada pelo jogo e o relógio do aparelho.
 
-A partir da versão 3.9, uma em cada quatro consultas prioritárias de Pokémon por moeda usa **Menor preço**. As demais usam **Recentes**. O painel separa as amostras de cada ordenação. A primeira página normal do catálogo continua em ordem de publicação.
+A partir da versão 3.9, uma em cada quatro consultas prioritárias de Pokémon por moeda usa **Menor preço**. As demais usam **Recentes**. O painel separa as amostras de cada ordenação. A primeira página normal do catálogo continua em ordem de publicação. Se a busca por menor preço não responder, o coletor adia essa ordenação por cinco minutos e retoma as demais consultas.
 
 Com a [Feira real de itens](uso.md#feira-real-em-coins) ativa e o jogo visível, um ciclo típico de 32 consultas reserva quatro para vendas, três para resumos de preços, três para detalhes ou rotação de itens e uma para o catálogo. As 21 restantes priorizam Pokémon. Com autorização em Gemas e as duas moedas monitoradas, são 14 em Gemas e sete em Coins. Um desconto pode antecipar a consulta de detalhe e usar uma vaga do catálogo em ciclos alternados. Quando faltam sinais, as vagas livres ajudam a percorrer o catálogo. Pausas, erros e o tempo de resposta do jogo aumentam os intervalos.
 
@@ -77,7 +77,7 @@ Para o aviso adicional de mesma espécie, o Pokémon precisa melhorar o poder da
 
 **Reconfirmar no RMT** pesquisa a espécie em uma janela livre do jogo e compara anúncio, preço, moeda, atributos visíveis e poder PvP. Uma consulta manual por vez, com pelo menos sete segundos entre inícios. Uma busca sem confirmação pode indicar outra página ou mudança de preço. O resultado mostra a hora da conferência e não renova o prazo para comprar. Uma intervenção manual interrompe a conferência e pode exigir a restauração dos filtros pelo jogador.
 
-Com o radar de itens ativo, o coletor reserva no máximo uma tarefa prioritária a cada 35 segundos na mesma fila e alterna Gemas e Coins enquanto o sniper monitora. Prioriza itens observados como Boss Token, fragmentos, pedras e alertas de itens em Gemas. O painel mostra a idade da última página automática por categoria e moeda, inclusive páginas vazias. Cada tarefa devolve o cursor ao catálogo.
+A rotação comum do radar de itens alterna Gemas e Coins enquanto o sniper monitora, com no máximo uma tarefa a cada 35 segundos. Os sinais de desconto da Feira real usam as vagas de detalhes descritas acima. Prioriza itens observados como Boss Token, fragmentos, pedras e alertas de itens em Gemas. O painel mostra a idade da última página automática por categoria e moeda, inclusive páginas vazias. Cada tarefa devolve o cursor ao catálogo.
 
 ## Sorteios e entregas
 
