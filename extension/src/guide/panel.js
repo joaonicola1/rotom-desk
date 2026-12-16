@@ -20,7 +20,7 @@
   let plan = saved[PLAN] || {pool:[],rivals:[]};
   let rules = saved[RULES] || [], log = saved[LOG] || {seen:[],hits:[]};
   let radar, upgrades, sniper, resale, gems, account, competition, collection, strategy, economy, deals, arena, central, fair, paused=!!saved[PAUSED];
-  let data, names, tab = standalone?'team':'home', timer;
+  let shinyAlert='', data, names, tab = standalone?'team':'home', timer;
   const save = () => db.set({[PLAN]:plan}).catch(()=>notice('Não foi possível salvar este plano.'));
   const buyer=!standalone&&globalThis.RotomBuyerPanel;
   const farm=!standalone&&globalThis.RotomFarmPanel?.create({db,esc,fmt,time,badge,
@@ -122,11 +122,11 @@
       $('radar').classList.toggle('has-hit',hit);
       $('radar').title=hit?$('toast').textContent:'Radar de mercado';
       const warning=farm?.highlight?.();
-      $('pi-mini').textContent=hit?'Novo alerta':buyer?.highlight?.()||sniper?.signal()||resale?.highlight()||sniper?.highlight()||warning||deals?.highlight()||cheaper||opportunity|| (upgrade&&/^\d+ op/.test(upgrade)?upgrade:activity||upgrade||(paused?'Radar pausado':n?n+(n===1?' alerta':' alertas'):'Início'));
+      $('pi-mini').textContent=hit?'Novo alerta':shinyAlert?'Captura shiny':buyer?.highlight?.()||sniper?.signal()||resale?.highlight()||sniper?.highlight()||warning||deals?.highlight()||cheaper||opportunity|| (upgrade&&/^\d+ op/.test(upgrade)?upgrade:activity||upgrade||(paused?'Radar pausado':n?n+(n===1?' alerta':' alertas'):'Início'));
       $('toggle').title=hit?$('toast').textContent:(activity?'Guia · '+activity+' · Abra Compras para parar':'Rotom Desk · Guia do treinador')+
         (upgrade?' · Upgrades · '+upgrade:'')+(watch?' · Sniper PvP · '+watch:'')+(opportunity?' · Itens · '+opportunity:'')+
         (cheaper?' · Meu mercado · '+cheaper:'')+(fair?.active()?' · Feira real · '+fair.summary():'')+
-        (resale?.active()?' · Revenda · '+resale.summary():'')+(warning?' · Farm · '+warning:'');
+        (resale?.active()?' · Revenda · '+resale.summary():'')+(warning?' · Farm · '+warning:'')+(shinyAlert?' · '+shinyAlert:'');
     }
   }
   if(!standalone) PiTools.mount(host,root,'guia','Guia','Rotom Desk · Guia do treinador');
@@ -231,6 +231,10 @@
   // Only short-window consumers can use this view. History, price lookups,
   // the 24 h catalog, and exports still have the full set of listings.
   const collector=globalThis.__FeiraLabGlobalCollector;
+  const shinyLeads=buyer&&collector&&globalThis.RotomShinyLeads?.create({
+    db,find,dex:data.dex,fmt,history:()=>collector.exportHistoryRows(),
+    onAlert:hit=>{shinyAlert='Captura shiny · '+hit.species;badge();}
+  });
   const recentListings=()=>collector?.recentRows?.()??readListings();
   const recentMarket=()=>Promise.all([recentListings(),collector.exportHistoryRows()]);
   if(buyer&&globalThis.RotomGemsPanel)gems=RotomGemsPanel.create({db,esc,fmt,readListings:recentListings,badge,
@@ -273,7 +277,7 @@
   if(!standalone)directory=D.create({$,db,go,saved:saved[D.preference],enabled:{
     team:true,price:true,radar:true,bolas:true,feira:true,pvp:true,
     buy:buyer,central,account,strategy,farm,collection,arena,matches:arena,events:arena,
-    upgrades,sniper,resale,gems,trade:globalThis.RotomTrade,economy,assets:economy,ads:economy,sales:economy,coins:economy,fair,deals
+    upgrades,sniper,resale,gems,shinyLeads,trade:globalThis.RotomTrade,economy,assets:economy,ads:economy,sales:economy,coins:economy,fair,deals
   }});
   const openBuyer=seed=>go('buy',seed);
   function render(seed,returning=false){
@@ -320,6 +324,7 @@
     if(tab==='collection')collection.mount($('view'));
     if(tab==='sniper')sniper.mount($('view'));
     if(tab==='farm')farm.mount($('view'));
+    if(tab==='shinyLeads'){shinyAlert='';badge();void shinyLeads.mount($('view'));}
     if(tab==='gems')gems.mount($('view'));
     if(tab==='trade')RotomTrade.mount($('view'),{db,esc,fmt,readMarket:recentMarket});
   }

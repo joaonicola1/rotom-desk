@@ -23,6 +23,7 @@ globalThis.RotomDirectory=(()=>{
       ['price','Consultar preços','Preços','avaliar valor pedras'],
       ['radar','Radar de mercado','Radar','rmt alertas catálogo'],
       ['upgrades','Radar de upgrades','Upgrades','ofertas melhorar farm pvp descartadas'],
+      ['shinyLeads','Capturas shiny','Shiny','capturas públicas proposta mensagem rascunho'],
       ['gems','Radar de itens em Gemas','Itens','bicicleta bike rmt'],
       ['resale','Sniper de revenda','Revenda','pokémon alto valor oportunidade coins margem lucro'],
       ['deals','Negociação e revenda','Negociação','sniper moedas treino valorização diário revendedores pós-venda simulação'],

@@ -1,0 +1,148 @@
+'use strict';
+
+globalThis.RotomShinyLeads=(()=>{
+  const day=86400000;
+  const normalize=value=>String(value??'').trim().toLowerCase();
+  const capturePattern=/^([\p{L}\p{N}_-]{1,32}) capturou um Shiny (.{1,75})!$/u;
+
+  function parse(text,find){
+    const match=String(text??'').trim().replace(/\s+/g,' ').match(capturePattern);
+    const species=match&&find(match[2])?.name;
+    return species?{player:match[1],species}:null;
+  }
+
+  function comparable(rows,species,currency,now){
+    const prices=rows.filter(row=>row.kind==='pokemon'&&row.currency===currency&&
+      row.at<=now&&row.at>=now-7*day&&row.pokemon?.shiny===true&&
+      normalize(row.pokemon.species)===normalize(species)&&Number.isSafeInteger(row.unitPrice)&&row.unitPrice>0)
+      .map(row=>row.unitPrice).sort((a,b)=>a-b);
+    const quartile=prices[Math.floor((prices.length-1)/4)];
+    return {count:prices.length,low:prices[0],high:prices.at(-1),
+      offer:prices.length>=3?Math.max(1,Math.floor(quartile*.85)):null};
+  }
+
+  function create({db,find,dex,history,fmt,onAlert}){
+    const account=RotomBuyDOM.account;
+    let trainer='', watched=[], copied={}, alerts=[], root, ready=false, revision=0;
+    const key=name=>'rotom:shiny-leads:v1:'+encodeURIComponent(name);
+    async function sync(){
+      const name=account();
+      if(name===trainer&&ready)return;
+      const version=++revision;
+      trainer=name;ready=false;watched=[];copied={};alerts=[];
+      if(name){
+        const saved=(await db.get(key(name)))[key(name)];
+        if(version!==revision||account()!==name)return;
+        watched=Array.isArray(saved?.watched)?saved.watched.slice(0,30):[];
+        copied=Object.fromEntries(Object.entries(saved?.copied??{}).filter(([,at])=>at>Date.now()-30*day));
+      }
+      ready=true;
+    }
+
+    const save=()=>db.set({[key(trainer)]:{watched,copied}});
+    function observe(node){
+      if(!ready||!trainer||account()!==trainer||!watched.length||node.nodeType!==1)return;
+      const selector='h1,h2,h3,h4,h5,h6,[role="heading"]';
+      const headings=node.matches(selector)?[node]:[...node.querySelectorAll(selector)];
+      for(const heading of headings){
+        const hit=parse(heading.textContent,find);
+        if(!hit||normalize(hit.player)===normalize(trainer)||!watched.includes(hit.species))continue;
+        const player=normalize(hit.player),now=Date.now();
+        if(copied[player]>now-30*day||alerts.some(old=>normalize(old.player)===player))continue;
+        alerts=[{...hit,at:now},...alerts].slice(0,30);
+        onAlert?.(hit);
+      }
+    }
+    const observer=new MutationObserver(records=>{
+      for(const record of records)for(const node of record.addedNodes)observe(node);
+    });
+    observer.observe(document.body,{childList:true,subtree:true});
+    void sync().catch(()=>{});
+    addEventListener('pagehide',()=>observer.disconnect(),{once:true});
+
+    async function mount(container){
+      root=container;
+      root.innerHTML='<p>Carregando alertas…</p>';
+      try{await sync();}catch{root.textContent='Não foi possível ler as preferências locais.';return;}
+      if(!root.isConnected)return;
+      root.innerHTML='<p>Alertas de capturas públicas. Revise e copie uma proposta para enviar manualmente.</p>'+
+        '<label>Espécies de interesse <input id="sh-watch" list="sh-dex" placeholder="Ex. Charmander, Dratini"></label>'+
+        '<datalist id="sh-dex"></datalist><button id="sh-save">Salvar espécies</button> '+
+        '<button id="sh-refresh">Atualizar capturas</button><p id="sh-status" role="status"></p>'+
+        '<div id="sh-list"></div>';
+      const get=id=>container.querySelector('#sh-'+id);
+      const watch=get('watch'),status=get('status'),list=get('list');
+      watch.value=watched.join(', ');
+      for(const species of dex){
+        const option=document.createElement('option');
+        option.value=species.name;
+        get('dex').append(option);
+      }
+      function draw(){
+        list.replaceChildren();
+        const fresh=alerts.filter(hit=>hit.at>=Date.now()-day&&!copied[normalize(hit.player)]&&watched.includes(hit.species));
+        if(!fresh.length)list.textContent='Nenhuma captura da lista nesta sessão.';
+        for(const hit of fresh){
+          const card=document.createElement('p'),button=document.createElement('button');
+          button.textContent='Preparar proposta';
+          card.append(document.createTextNode(hit.species+' shiny · '+hit.player+' '),button);
+          button.onclick=()=>void draft(card,hit,button);
+          list.append(card);
+        }
+      }
+      async function draft(card,hit,button){
+        button.disabled=true;
+        try{
+          const rows=await history(), now=Date.now();
+          if(!card.isConnected||account()!==trainer)return;
+          const currency=document.createElement('select'), price=document.createElement('input');
+          for(const name of ['Gemas','Coins'])currency.add(new Option(name,name));
+          price.type='number';price.min='1';price.step='1';price.setAttribute('aria-label','Valor da proposta');
+          currency.setAttribute('aria-label','Moeda da proposta');
+          const evidence=document.createElement('small'), message=document.createElement('textarea');
+          message.setAttribute('aria-label','Rascunho editável');
+          const copy=document.createElement('button');
+          copy.textContent='Copiar rascunho e registrar abordagem';
+          const make=()=>{const value=Number(price.value);
+            message.value=Number.isSafeInteger(value)&&value>0?
+              'Oi, '+hit.player+'! Parabéns pelo '+hit.species+' shiny. Se estiver pensando em vender, posso oferecer '+fmt(value)+' '+currency.value+'. Se quiser guardar, tranquilo.':'';
+            copy.disabled=!message.value;
+          };
+          const update=()=>{
+            const market=comparable(rows,hit.species,currency.value,now);
+            evidence.textContent=market.count+' vendas observadas em 7 dias'+(market.count?' · '+fmt(market.low)+'–'+fmt(market.high)+' '+currency.value:'')+
+              '. Comparação por espécie e shiny. Confira nível e atributos na ficha.'+
+              (market.offer?' Proposta inicial estimada em 85% do primeiro quartil.':' Sem amostra suficiente para sugerir um valor.');
+            price.value=market.offer??'';make();
+          };
+          currency.onchange=update;price.oninput=make;
+          message.oninput=()=>{copy.disabled=!message.value.trim();};
+          copy.onclick=async()=>{
+            if(account()!==trainer||copied[normalize(hit.player)]||!message.value.trim())return;
+            copy.disabled=true;
+            try{
+              await navigator.clipboard.writeText(message.value);
+              copied[normalize(hit.player)]=Date.now();
+              await save();status.textContent='Rascunho copiado. Envie somente se quiser fazer a proposta.';draw();
+            }catch{status.textContent='Não foi possível copiar ou registrar a abordagem.';copy.disabled=false;}
+          };
+          card.append(document.createElement('br'),currency,price,evidence,message,copy);update();
+        }catch{status.textContent='Histórico de vendas indisponível.';button.disabled=false;}
+      }
+      get('save').onclick=async()=>{
+        if(!trainer||account()!==trainer)return;
+        const names=watch.value.split(',').map(name=>name.trim()).filter(Boolean);
+        const resolved=names.map(name=>find(name)?.name);
+        if(resolved.includes(undefined)||names.length>30){status.textContent='Informe até 30 espécies reconhecidas, separadas por vírgula.';return;}
+        watched=[...new Set(resolved)];
+        try{await save();status.textContent='Espécies salvas.';draw();}
+        catch{status.textContent='Não foi possível salvar as espécies.';}
+      };
+      get('refresh').onclick=draw;
+      draw();
+    }
+    return {mount};
+  }
+  return {create,parse,comparable};
+})();
+if(typeof module!=='undefined')module.exports=globalThis.RotomShinyLeads;
