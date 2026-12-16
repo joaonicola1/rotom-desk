@@ -6,6 +6,8 @@
 
 [Experimentar offline](#experimente-em-um-minuto) · [Instalar](docs/uso.md) · [Privacidade](docs/privacidade.md) · [Arquitetura](docs/arquitetura.md) · [Modelo de preços](docs/modelo.md) · [Testes](#testes) · [Entregas](docs/fila.md)
 
+Na **Rotom Desk 3.8.2 para Hubzy**, a [Feira real](docs/uso.md#feira-real-em-coins) retoma a fila assim que a janela do jogo fecha e reavalia os lotes após uma disputa com a reposição ou o PvP. Em **Triagem e esperas da sessão**, veja quantos lotes voltaram para conferência, expiraram ou ficaram fora por falta de espaço.
+
 No **Hubzy 3.8.1**, a [Feira real](docs/uso.md#feira-real-em-coins) mantém o teste de 5 milhões ativo quando consegue recusar um lote com segurança antes do envio. O histórico mostra o motivo e o anúncio fica fora das próximas buscas desse teste. Se houver dúvida sobre o envio, a Feira bloqueia novas compras.
 
 No **Hubzy 3.8**, o [Sniper de upgrades](docs/sniper-hubzy.md) permite ampliar os avisos até 200 milhões de Coins sem mudar o teto de compra. Ganhos acima de 40% em uma vaga recebem destaque. O [Sniper de revenda](docs/sniper-hubzy.md#sniper-de-revenda) compara vendas reais e concorrentes e estima a margem após comissão e pensão. Ele funciona só com avisos.
