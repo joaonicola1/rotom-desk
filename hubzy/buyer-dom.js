@@ -100,7 +100,7 @@ globalThis.RotomBuyDOM=(()=>{
   }
   // No asynchronous work between opening a confirmation and checking the
   // freshly created dialog. A dialog already on screen is never accepted.
-  function checkout(candidate,p,authorized,diagnose){
+  function checkout(candidate,p,authorized,diagnose,onReview){
     const blocked=reason=>{diagnose?.(reason);return null;};
     const {button,row,plan}=candidate;
     const safe=()=>{
@@ -127,9 +127,16 @@ globalThis.RotomBuyDOM=(()=>{
     if(!visible(sheet)||busy(sheet))return blocked('Janela de confirmação indisponível');
     const body=one(mon?'#confirmar-texto':'.cm-folha-corpo',sheet);
     if(!body||RotomGuide.normalize(text('.dlg-ator-nome',body))!==RotomGuide.normalize(plan.name))return blocked('Nome não confirmado');
+    onReview?.(sheet,mon);
     if(!mon){
       const qty=one('#cm-qtd-host #qtd-num',body);
-      if(!qty||!setUnits(qty,plan.units)||one('#qtd-barra',body)?.valueAsNumber!==plan.units)
+      if(!qty||!setUnits(qty,plan.units))return blocked('Quantidade do lote não confirmada');
+      // Some quantity controls commit the input on change. Never set the
+      // independent slider ourselves or accept a stale total after the event.
+      if(onReview&&one('#qtd-barra',body)?.valueAsNumber!==plan.units&&safe()&&
+         !busy(sheet)&&body.contains(qty)&&usable(qty))qty.dispatchEvent(new Event('change',{bubbles:true}));
+      if(one('#cm-qtd-host #qtd-num',body)!==qty||qty.valueAsNumber!==plan.units||
+        one('#qtd-barra',body)?.valueAsNumber!==plan.units)
         return blocked('Quantidade do lote não confirmada');
       if(text('.dlg-vendedor b',body)!==row.seller)return blocked('Vendedor não confirmado');
     }
@@ -138,7 +145,9 @@ globalThis.RotomBuyDOM=(()=>{
       return blocked('Custo ou moeda não confirmados');
     if(number('.dlg-custo-num',cost)!==plan.total)return blocked('Total divergente');
     if(number('.saldo > span',cost)!==plan.balance||number('.fim > b',cost)!==plan.left)return blocked('Saldo divergente');
-    if(!safe()||busy(sheet))return blocked('Condições mudaram durante a confirmação');
+    if(!safe()||busy(sheet)||!sheet.contains(body)||!visible(body)||
+      RotomGuide.normalize(text('.dlg-ator-nome',body))!==RotomGuide.normalize(plan.name))
+      return blocked('Condições mudaram durante a confirmação');
     const confirm=controls(mon?'button#confirmar-sim':'button#cm-confirmar',sheet);
     if(!confirm||!/^comprar$/i.test(confirm.textContent.trim()))return blocked('Botão de compra não confirmado');
     return confirm;

@@ -22,6 +22,7 @@ globalThis.RotomSniperDOM=(()=>{
   const free=()=>!taken()&&one('#modal')?.classList.contains('hidden')&&!busy();
   function operation(safe){
     let owner='',manual=false,filters=null,secondary=null,individual=null,narrowed=false;
+    let review=null,stale=false;
     const valid=()=>safe()&&!manual&&!document.hidden&&!taken();
     const takeover=e=>{if(e.isTrusted)manual=true;};
     for(const event of ['pointerdown','keydown','wheel'])window.addEventListener(event,takeover,true);
@@ -154,11 +155,39 @@ globalThis.RotomSniperDOM=(()=>{
       if(!gold.classList.contains('on'))gold.click();
       return until(()=>itemCandidate(hit),3600);
     }
-    function submitItem(hit,prepared,diagnose){
-      const live=itemCandidate(hit);
-      if(!live||live.button!==prepared.button||JSON.stringify(live.row)!==JSON.stringify(prepared.row))return false;
-      const confirm=D.checkout(live,null,valid,diagnose);
-      if(!confirm||!valid()||!owned()||!one('#modal .cm-folha')?.contains(confirm))return false;
+    // Remember the exact confirmation opened by the fair. A different sheet,
+    // a manual takeover or a missing close control must never count as a skip.
+    function remember(sheet,mon){
+      const closeSelector=mon?'button#confirmar-nao':'button.cm-fechar';
+      review={sheet,mon,closeSelector,cancel:controls(closeSelector,sheet)};
+    }
+    function discard(){
+      if(!valid()||!owned())return false;
+      if(stale)return !busy();
+      if(!review)return false;
+      const {sheet,mon,cancel,closeSelector}=review;
+      review=null;
+      if(!cancel||!visible(sheet)||busy(sheet)||cancel!==controls(closeSelector,sheet)||
+        sheet!==one(mon?'#confirmar:not(.hidden)':'#modal .cm-folha')||
+        !one(mon?'button#confirmar-sim':'button#cm-confirmar',sheet)||
+        cancel.matches('#confirmar-sim,#cm-confirmar')||cancel.form&&cancel.type==='submit'||
+        !/^(?:×|✕|x|fechar|cancelar|não)$/i.test(cancel.textContent.trim()))return false;
+      cancel.click();
+      return valid()&&owned()&&!visible(sheet)&&!busy();
+    }
+    function checkout(live,prepared,diagnose,guard){
+      if(!live||live.button!==prepared.button||JSON.stringify(live.row)!==JSON.stringify(prepared.row)){
+        stale=true;
+        diagnose?.('Oferta mudou antes de abrir a confirmação');
+        return null;
+      }
+      return D.checkout(live,null,()=>valid()&&(!guard||guard()),diagnose,guard?remember:null);
+    }
+    function submitItem(hit,prepared,diagnose,guard){
+      const confirm=checkout(itemCandidate(hit),prepared,diagnose,guard);
+      if(!confirm||!valid()||!owned()||!one('#modal .cm-folha')?.contains(confirm)||
+        guard&&(!guard()||!review?.sheet.contains(confirm)))return false;
+      review=null;
       confirm.click();
       return true;
     }
@@ -217,14 +246,15 @@ globalThis.RotomSniperDOM=(()=>{
       if(!result)throw Error(card(hit)?'Compra não liberada a tempo.':'Anúncio saiu da vitrine.');
       return result;
     }
-    function submit(hit,prepared,diagnose){
+    function submit(hit,prepared,diagnose,guard){
       const live=candidate(hit);
-      if(!live||live.button!==prepared.button||JSON.stringify(live.row)!==JSON.stringify(prepared.row))return false;
-      const confirm=D.checkout(live,null,valid,diagnose);
+      const confirm=checkout(live,prepared,diagnose,guard);
       const sheet=one('#confirmar:not(.hidden)');
       if(!confirm||!sheet||!valid()||!owned()||!sheet.contains(confirm)||
+        guard&&(!guard()||review?.sheet!==sheet)||
         text('#confirmar-texto .dlg-sub b',sheet)!==live.row.seller||
         level(text('#confirmar-texto .dlg-ator-sub',sheet))!==hit.pokemon.level)return false;
+      review=null;
       confirm.click();
       return true;
     }
@@ -242,7 +272,7 @@ globalThis.RotomSniperDOM=(()=>{
         RotomGuide.normalize(latest.seller)===RotomGuide.normalize(D.account()))return null;
       return changed?{price:row.price,currency:row.currency}:candidate(hit)?'confirmed':null;
     }
-    return {valid,release,capture,verify,prepare,submit,prepareItem,submitItem,interrupted:()=>manual};
+    return {valid,release,capture,verify,prepare,submit,prepareItem,submitItem,discard,interrupted:()=>manual};
   }
   return {readTeam,free,trainer,operation,taken};
 })();

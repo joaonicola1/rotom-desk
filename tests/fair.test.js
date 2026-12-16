@@ -64,6 +64,30 @@ test('debit survives interrupted confirmation, cannot replay, never reinvests or
   assert.equal(F.finish(F.debit(once,'one',s,env),true).enabled,false);
 });
 
+test('a dismissed Metal Stone lot spends nothing, stays excluded and never resets previous debits',()=>{
+  const stones={...item,itemName:'Metal Stone',price:23999,quantity:2};
+  const hit=select(stones,39059);
+  assert.equal(hit.cost,47998);
+  const first=F.finish(F.debit(p,p.token,select(mon),env),true);
+  const held=F.debit(first,p.token,hit,env);
+  const skipped=JSON.parse(JSON.stringify(F.skip(held,'Total divergente')));
+  assert.equal(F.available(skipped,'Teste'),4000000);
+  assert.equal(skipped.token,p.token);
+  assert.equal(skipped.orders.at(-1).status,'skipped');
+  assert.equal(skipped.orders.at(-1).reason,'Total divergente');
+  assert.equal(F.eligible(skipped,stones,env),false);
+  assert.equal(F.eligible(skipped,{...stones,listingId:'13'},env),true);
+  const sent=F.finish(F.debit(skipped,p.token,{...hit,listingId:'13'},env),true);
+  assert.equal(F.available(sent,'Teste'),3952002);
+  assert.equal(F.available(sent,'Outra'),0);
+  assert.equal(F.available(held,'Teste'),0);
+  assert.equal(F.available(F.finish(held,false),'Teste'),0);
+  assert.throws(()=>F.skip(sent,'Não converter envio em recusa'));
+  assert.throws(()=>F.skip(held,''));
+  const once=F.initial('Teste',0,'item','one',now-5000);
+  assert.equal(F.skip(F.debit(once,once.token,hit,env),'Total divergente').enabled,false);
+});
+
 test('preparation excludes future competitors, never debits, and requires the same live release and price',()=>{
   const held={...mon,retainedUntil:now+20000};
   const ctx={...env,groups:M.index([held,{...held,listingId:'182',price:1}],sales(mon,2000000),null,now)};

@@ -39,6 +39,13 @@ module.exports=async({page,run,until,click,open,shot,calls,row})=>{
               '<div class="cmv-linha"><span class="cmv-quem">Outro<i>7 d</i></span><span class="cmv-qtd">7× unidades</span>'+
               '<span class="cmv-preco"><span class="cm-preco"><span class="mk-moeda">10.000</span></span></span>'+
               '<button class="cmv-comprar" data-anuncio="200">Comprar</button></div></aside>');
+            const metal=window.lotMode;
+            if(metal){
+              for(const el of list.querySelectorAll('.cmp-tit b,.cmi-nome b'))el.textContent='Metal Stone';
+              $('.cmv-qtd').textContent='2× unidades';
+              $('.cm-preco .mk-moeda').textContent='23.999';
+              $('.cmv-comprar').dataset.anuncio=metal.id;
+            }
             $('.cmv-comprar').onclick=()=>{
               window.calls.push('lot');
               const sheet=document.createElement('div');
@@ -52,8 +59,28 @@ module.exports=async({page,run,until,click,open,shot,calls,row})=>{
               $('#modal').append(sheet);
               $('#qtd-num').oninput=e=>{$('#qtd-barra').value=e.target.value;};
               $('#cm-confirmar').onclick=()=>{window.calls.push('item:'+$('#qtd-num').value);sheet.remove();};
+              if(metal){
+                sheet.querySelector('.dlg-ator-nome').textContent='Metal Stone';
+                $('#qtd-num').max=$('#qtd-barra').max='2';
+                const update=e=>{
+                  $('#qtd-barra').value=e.target.value;
+                  const cost=Number(e.target.value)*23999+(metal.drift?1:0);
+                  sheet.querySelector('.dlg-custo-num').textContent=cost.toLocaleString('pt-BR');
+                  sheet.querySelector('.fim b').textContent=(68000000-cost).toLocaleString('pt-BR');
+                };
+                update({target:$('#qtd-num')});
+                $('#qtd-num').oninput=metal.changeOnly?null:update;
+                $('#qtd-num').onchange=update;
+                if(!metal.noClose){
+                  const close=document.createElement('button');
+                  close.className='cm-fechar';close.textContent='×';
+                  close.onclick=()=>{window.calls.push('dismiss');sheet.remove();};
+                  sheet.prepend(close);
+                }
+              }
             };
           };
+          if(window.lotMode)$('.cmi-nome b').textContent='Metal Stone';
         };
       };
     });
@@ -105,13 +132,33 @@ module.exports=async({page,run,until,click,open,shot,calls,row})=>{
   await until(()=>run('ui("fr-proof").textContent.includes("Entrega confirmada")'));
   await until(()=>run('ui("fair-real").textContent.includes("3.930.000 Coins")'));
   await shot('fair-live');
+  const metal={...item,itemName:'Metal Stone',price:23999,quantity:2,listingId:'301'};
+  await page.evaluate(()=>{window.lotMode={id:'301',drift:true};});
+  await observe(metal);
+  await until(async()=>['skipped','blocked'].includes((await read())?.orders[2]?.status));
+  const declined=await read();
+  assert.equal(declined.orders[2].status,'skipped');
+  assert.equal(declined.orders[2].reason,'Total divergente');
+  assert.equal(declined.enabled,true);
+  await until(()=>run('document.querySelector("#modal").classList.contains("hidden")'));
+  assert.deepEqual(await calls(),['market','lot','item:7','market','lot','dismiss']);
+  assert.ok(await run('ui("fair-real").textContent.includes("3.930.000 Coins")'));
+  await page.reload();await open();await setup();
+  await until(()=>run('!!ui("fr-stop")'));
+  await observe(metal);
+  await page.evaluate(()=>{window.lotMode={id:'302',changeOnly:true};});
+  await observe({...metal,listingId:'302'});
+  await until(async()=>(await read())?.orders[3]?.status==='sent');
+  assert.deepEqual(await calls(),['market','lot','item:2']);
+  await until(()=>run('ui("fair-real").textContent.includes("3.882.002 Coins")'));
+  await shot('fair-continued');
   await click('#fr-stop');
   await until(async()=>(await read())?.enabled===false);
   await page.reload();await open();await setup();
   await until(()=>run('!!ui("fr-arm")'));
   await observe({...item,listingId:'201'});
   assert.deepEqual(await calls(),[]);
-  assert.equal((await read()).orders.length,2);
+  assert.equal((await read()).orders.length,4);
   // A changed total stops the new isolated test and leaves a diagnostic.
   await run('ui("fr-kind").value="item";ui("fr-kind").dispatchEvent(new Event("change"))');
   await click('#fr-ack');await click('#fr-arm');
@@ -125,7 +172,42 @@ module.exports=async({page,run,until,click,open,shot,calls,row})=>{
   await until(async()=>(await read())?.orders[0]?.status==='blocked');
   assert.equal((await read()).orders[0].reason,'Total divergente');
   assert.equal((await read()).enabled,false);
+  assert.equal((await read()).previous.length,4);
   assert.deepEqual(await calls(),['market','lot']);
+  // A missing cancel button is not evidence that the dialog was dismissed.
+  async function freshWallet(){
+    await page.reload();await open();await setup();
+    await until(()=>run('!!ui("fr-arm")'));
+    await run('ui("fr-plan").value="2";ui("fr-kind").value="all";ui("fr-kind").dispatchEvent(new Event("change"))');
+    await click('#fr-ack');await click('#fr-arm');
+    await until(()=>run('!!ui("fr-stop")'));
+  }
+  await freshWallet();
+  await page.evaluate(()=>{window.lotMode={id:'303',drift:true,noClose:true};});
+  await observe({...metal,listingId:'303'});
+  await until(async()=>(await read())?.orders[0]?.status==='blocked');
+  assert.equal((await read()).enabled,false);
+  assert.deepEqual(await calls(),['market','lot']);
+  // Lose the result just after a final click. Never classify it as unsent.
+  await freshWallet();
+  await page.evaluate(()=>{window.lotMode={id:'304'};});
+  await run(`const checkout=RotomBuyDOM.checkout;
+    RotomBuyDOM.checkout=(...args)=>{
+      const confirm=checkout(...args);
+      const click=confirm.click.bind(confirm);
+      confirm.click=()=>{click();throw Error('lost response');};
+      return confirm;
+    }`);
+  await observe({...metal,listingId:'304'});
+  await until(async()=>(await calls()).includes('item:2'));
+  await until(()=>run('ui("fair-real").textContent.includes("Ordem interrompida")'));
+  assert.equal((await read()).pending,true);
+  assert.equal((await read()).enabled,false);
+  await page.reload();await open();await setup();
+  await until(()=>run('ui("fair-real").textContent.includes("Ordem interrompida")'));
+  assert.equal(await run('!!ui("fr-arm")||!!ui("fr-stop")'),false);
+  await observe({...metal,listingId:'305'});
+  assert.deepEqual(await calls(),[]);
   await page.reload();await open();
-  console.log('Fair OK: scoped opt-in, whole lot and Pokémon, reload, no replay, independent stop.');
+  console.log('Fair OK: scope, lots, Pokémon, safe skips, reload, no replay, ambiguous results stay closed.');
 };

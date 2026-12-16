@@ -28,8 +28,10 @@ globalThis.RotomFair=(()=>{
        !Array.isArray(p.orders)||p.once&&p.orders.length)return 0;
     let balance=p.budget;
     for(const r of p.orders){
-      if(!id(r?.listingId)||!pos(r.cost)||r.cost>p.cap||r.status!=='sent'||!kinds.includes(r.kind)||
+      if(!id(r?.listingId)||!pos(r.cost)||r.cost>p.cap||!kinds.includes(r.kind)||
         r.kind==='all'||p.kind!=='all'&&p.kind!==r.kind)return 0;
+      if(r.status==='skipped'&&typeof r.reason==='string'&&r.reason.trim())continue;
+      if(r.status!=='sent')return 0;
       balance-=r.cost;
     }
     return Math.max(0,balance);
@@ -112,13 +114,22 @@ globalThis.RotomFair=(()=>{
     const row={kind,listingId,name,cost,quantity,exit,profit,pension,at:env.now,status:'pending'};
     return {...p,enabled:false,pending:true,orders:[...p.orders,row]};
   }
-  function finish(held,sent){
+  function settle(held,status,reason){
+    if(held?.enabled!==false||held.pending!==true||held.orders?.at(-1)?.status!=='pending')
+      throw Error('Não há reserva pendente.');
     const orders=held.orders.slice();
-    orders[orders.length-1]={...orders.at(-1),status:sent?'sent':'blocked'};
-    const next={...held,pending:false,orders,enabled:!!sent&&!held.once};
+    orders[orders.length-1]={...orders.at(-1),status,...(reason?{reason}:{})};
+    const next={...held,pending:false,orders,enabled:status!=='blocked'&&!held.once};
     if(!available(next,next.nick))next.enabled=false;
     return next;
   }
-  return {key,initial,available,eligible,choose,same,preview,refusal,debit,finish,presets,margin};
+  // Only a verified rejection before the final click can release a reservation.
+  // Keep the listing in the ledger so even a fresh page cannot retry it.
+  function skip(held,reason){
+    if(typeof reason!=='string'||!reason.trim())throw Error('Recusa sem motivo.');
+    return settle(held,'skipped',reason);
+  }
+  const finish=(held,sent,reason)=>settle(held,sent===true?'sent':'blocked',reason);
+  return {key,initial,available,eligible,choose,same,preview,refusal,debit,finish,skip,presets,margin};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.RotomFair;
