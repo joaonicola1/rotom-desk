@@ -6,6 +6,8 @@
 
 [Experimentar offline](#experimente-em-um-minuto) · [Instalar](docs/uso.md) · [Privacidade](docs/privacidade.md) · [Arquitetura](docs/arquitetura.md) · [Modelo de preços](docs/modelo.md) · [Testes](#testes) · [Entregas](docs/fila.md)
 
+Na **Rotom Desk 3.9 para Hubzy**, a [Feira real](docs/uso.md#feira-real-em-coins) acompanha os menores preços dos itens em uma única consulta, busca os lotes com desconto e pode abrir a vitrine até 1,5 segundo antes da liberação. O [sniper de Pokémon](docs/sniper-hubzy.md#velocidade-de-detecção) alterna anúncios recentes e mais baratos. O Guia separa os tempos de leitura, análise, envio e resultado. As autorizações existentes mantêm seus limites.
+
 Na **Rotom Desk 3.8.2 para Hubzy**, a [Feira real](docs/uso.md#feira-real-em-coins) retoma a fila assim que a janela do jogo fecha e reavalia os lotes após uma disputa com a reposição ou o PvP. Em **Triagem e esperas da sessão**, veja quantos lotes voltaram para conferência, expiraram ou ficaram fora por falta de espaço.
 
 No **Hubzy 3.8.1**, a [Feira real](docs/uso.md#feira-real-em-coins) mantém o teste de 5 milhões ativo quando consegue recusar um lote com segurança antes do envio. O histórico mostra o motivo e o anúncio fica fora das próximas buscas desse teste. Se houver dúvida sobre o envio, a Feira bloqueia novas compras.
@@ -142,9 +144,9 @@ Para testar o Radar de upgrades com equipe, ofertas e vendas simuladas, rode `no
 
 Execute `node scripts/test_ui.cjs` na edição Chrome e repita com `ROTOM_EXTENSION` apontando para o Hubzy extraído. O teste percorre os atalhos, verifica a busca, recarrega o perfil temporário e confere as telas em 320 e 1.280 px. Defina `ROTOM_SHOTS` com uma pasta existente para guardar capturas.
 
-Com `ROTOM_EXTENSION` apontando para o Hubzy 3.8 extraído, rode `node scripts/test_sniper.cjs`. O teste usa ofertas fictícias para conferir a revenda, o isolamento da Feira, a persistência dos avisos e a tentativa única de compra.
+Com `ROTOM_EXTENSION` apontando para o Hubzy 3.9 extraído, rode `node scripts/test_sniper.cjs`. O teste usa ofertas fictícias para conferir a revenda, o isolamento da Feira, a persistência dos avisos e a tentativa única de compra.
 
-Com `ROTOM_EXTENSION` apontando para a pasta extraída do Hubzy 3.8, rode `node scripts/test_farm.cjs`. O teste simula batalhas e vendas, confere a troca de treinador e verifica se uma página vazia retira uma oferta antiga do radar em Gemas. Também confere a separação entre Coleção e Depot, a confirmação de ações manuais, os planos de torneio, as chances, o mercado e a largura do Guia em 320 e 1.280 pixels.
+Com `ROTOM_EXTENSION` apontando para a pasta extraída do Hubzy 3.9, rode `node scripts/test_farm.cjs`. O teste simula batalhas e vendas, confere a troca de treinador e verifica se uma página vazia retira uma oferta antiga do radar em Gemas. Também confere a separação entre Coleção e Depot, a confirmação de ações manuais, os planos de torneio, as chances, o mercado e a largura do Guia em 320 e 1.280 pixels.
 
 Para testar o comprador, defina `ROTOM_EXTENSION` com o caminho absoluto do pacote extraído do Hubzy e rode `node scripts/test_buyer.cjs`. O script usa controles fictícios e bloqueia a rede do jogo. Com a pasta `extension/` ele verifica a ausência do comprador.
 
