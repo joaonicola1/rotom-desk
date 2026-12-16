@@ -6,6 +6,8 @@
 
 [Experimentar offline](#experimente-em-um-minuto) · [Instalar](docs/uso.md) · [Privacidade](docs/privacidade.md) · [Arquitetura](docs/arquitetura.md) · [Modelo de preços](docs/modelo.md) · [Testes](#testes) · [Entregas](docs/fila.md)
 
+No **Hubzy 3.8.1**, a [Feira real](docs/uso.md#feira-real-em-coins) mantém o teste de 5 milhões ativo quando consegue recusar um lote com segurança antes do envio. O histórico mostra o motivo e o anúncio fica fora das próximas buscas desse teste. Se houver dúvida sobre o envio, a Feira bloqueia novas compras.
+
 No **Hubzy 3.8**, o [Sniper de upgrades](docs/sniper-hubzy.md) permite ampliar os avisos até 200 milhões de Coins sem mudar o teto de compra. Ganhos acima de 40% em uma vaga recebem destaque. O [Sniper de revenda](docs/sniper-hubzy.md#sniper-de-revenda) compara vendas reais e concorrentes e estima a margem após comissão e pensão. Ele funciona só com avisos.
 
 No **Hubzy 3.7**, abra [Farm inteligente → Progresso](docs/farm-e-itens.md#progresso-do-treinador-e-do-inicial) para estimar o tempo até o nível desejado e o Ao2 do inicial. Veja o rendimento por dia, os intervalos sem leitura e os avisos de bônus de XP. O painel compara as hunts que você já testou com o mesmo Pokémon e nas mesmas condições.
