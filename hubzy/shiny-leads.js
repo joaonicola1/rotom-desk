@@ -42,26 +42,100 @@ globalThis.RotomShinyLeads=(()=>{
       offer:prices.length>=3?Math.max(1,Math.floor(quartile*.85)):null};
   }
 
+  const standardMessage=species=>'Oi! Vi seu anúncio do '+species+' shiny. Você aceita propostas pelo RMT?';
+  const visible=element=>element.getClientRects().length>0&&getComputedStyle(element).visibility==='visible';
+  const label=element=>(element.innerText||element.textContent).replace(/\s+/g,' ').trim();
+  async function waitFor(read,active){
+    for(let attempt=0;attempt<20&&active();attempt++){
+      const result=read();
+      if(result)return result;
+      await new Promise(resolve=>setTimeout(resolve,150));
+    }
+    return null;
+  }
+
+  function scope(element,match){
+    for(let depth=0;depth<6&&element;depth++,element=element.parentElement){
+      const line=label(element);
+      if(line.length>1600)break;
+      if(match(line))return element;
+    }
+    return null;
+  }
+
+  function listingDm({player,species}){
+    const expected='Conversar com '+player+' sobre este anúncio';
+    const buttons=[...document.querySelectorAll('button[title],button[aria-label]')].filter(button=>
+      visible(button)&&!button.disabled&&[button.title,button.getAttribute('aria-label')].includes(expected)&&
+      scope(button.parentElement,text=>text.includes(species)&&text.includes(player)&&/shiny|✨/i.test(text)));
+    return buttons.length===1?buttons[0]:null;
+  }
+
+  function privateChat({player,species}){
+    for(const input of document.querySelectorAll('input[placeholder],textarea[placeholder]')){
+      if(input.placeholder!=='Enviar mensagem…'||input.value||!visible(input))continue;
+      const room=scope(input.parentElement,text=>text.includes('Chat de negociação')&&text.includes(species)&&
+        text.match(/Vendedor:\s*([\p{L}\p{N}_-]+)(?=\s|$)/u)?.[1]===player);
+      if(!room)continue;
+      const buttons=[...room.querySelectorAll('button')].filter(button=>visible(button)&&label(button)==='Enviar');
+      if(buttons.length===1)return {room,input,send:buttons[0]};
+    }
+    return null;
+  }
+
   function create({db,find,dex,history,fmt,onAlert}){
     const account=RotomBuyDOM.account;
     let trainer='', watched=[], copied={}, alerts=[], root, ready=false, revision=0;
+    let automatic=false, sending=false, lastAttempt=0;
     const key=name=>'rotom:shiny-leads:v1:'+encodeURIComponent(name);
     async function sync(){
       const name=account();
       if(name===trainer&&ready)return;
       const version=++revision;
-      trainer=name;ready=false;watched=[];copied={};alerts=[];
+      trainer=name;ready=false;automatic=false;watched=[];copied={};alerts=[];
       if(name){
         const saved=(await db.get(key(name)))[key(name)];
         if(version!==revision||account()!==name)return;
+        automatic=saved?.automatic===true;
         watched=Array.isArray(saved?.watched)?saved.watched.slice(0,30):[];
         copied=Object.fromEntries(Object.entries(saved?.copied??{}).filter(([,at])=>at>Date.now()-30*day));
       }
       ready=true;
     }
 
-    const save=()=>db.set({[key(trainer)]:{watched,copied}});
-    function record(hit){
+    const save=()=>db.set({[key(trainer)]:{watched,copied,automatic}});
+    async function sendStandard(hit){
+      const nick=trainer, seller=normalize(hit.player);
+      const active=()=>automatic&&trainer===nick&&account()===nick&&
+        document.visibilityState==='visible'&&!RotomSniperDOM.taken();
+      if(sending||!active()||!hit.listing?.isConnected||copied[seller]||Date.now()-lastAttempt<60000||
+          document.activeElement?.matches('input,textarea,[contenteditable="true"]')||
+          [...document.querySelectorAll('[role="dialog"],dialog[open]')].some(visible))return;
+      sending=true;lastAttempt=Date.now();
+      try{
+        if(listingDm(hit)||privateChat(hit))return;
+        hit.listing.click();
+        const dm=await waitFor(()=>listingDm(hit),active);
+        if(!dm||!active())return;
+        dm.click();
+        const chat=await waitFor(()=>privateChat(hit),active);
+        if(!chat||!active())return;
+        // Persist the reservation before dispatch to prevent retries after an uncertain response.
+        copied[seller]=Date.now();
+        await save();
+        if(!active()||privateChat(hit)?.input!==chat.input)return;
+        const proto=chat.input instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;
+        const message=standardMessage(hit.species);
+        Object.getOwnPropertyDescriptor(proto,'value').set.call(chat.input,message);
+        chat.input.dispatchEvent(new Event('input',{bubbles:true}));
+        if(!active()||!chat.room.isConnected||!chat.send.isConnected||chat.send.disabled||chat.input.value!==message)return;
+        chat.send.click();
+      }catch{
+        // An unverifiable conversation or a storage failure leaves the message unsent.
+      }finally{sending=false;}
+    }
+
+    function record(hit,live=false){
       if(!hit||normalize(hit.player)===normalize(trainer)||!watched.includes(hit.species))return;
       const player=normalize(hit.player),now=Date.now();
       if(copied[player]>now-30*day)return;
@@ -69,10 +143,13 @@ globalThis.RotomShinyLeads=(()=>{
       if(previous&&(!hit.selling||previous.listing?.isConnected||previous.selling&&!hit.listing))return;
       alerts=[{...hit,at:now},...alerts.filter(old=>old!==previous)].slice(0,30);
       onAlert?.(hit);
+      if(live&&hit.listing&&hit.minute===new Intl.DateTimeFormat('pt-BR',{
+        timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
+      }).format(now))void sendStandard(hit);
     }
 
     const controls='button,[role="button"],a';
-    function observeListings(node){
+    function observeListings(node,live=false){
       const buttons=node.matches(controls)?[node]:node.querySelectorAll(controls);
       const counts={links:0,watched:0,authors:0};
       for(const listing of buttons){
@@ -95,7 +172,7 @@ globalThis.RotomShinyLeads=(()=>{
             listingAuthor(line)||listingAuthor(row.textContent.replace(/\s+/g,' ').trim());
           if(!player)continue;
           counts.authors++;
-          record({player,species,selling:true,listing});
+          record({player,species,selling:true,listing,minute:line.match(/\b\d{2}:\d{2}/)?.[0]},live);
           break;
         }
       }
@@ -105,7 +182,7 @@ globalThis.RotomShinyLeads=(()=>{
     const response='button[title^="Responder a @"],button[aria-label^="Responder a @"]';
     function observe(node){
       if(!ready||!trainer||account()!==trainer||!watched.length||node.nodeType!==1)return;
-      observeListings(node);
+      observeListings(node,true);
       const selector='h1,h2,h3,h4,h5,h6,[role="heading"]';
       const headings=node.matches(selector)?[node]:[...node.querySelectorAll(selector)];
       for(const heading of headings)record(parse(heading.textContent,find));
@@ -148,11 +225,22 @@ globalThis.RotomShinyLeads=(()=>{
       root.innerHTML='<p>Alertas de capturas públicas e anúncios explícitos de venda nas espécies escolhidas. Revise e copie a proposta para enviar manualmente.</p>'+
         '<label>Espécies de interesse <input id="sh-watch" list="sh-dex" placeholder="Ex. Charmander, Dratini"></label>'+
         '<datalist id="sh-dex"></datalist><button id="sh-save">Salvar espécies</button> '+
+        '<label><input type="checkbox" id="sh-auto"> Enviar DM padrão para novos anúncios da lista</label>'+
+        '<small>Oi! Vi seu anúncio do [Pokémon] shiny. Você aceita propostas pelo RMT?</small>'+
         '<button id="sh-refresh">Atualizar capturas</button><p id="sh-status" role="status"></p>'+
         '<div id="sh-list"></div>';
       const get=id=>container.querySelector('#sh-'+id);
       const watch=get('watch'),status=get('status'),list=get('list');
       watch.value=watched.join(', ');
+      const auto=get('auto');
+      auto.checked=automatic;
+      auto.onchange=async()=>{
+        if(!trainer||account()!==trainer)return;
+        if(auto.checked)observeListings(document.body);
+        automatic=auto.checked;
+        try{await save();status.textContent=automatic?'Envio automático habilitado.':'Envio automático desativado.';}
+        catch{automatic=false;auto.checked=false;status.textContent='Não foi possível salvar o envio automático.';}
+      };
       for(const species of dex){
         const option=document.createElement('option');
         option.value=species.name;
@@ -243,6 +331,6 @@ globalThis.RotomShinyLeads=(()=>{
     }
     return {mount};
   }
-  return {create,parse,saleIntent,linkedSale,listingAuthor,comparable};
+  return {create,parse,saleIntent,linkedSale,listingAuthor,comparable,standardMessage};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.RotomShinyLeads;

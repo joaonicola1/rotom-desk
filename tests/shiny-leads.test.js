@@ -47,3 +47,8 @@ test('recognizes the seller when chat widgets join timestamp and nickname',()=>{
   assert.equal(listingAuthor('18:49 [ FON ] PedroMTR [3069] estou anunciando 1x de ✨ Whiscash'),'PedroMTR');
   assert.equal(listingAuthor('Alguém conhece PedroMTR?'),null);
 });
+
+test('standard DM asks about the linked shiny without making a price offer',()=>{
+  const {standardMessage}=require('../hubzy/shiny-leads');
+  assert.equal(standardMessage('Ivysaur'),'Oi! Vi seu anúncio do Ivysaur shiny. Você aceita propostas pelo RMT?');
+});
