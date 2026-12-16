@@ -88,6 +88,55 @@ test('a dismissed Metal Stone lot spends nothing, stays excluded and never reset
   assert.equal(F.skip(F.debit(once,once.token,hit,env),'Total divergente').enabled,false);
 });
 
+function submitted(grant=p,hit=select({...item,price:50000,quantity:1})){
+  const next=F.finish(F.debit(grant,grant.token,hit,env),true);
+  next.orders.at(-1).sentAt=now+1;
+  return next;
+}
+test('a release draw frees only the matching reservation, never its potential gain or another order',()=>{
+  const first=submitted(),row=first.orders[0],both=submitted(first,select(mon));
+  assert.deepEqual(F.totals(both,p.nick),{balance:3950000,confirmed:0,reserved:1050000,released:0});
+  const paid=F.resolve(both,p.nick,p.token,both.orders[1],'delivered','draw',now+3000);
+  assert.equal(F.available(paid,p.nick),3950000);
+  const lost=JSON.parse(JSON.stringify(F.resolve(paid,p.nick,p.token,row,'lost','draw',now+4000)));
+  assert.deepEqual(F.totals(lost,p.nick),{balance:4000000,confirmed:1000000,reserved:0,released:50000});
+  assert.equal(F.eligible(lost,item,env),false);
+  for(const resolved of lost.orders)for(const value of ['lost','delivered'])
+    assert.equal(F.resolve(lost,p.nick,p.token,resolved,value,'review',now+100000),null);
+  assert.equal(F.available({...lost,orders:[...lost.orders,row]},p.nick),0);
+  const broken={...lost,orders:[{...lost.orders[0],source:'toast'}]};
+  assert.equal(F.available(broken,p.nick),0);
+});
+test('stale, ambiguous, cross-account and inconsistent results cannot return spending capacity',()=>{
+  const s=submitted(),row=s.orders[0];
+  for(const patch of [{listingId:'42'},{at:now-1},{sentAt:now},{name:'Rock Stone'},{quantity:2},{cost:1},{kind:'pokemon'}])
+    assert.equal(F.resolve(s,p.nick,p.token,{...row,...patch},'lost','draw',now+3000),null);
+  for(const state of [{...s,pending:true},{...s,nick:'Outra'},{...s,token:'other'},{...s,currency:'Gemas'},
+      {...s,orders:[row,row]},...['pending','blocked','skipped'].map(status=>({...s,orders:[{...row,status}]}))])
+    assert.equal(F.resolve(state,p.nick,p.token,row,'lost','draw',now+3000),null);
+  for(const [outcome,source,ts] of [['lost','draw',now],['lost','draw',now+13000],['lost','review',now+100],
+      ['lost','expired',now+3000],['unknown','draw',now+3000],['win','draw',now+3000]])
+    assert.equal(F.resolve(s,p.nick,p.token,row,outcome,source,ts),null);
+  assert.equal(F.available(s,p.nick),4950000);
+  const reviewed=F.resolve(s,p.nick,p.token,row,'lost','review',now+86400000);
+  assert.equal(F.available(reviewed,p.nick),5000000);
+  assert.equal(F.eligible(reviewed,item,env),false);
+  const legacy={...s,orders:[{...row,sentAt:undefined}]};
+  assert.equal(F.available(legacy,p.nick),4950000);
+  assert.equal(F.resolve(legacy,p.nick,p.token,row,'lost','review',now+86400000),null);
+});
+test('late draw never reactivates a stopped, single-use or exhausted grant',()=>{
+  let all=p;
+  for(let i=0;i<5;i++)all=submitted(all,{...select(mon),listingId:String(80+i)});
+  for(const s of [all,{...submitted(),enabled:false},submitted(F.initial(p.nick,0,'item','single',now-1500))]){
+    const row=s.orders.at(-1);
+    assert.equal(F.resolve(s,p.nick,s.token,row,'lost','review',now+100000),null);
+    const result=F.resolve(s,p.nick,s.token,row,'lost','draw',now+5000);
+    assert.equal(result.enabled,false);
+    assert.equal(F.available(result,p.nick),0);
+  }
+});
+
 test('preparation excludes future competitors, never debits, and requires the same live release and price',()=>{
   const held={...mon,retainedUntil:now+20000};
   const ctx={...env,groups:M.index([held,{...held,listingId:'182',price:1}],sales(mon,2000000),null,now)};

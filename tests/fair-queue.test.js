@@ -19,7 +19,8 @@ async function setup(){
     RotomFair:F,RotomBook:M,RotomMoves:{},Date:{now:s.now},performance:{now:s.now},
     setTimeout(fn,ms){timers.set(++seq,{at:now+ms,fn});return seq;},
     clearTimeout(id){timers.delete(id);},setInterval(){},
-    document:{hidden:false,querySelector:()=>s.free?null:{classList:{contains:()=>s.free}}},
+    document:{hidden:false,getElementById:id=>id==='desafio-humano'&&s.challenge,
+      querySelector:()=>s.free?null:{classList:{contains:()=>s.free}}},
     MutationObserver:class{constructor(fn){watch=fn;} observe(){} disconnect(){watch=null;}},
     chrome:{storage:{onChanged:{addListener(){}}}},window:{addEventListener(){}},
     navigator:{onLine:true,locks:{request:(_,fn)=>fn()}},
@@ -72,6 +73,19 @@ async function setup(){
   await flush();
   return s;
 }
+
+test('a human verification prompt clears the queue and only a fresh observation can restart it',async()=>{
+  const s=await setup();
+  s.free=false;
+  await s.see(item(1));
+  s.challenge=true;s.close();await s.advance(500);
+  await s.see(item(2));
+  s.challenge=false;await s.advance(500);
+  assert.deepEqual(s.opened,[]);
+  assert.equal(F.available(s.wallet(),'Teste'),5000000);
+  await s.see(item(3,'Water Stone'));
+  assert.deepEqual(s.sent,['3']);
+});
 
 test('temporary lock denial does not consume the offer or debit, then retries once with fresh prices',async()=>{
   const s=await setup();

@@ -21,20 +21,51 @@ globalThis.RotomFair=(()=>{
     return {v:1,nick,token,started:now,enabled:true,kind,currency:'Coins',margin,
       ...presets[index],orders:[],pending:false};
   }
-  function available(p,nick){
-    if(!nick||p?.v!==1||p.nick!==nick||p.currency!=='Coins'||p.enabled!==true||p.pending!==false||
+  // Old sent rows have no outcome. They remain reserved until there is
+  // positive evidence for this order. Never infer a loss from its age.
+  const drawWindow=12000;
+  function outcomeValid(r){
+    if(!['lost','delivered'].includes(r.outcome)||!pos(r.sentAt)||r.sentAt<r.at||
+       !pos(r.resolvedAt)||r.resolvedAt<r.sentAt)return false;
+    return r.source==='draw'&&r.resolvedAt-r.sentAt<=drawWindow||
+      r.source==='review'&&r.resolvedAt-r.sentAt>drawWindow;
+  }
+  function totals(p,nick){
+    if(!nick||p?.v!==1||p.nick!==nick||p.currency!=='Coins'||typeof p.enabled!=='boolean'||p.pending!==false||
        typeof p.token!=='string'||!p.token||!pos(p.started)||!kinds.includes(p.kind)||p.margin!==margin||
        !presets.some(v=>p.budget===v.budget&&p.cap===v.cap&&p.once===v.once)||
-       !Array.isArray(p.orders)||p.once&&p.orders.length)return 0;
-    let balance=p.budget;
+       !Array.isArray(p.orders)||p.once&&p.orders.length>1)return null;
+    const ids=new Set();
+    let reserved=0,confirmed=0,released=0;
     for(const r of p.orders){
       if(!id(r?.listingId)||!pos(r.cost)||r.cost>p.cap||!kinds.includes(r.kind)||
-        r.kind==='all'||p.kind!=='all'&&p.kind!==r.kind)return 0;
+        r.kind==='all'||p.kind!=='all'&&p.kind!==r.kind||ids.has(r.listingId))return null;
+      ids.add(r.listingId);
       if(r.status==='skipped'&&typeof r.reason==='string'&&r.reason.trim())continue;
-      if(r.status!=='sent')return 0;
-      balance-=r.cost;
+      if(r.status!=='sent')return null;
+      if(r.outcome===undefined)reserved+=r.cost;
+      else if(!outcomeValid(r))return null;
+      else if(r.outcome==='lost')released+=r.cost;
+      else confirmed+=r.cost;
     }
-    return Math.max(0,balance);
+    const balance=p.budget-confirmed-reserved;
+    return balance>=0?{balance,reserved,confirmed,released}:null;
+  }
+  function available(p,nick){
+    if(!p?.enabled||p.once&&p.orders?.length)return 0;
+    return totals(p,nick)?.balance??0;
+  }
+  // Re-read under the trainer lock. A late draw can settle an earlier
+  // order, but cannot re-arm anything or remove a listing from the ledger.
+  function resolve(p,nick,token,expected,outcome,source,now){
+    if(!totals(p,nick)||p.token!==token||!id(expected?.listingId))return null;
+    const row=p.orders.find(r=>r.listingId===expected.listingId);
+    if(row?.status!=='sent'||row.outcome!==undefined||!pos(row.at)||row.at<p.started||
+       !pos(row.quantity)||!row.name||!['kind','name','quantity','cost','at','sentAt'].every(k=>row[k]===expected[k]))return null;
+    if(source==='review'&&(p.once||!p.enabled))return null;
+    const resolved={...row,outcome,source,resolvedAt:now};
+    if(!outcomeValid(resolved))return null;
+    return {...p,orders:p.orders.map(r=>r===row?resolved:r)};
   }
   function eligible(p,r,{nick,now,balance,level}){
     const remaining=available(p,nick);
@@ -131,13 +162,13 @@ globalThis.RotomFair=(()=>{
     if(!available(next,next.nick))next.enabled=false;
     return next;
   }
-  // Only a verified rejection before the final click can release a reservation.
+  // A pre-submit dismissal has no draw to reconcile.
   // Keep the listing in the ledger so even a fresh page cannot retry it.
   function skip(held,reason){
     if(typeof reason!=='string'||!reason.trim())throw Error('Recusa sem motivo.');
     return settle(held,'skipped',reason);
   }
   const finish=(held,sent,reason)=>settle(held,sent===true?'sent':'blocked',reason);
-  return {key,initial,available,eligible,score,choose,same,preview,refusal,debit,finish,skip,presets,margin,age};
+  return {key,initial,available,totals,resolve,drawWindow,eligible,score,choose,same,preview,refusal,debit,finish,skip,presets,margin,age};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.RotomFair;

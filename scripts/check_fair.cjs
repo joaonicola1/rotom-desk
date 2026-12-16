@@ -5,6 +5,28 @@ const assert=require('node:assert/strict');
 module.exports=async({page,run,until,click,open,shot,calls,row})=>{
   const key='rotom:fair:coins:v1:Teste';
   const read=()=>run('chrome.storage.local.get("'+key+'").then(d=>d["'+key+'"])');
+  async function draw(id){
+    await page.evaluate(id=>{
+      document.getElementById('smk')?.remove();
+      document.body.insertAdjacentHTML('beforeend','<div class="smk" id="smk"><section class="smk-janela pedindo" data-id="'+id+'">'+
+        '<b class="smk-merc-nome">Metal Stone</b><span class="smk-merc-preco"><span class="cm-preco"><span class="mk-moeda">23.999</span></span></span>'+
+        '<span class="smk-merc-pedido">Seu pedido: 2 de 2</span><span class="smk-quem-n"><b>3</b> jogadores na disputa</span>'+
+        '<div class="smk-nicks"><span class="smk-nick eu" data-nick="teste"><span class="smk-nick-txt">Teste</span>'+
+        '<span class="smk-nick-qtd"></span></span></div><div class="smk-res" role="status"></div></section></div>');
+    },id);
+  }
+  async function result(won){
+    await page.evaluate(won=>{
+      const el=document.querySelector('#smk section'),box=el.querySelector('.smk-res');
+      el.className='smk-janela acabou';
+      box.className='smk-res '+(won?'ganhou':'perdeu');
+      if(won){
+        el.querySelector('.eu').classList.add('levou');
+        el.querySelector('.smk-nick-qtd').textContent='×2';
+        box.innerHTML='<span><b>Você levou!</b> Já está com você: Metal Stone ×2</span>';
+      }else box.innerHTML='<span>Não foi desta vez: outro jogador levou no sorteio. <small>Você não pagou nada.</small></span>';
+    },won);
+  }
   const mon={...row,price:1000000,pokemon:{...row.pokemon,speciesId:149,extrasKnown:true,attributesComplete:true}};
   const item={kind:'item',currency:'Coins',itemName:'Leaf Stone',itemId:49,listingId:'200',price:10000,
     observedState:'aberto',quantityKnown:true,quantity:7};
@@ -169,13 +191,62 @@ module.exports=async({page,run,until,click,open,shot,calls,row})=>{
   assert.deepEqual(await calls(),['market','lot','item:2']);
   await until(()=>run('ui("fair-real").textContent.includes("3.882.002 Coins")'));
   await shot('fair-continued');
+  await draw('303');await result(false);
+  await page.evaluate(()=>document.body.insertAdjacentHTML('beforeend',
+    '<aside class="toast" data-anuncio="302">Sorteio · Vencedor: Alguem</aside>'));
+  await page.waitForTimeout(330);
+  assert.equal((await read()).orders[3].outcome,undefined);
+  await draw('302');
+  await until(()=>run('ui("fr-proof").textContent.includes("3 participantes")'));
+  await page.evaluate(()=>document.querySelector('#smk .mk-moeda').textContent='24.000');
+  await result(false);
+  await page.waitForTimeout(330);
+  assert.equal((await read()).orders[3].outcome,undefined);
+  await page.evaluate(()=>document.querySelector('#smk .mk-moeda').textContent='23.999');
+  await until(async()=>(await read()).orders[3].outcome==='lost');
+  await until(()=>run('ui("fair-real").textContent.includes("Restam 3.930.000 Coins")'));
+  await observe({...metal,listingId:'302'});
+  assert.deepEqual(await calls(),['market','lot','item:2']);
+  await page.reload();await open();await setup();
+  await until(()=>run('ui("fair-real").textContent.includes("Restam 3.930.000 Coins")'));
+  await observe({...metal,listingId:'302'});
+  assert.deepEqual(await calls(),[]);
+  await page.evaluate(()=>{window.lotMode={id:'304',changeOnly:true};});
+  await observe({...metal,listingId:'304'});
+  await until(async()=>(await read())?.orders[4]?.status==='sent');
+  await draw('304');await result(true);
+  await until(async()=>(await read()).orders[4].outcome==='delivered');
+  await until(()=>run('ui("fair-real").textContent.includes("Entregas confirmadas · 47.998 Coins")'));
+  assert.ok(await run('ui("fair-real").textContent.includes("Restam 3.882.002 Coins")'));
+  await shot('fair-results');
+  // A pre-update order remains reserved across reloads. A script cannot
+  // declare a loss. Only the review controls can settle the old order.
+  const review='.fr-review[data-order="101"]';
+  await until(()=>run(`!!ui("fair-real").querySelector('${review}')`),14500);
+  await click(review+' summary');
+  await run(`{
+    const el=ui('fair-real').querySelector('${review}'),input=el.querySelector('[value=lost]');
+    input.checked=true;input.dispatchEvent(new Event('change',{bubbles:true}));el.querySelector('button').click();
+    input.checked=false;
+  }`);
+  assert.equal((await read()).orders[0].outcome,undefined);
+  await click(review+' input[value=lost]');
+  await until(()=>run('ui("fair-real").textContent.includes("Libera 1.000.000 Coins")'));
+  await shot('fair-review');
+  await click(review+' button');
+  await until(async()=>(await read()).orders[0].source==='review');
+  assert.equal((await read()).orders[0].outcome,'lost');
+  await until(()=>run('ui("fair-real").textContent.includes("Restam 4.882.002 Coins")'));
+  assert.deepEqual(await calls(),['market','lot','item:2']);
   await click('#fr-stop');
   await until(async()=>(await read())?.enabled===false);
   await page.reload();await open();await setup();
   await until(()=>run('!!ui("fr-arm")'));
   await observe({...item,listingId:'201'});
   assert.deepEqual(await calls(),[]);
-  assert.equal((await read()).orders.length,4);
+  assert.equal((await read()).orders.length,5);
+  assert.equal((await read()).orders[3].outcome,'lost');
+  assert.equal((await read()).orders[4].outcome,'delivered');
   // A changed total stops the new isolated test and leaves a diagnostic.
   await run('ui("fr-kind").value="item";ui("fr-kind").dispatchEvent(new Event("change"))');
   await click('#fr-ack');await click('#fr-arm');
@@ -189,7 +260,7 @@ module.exports=async({page,run,until,click,open,shot,calls,row})=>{
   await until(async()=>(await read())?.orders[0]?.status==='blocked');
   assert.equal((await read()).orders[0].reason,'Total divergente');
   assert.equal((await read()).enabled,false);
-  assert.equal((await read()).previous.length,4);
+  assert.equal((await read()).previous.length,5);
   assert.deepEqual(await calls(),['market','lot']);
   // A missing cancel button is not evidence that the dialog was dismissed.
   async function freshWallet(){

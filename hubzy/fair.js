@@ -68,6 +68,7 @@ globalThis.RotomFairPanel=(()=>{
     const status=()=>{
       const s=collector.status();
       if(!navigator.locks)return 'Sem bloqueio exclusivo para comprar.';
+      if(document.getElementById('desafio-humano'))return 'Feira em pausa. O jogo pediu uma verificação humana.';
       if(offline||D.taken()||!navigator.onLine)return 'Aguardando conexão com o jogo.';
       if(paused())return 'Radar de mercado pausado.';
       if(!s.enabled||!s.history?.enabled)return 'Ative a coleta e o histórico da Feira.';
@@ -76,13 +77,39 @@ globalThis.RotomFairPanel=(()=>{
       return '';
     };
     function summary(){
-      if(active())return 'Ligada · restam '+coins(F.available(state,nick));
+      if(active())return document.getElementById('desafio-humano')?'Pausada · verificação humana':
+        'Ligada · restam '+coins(F.available(state,nick));
       if(nick!==account()||!state?.orders?.length)return 'Desligada · compras em Coins';
       if(state.pending)return 'Envio incerto · confira o histórico do RMT';
       if(state.orders.at(-1).status==='blocked')return 'Desligada · confirmação bloqueada';
       return 'Teste encerrado · confira os pedidos';
     }
     const update=()=>{badge();view?.refresh();};
+    async function reconcile(n,token,row,outcome,source,at){
+      const valid=()=>!closed&&!stopping&&!loading&&nick===n&&account()===n&&!D.taken()&&state?.token===token;
+      if(!valid()||!navigator.locks)return;
+      try{
+        await locked(n,async()=>{
+          const key=F.key(n),proofKey=RotomProof.key(n);
+          const snapshot=await db.get([key,proofKey]);
+          if(!valid())return;
+          const next=F.resolve(snapshot[key],n,token,row,outcome,source,at);
+          if(!next)return;
+          const attempts=(snapshot[proofKey]?.attempts||[]).filter(a=>a.mode==='Feira'&&a.listingId===row.listingId);
+          if(attempts.some(a=>outcome==='lost'?a.delivered||a.result==='win':a.result==='loss')){
+            notice='Resultado conflitante. A reserva foi mantida. Confira o histórico do RMT.';update();return;
+          }
+          await write(next);
+          if(valid()){
+            state=next;
+            notice=row.name+' · '+(outcome==='lost'?'sem cobrança.':'entrega confirmada.');
+            update();
+          }
+        });
+      }catch{
+        if(valid()){notice='Falha ao conferir o resultado. Consulte o histórico do RMT.';update();}
+      }
+    }
     function reset(){
       owner={};lastAnalysis=null;clear();tried.clear();for(const k in stats)stats[k]=0;prepMs=last=checked=0;notice='';attempting='';error=false;
     }
@@ -261,10 +288,11 @@ globalThis.RotomFairPanel=(()=>{
               if(g===epoch)state=held;
               // A partial write, navigation or interruption leaves this grant
               // disabled. Only one synchronous checkout can use this debit.
-              let sent=false,skipped=false,reason='Sessão ou autorização mudou';
+              let sent=false,skipped=false,reason='Sessão ou autorização mudou',draw;
               const diagnose=stage=>{reason=stage;};
               if(op.valid()&&valid()){
                 reason='Anúncio ou ficha não reconfirmados';
+                draw=proof?.beginDraw?.(h,n);
                 sent=item?op.submitItem(h,prepared,diagnose,valid):op.submit(h,prepared,diagnose,valid);
                 // An exception (including one during the click) leaves the
                 // persisted pending reservation untouched, never refundable.
@@ -281,7 +309,8 @@ globalThis.RotomFairPanel=(()=>{
                   'Lote ignorado sem envio. '+(next.enabled?'Buscando outras ofertas.':'Tentativa encerrada.'):
                   'Confirmação bloqueada. Teste interrompido.';
               }
-              if(sent===true)proof?.sent('Feira',h,n,prepared.individual,sentAt);
+              if(sent===true)proof?.sent('Feira',h,n,prepared.individual,sentAt,draw,
+                (outcome,at)=>void reconcile(n,grant.token,next.orders.at(-1),outcome,'draw',at));
             });
           }catch{
             if(g===epoch)notice='Conferência interrompida. Confira o estado dos pedidos no jogo.';
@@ -319,15 +348,24 @@ globalThis.RotomFairPanel=(()=>{
       const live=()=>root.isConnected&&n&&account()===n&&n===nick;
       const $=id=>root.querySelector('#fr-'+id);
       const small=s=>`<small>${esc(s)}</small>`;
-      const entry=r=>{
-        const status={sent:'Enviado, confira a entrega',skipped:'Ignorado sem envio',blocked:'Confirmação bloqueada'}[r.status];
+      const reviewable=r=>r.status==='sent'&&!r.outcome&&r.sentAt&&Date.now()-r.sentAt>F.drawWindow;
+      const entry=(r,review=false)=>{
+        const status={lost:'Sem cobrança · sorteio perdido',delivered:'Entrega confirmada'}[r.outcome]||
+          {sent:'Enviado · valor reservado',skipped:'Ignorado sem envio',blocked:'Confirmação bloqueada'}[r.status];
         return `<article><b>${esc(r.name)} × ${esc(String(r.quantity))} · ${esc(coins(r.cost))}</b>
           ${small(time(r.at)+' · #'+r.listingId+' · '+(status||'Interrompido, confira no jogo'))}
+          ${r.resolvedAt?small((r.source==='review'?'Revisão manual':'Resultado do RMT')+' · '+time(r.resolvedAt)):''}
           ${r.detectedAt?small('Detectado '+time(r.detectedAt)+' · análise '+r.analysisMs+' ms'+
             (r.releaseAt?' · abertura '+(r.openedAt-r.releaseAt)+' ms da liberação':'')):''}
           ${r.sentAt?small('Envio '+(r.sentAt-(r.releaseAt||r.detectedAt))+' ms após '+(r.releaseAt?'a liberação prevista':'a detecção')):''}
           ${r.reason?small(r.reason):''}
-          ${r.status==='sent'?small('Alvo por unidade · '+coins(r.exit)+' · ganho estimado '+coins(r.profit)):''}</article>`;
+          ${r.status==='sent'&&r.outcome!=='lost'?small('Alvo por unidade · '+coins(r.exit)+' · ganho estimado '+coins(r.profit)):''}
+          ${review&&reviewable(r)?`<details class="fr-review" data-order="${esc(r.listingId)}">
+            <summary>Revisar pedido</summary>
+            ${small('Confira o resultado no RMT. A falta de recibo não prova derrota. Em caso de dúvida, mantenha a reserva.')}
+            <label><input type="radio" name="review-${esc(r.listingId)}" value="delivered">Recebi o lote inteiro</label>
+            <label><input type="radio" name="review-${esc(r.listingId)}" value="lost">Perdi e não paguei</label>
+            <small role="status"></small><button disabled>Confirmar revisão</button></details>`:''}</article>`;
       };
       const style=`<style>
         #fair-real{color:#fff2de;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
@@ -341,6 +379,9 @@ globalThis.RotomFairPanel=(()=>{
         #fair-real #fr-stop{background:#ab3038;color:#fff}
         #fair-real #fr-check{display:flex;gap:8px;align-items:center;font-size:13px}
         #fair-real #fr-ack{flex:none;width:17px;height:17px}
+        #fair-real .fr-review label{display:flex;align-items:center;gap:7px;font-size:13px;margin:7px 0}
+        #fair-real .fr-review input{width:16px;height:16px;flex:none}
+        #fair-real .fr-review button{width:100%}
       </style>`;
       let lastState='';
       function refresh(){
@@ -348,7 +389,8 @@ globalThis.RotomFairPanel=(()=>{
         if(root.closest('.hidden')||document.hidden)return;
         if(!live()){root.textContent='Conta alterada. Reabra a Feira real.';return;}
         const p=state,on=!!p?.enabled;
-        const signature=JSON.stringify([p,loading,stopping,error]);
+        const totals=F.totals(p,n),review=on&&!p.once&&!!totals;
+        const signature=JSON.stringify([p,loading,stopping,error,review&&p.orders.filter(reviewable).length]);
         if(lastState!==signature){
           lastState=signature;
           root.innerHTML=style+`<header><b>${on?"Compras ativas":"Feira real · Coins"}</b><button id="fr-sim">Simulação</button></header>
@@ -358,7 +400,8 @@ globalThis.RotomFairPanel=(()=>{
           if(on){
             root.insertAdjacentHTML('beforeend',`<article class="fr-live"><strong>Restam ${coins(F.available(p,n))}</strong>
               <progress max="${p.budget}" value="${p.budget-F.available(p,n)}" aria-label="Limite utilizado"></progress>
-              ${small('Limite utilizado · '+coins(p.budget-F.available(p,n))+' de '+coins(p.budget))}
+              ${totals?small('Entregas confirmadas · '+coins(totals.confirmed))+small('Aguardando resultado · '+coins(totals.reserved))+
+                (totals.released?small('Sem cobrança · '+coins(totals.released)):''):small('Confira o histórico do RMT.')}
               ${small(scope(p))}${small(labels[p.kind]+' · sem reinvestir')}
               ${p.once?'':small('Lotes recusados antes do envio ficam fora das próximas buscas e não consomem o limite.')}
               <div id="fr-live"></div><button class="fr-action" id="fr-stop">Desligar Feira real</button>
@@ -367,8 +410,26 @@ globalThis.RotomFairPanel=(()=>{
           }
           root.insertAdjacentHTML('beforeend',small('Margem estimada mínima de 15% após a comissão e um dia de pensão para Pokémon. Revenda manual. Pode haver prejuízo.')+
             small('O saldo do jogo não fica reservado. A autorização continua após recarregar até parar ou atingir o limite. Sem Gemas.')+
-            (p?.orders?.length?`<h3>Histórico do teste</h3>${p.orders.slice().reverse().map(entry).join('')}`:'')+
-            (p?.previous?.length?`<details><summary>Teste anterior · até 20 registros</summary>${p.previous.slice().reverse().map(entry).join('')}</details>`:''));
+            (p?.orders?.length?`<h3>Histórico do teste</h3>${p.orders.slice().reverse().map(r=>entry(r,review)).join('')}`:'')+
+            (p?.previous?.length?`<details><summary>Teste anterior · até 20 registros</summary>${p.previous.slice().reverse().map(r=>entry(r)).join('')}</details>`:''));
+          for(const el of root.querySelectorAll('.fr-review')){
+            const row=p.orders.find(r=>r.listingId===el.dataset.order);
+            const button=el.querySelector('button'),info=el.querySelector('[role=status]');
+            let choice='';
+            el.onchange=e=>{
+              choice=e.isTrusted?e.target.value:'';
+              button.disabled=!choice;
+              info.textContent=choice==='lost'?'Libera '+coins(row.cost)+' para novas compras automáticas.':
+                choice==='delivered'?'Confirma o gasto de '+coins(row.cost)+' sem alterar o limite disponível.':'';
+            };
+            button.onclick=e=>{
+              const selected=el.querySelector('input:checked');
+              if(!e.isTrusted||!live()||!el.isConnected||!el.open||!choice||choice!==selected?.value||button.disabled)return;
+              const outcome=choice;
+              choice='';selected.checked=false;button.disabled=true;info.textContent='';
+              void reconcile(n,p.token,row,outcome,'review',Date.now());
+            };
+          }
           root.insertAdjacentHTML('beforeend','<details><summary>Sorteios e entregas · Feira</summary><div id="fr-proof"></div></details>');
           proof?.mount($('proof'),n,'Feira');
           if(!on&&!error&&!p?.pending){
@@ -418,7 +479,15 @@ globalThis.RotomFairPanel=(()=>{
     }
     chrome.storage.onChanged.addListener((changes,area)=>{
       if(area!=='local'||!nick||working||stopping||loading)return;
-      if(changes[F.key(nick)])void sync();
+      const change=changes[F.key(nick)];
+      if(!change)return;
+      const next=change.newValue;
+      // Settling a sent order shouldn't discard the watch queue or telemetry.
+      if(state&&next?.token===state.token&&next.enabled===state.enabled&&!next.pending&&
+         next.orders?.length===state.orders.length&&F.totals(next,nick)){
+        state=next;update();return;
+      }
+      void sync();
     });
     window.addEventListener('pagehide',()=>{closed=true;clear();epoch++;});
     window.addEventListener('pageshow',()=>{if(closed){closed=false;void sync();}});

@@ -7,6 +7,53 @@ globalThis.RotomProofDOM=(()=>{
   const text=el=>el?.innerText?.replace(/\s+/g,' ').trim()||'';
   const trainer=()=>RotomSniperDOM.taken()?'':D.account();
   const linked=new WeakMap();
+  // The game's release lottery has its own window, separate from the
+  // market modal. Bind a new window to a single checkout before clicking.
+  function beginDraw(h,owner){
+    if(!P.id(h.listingId)||h.currency!=='Coins'||owner!==trainer()||!owner)return null;
+    const selector='body > #smk.smk > section.smk-janela[data-id="'+h.listingId+'"]';
+    if(document.querySelector(selector))return null;
+    const amount=RotomBuyCore.amount;
+    let windowSeen=null,ambiguous=false;
+    return ()=>{
+      if(ambiguous||owner!==trainer()||document.hidden)return null;
+      const windows=document.querySelectorAll(selector);
+      if(windows.length>1||windowSeen&&windows[0]!==windowSeen){ambiguous=true;return null;}
+      const el=windows[0];
+      if(!visible(el))return null;
+      windowSeen=el;
+      const me=D.one('.smk-nicks > .smk-nick.eu',el);
+      const price=D.one('.smk-merc-preco > .cm-preco',el);
+      const result=D.one(':scope > .smk-res[role="status"]',el);
+      const lot=D.one('.smk-merc-pedido',el);
+      const level=D.one('.smk-merc-sub',el);
+      if(!me||me.dataset.nick!==owner.toLowerCase()||D.text('.smk-nick-txt',me).toLowerCase()!==me.dataset.nick||
+         !visible(price)||price.matches('.orb')||!D.one('.mk-moeda',price)||price.querySelector('.orb,.gema')||
+         amount(price.textContent)!==h.price||h.price*h.quantity!==h.cost||
+         D.text('.smk-merc-nome',el)!==h.name||!result)return null;
+      if(h.kind==='pokemon'){
+        if(lot||h.quantity!==1||amount(text(level).match(/^Nv\.?\s*([\d.]+)$/)?.[1])!==h.pokemon.level)return null;
+      }else{
+        if(level||h.kind!=='item')return null;
+        if(h.quantity>1){
+          const q=text(lot).match(/^Seu pedido:\s*([\d.]+) de ([\d.]+)$/);
+          if(!q||amount(q[1])!==h.quantity||amount(q[2])!==h.quantity)return null;
+        }else if(lot)return null;
+      }
+      const facts={entered:true},count=amount(D.text('.smk-quem-n b',el));
+      if(count)facts.participants=count;
+      if(!visible(result)||!el.classList.contains('acabou')||el.matches('.sorteando,.pedindo')||
+         result.matches('.erro,.info,.ganhou.perdeu'))return facts;
+      const won=me.classList.contains('levou');
+      if(result.matches('.perdeu')&&!won&&text(D.one('span > small',result))==='Você não pagou nada.'&&
+         !result.querySelector('b'))return {...facts,result:'loss'};
+      if(result.matches('.ganhou')&&won&&D.text('span > b',result)==='Você levou!'&&
+         (h.quantity===1||D.text('.smk-nick-qtd',me)==='×'+h.quantity.toLocaleString('pt-BR'))&&
+         text(result).includes(h.kind==='pokemon'?'Já está na sua Coleção':'Já está com você:'))
+        return {...facts,result:'win',delivered:true};
+      return facts;
+    };
+  }
   function identity(button){
     const saved=linked.get(button);
     const candidates=[button?.dataset.pk,button?.dataset.pokemonId,P.code(text(button)),
@@ -132,16 +179,40 @@ globalThis.RotomProofDOM=(()=>{
       }
       setTimeout(inspect,0);
     },true);
-    function sent(mode,h,owner,code,at=Date.now()){
+    function sent(mode,h,owner,code,at=Date.now(),draw,onDraw){
       const row=P.attempt(mode,h,at,code);
       if(!row||!owner||owner!==trainer())return;
       write(owner,b=>({...b,attempts:[row,...b.attempts].slice(0,40)}));
       // A short check of visible RMT messages after this exact submit.
       // A balance delta, a missing card or even a win cannot prove delivery.
-      const end=Date.now()+12000;
+      const end=at+12000;
       let seen={};
+      function record(change){
+        if(!change||Object.keys(change).every(k=>seen[k]===change[k]))return;
+        const now=Date.now();
+        if(change.entered&&!seen.entered)change.enteredAt=now;
+        if(change.result&&!seen.result)change.resultAt=now;
+        if(change.delivered&&!seen.delivered)change.deliveredAt=now;
+        seen={...seen,...change};
+        write(owner,b=>({...b,attempts:b.attempts.map(a=>a.mode===mode&&a.at===row.at&&a.listingId===row.listingId?
+          {...a,...change}:a)}));
+      }
       function check(){
         if(owner!==trainer()||document.hidden||Date.now()>end)return;
+        const facts=draw?.();
+        if(facts?.result){
+          if(seen.result&&seen.result!==facts.result||seen.delivered&&facts.result==='loss')return;
+          record(facts);
+          onDraw?.(facts.result==='loss'?'lost':'delivered',Date.now());
+          return;
+        }
+        if(facts){
+          record(facts);
+          setTimeout(check,150);
+          return;
+        }
+        // Legacy free-text messages are informational only. They can never
+        // release Coins, even when a winner or another nickname is shown.
         const selector='.cm-folha,.cm-sorteio,#cm-sorteio,[id*="sorteio"],[class*="disputa"],[role="alert"],.toast';
         for(const el of document.querySelectorAll(selector)){
           if(!visible(el)||el.closest('#chat,[data-chat]'))continue;
@@ -149,21 +220,15 @@ globalThis.RotomProofDOM=(()=>{
           const ids=[...s.matchAll(/(?:an[uú]ncio|oferta|lote)\s*#\s*(\d+)\b/gi)].map(m=>m[1]);
           if(el.dataset.anuncio)ids.push(el.dataset.anuncio);
           if(!ids.length||ids.some(id=>id!==row.listingId))continue;
-          const change=P.evidence(s,row.listingId,owner,seen.entered);
-          if(!change||Object.keys(change).every(k=>seen[k]===change[k]))continue;
-          if(change.entered&&!seen.entered)change.enteredAt=Date.now();
-          if(change.result&&!seen.result)change.resultAt=Date.now();
-          if(change.delivered&&!seen.delivered)change.deliveredAt=Date.now();
-          seen={...seen,...change};
-          write(owner,b=>({...b,attempts:b.attempts.map(a=>a.at===row.at&&a.listingId===row.listingId?
-            {...a,...change}:a)}));
+          const hint=P.evidence(s,row.listingId,owner,seen.entered);
+          if(mode!=='Feira'||hint?.result!=='loss')record(hint);
         }
         if(!seen.delivered&&seen.result!=='loss')setTimeout(check,150);
       }
       setTimeout(check,0);
     }
     // An optional status display must never interrupt the debit or its final write.
-    return {mount,status,sent(...args){
+    return {mount,status,beginDraw,sent(...args){
       try{sent(...args);}catch{render(args[2],null,true);}
     }};
   }
