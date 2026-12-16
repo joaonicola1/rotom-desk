@@ -104,3 +104,21 @@ test('preparation excludes future competitors, never debits, and requires the sa
   assert.equal(F.choose(p,[held],{...ctx,now:now+20000}),null);
   assert.equal(F.choose(p,[held],{...ctx,now:now+20000,groups:M.index([held],sales(mon,2000000),null,now)}).cost,mon.price);
 });
+
+test('scoped pricing keeps all competitors and comparable sales and matches full decisions',()=>{
+  const bike={...item,listingId:'27',itemName:'Bicicleta Comum'};
+  const others=[{...item,listingId:'14',itemName:'LEAF STÓNE',price:18000},
+    {...item,listingId:'15',itemName:'Earth Stone'},{...mon,listingId:'16',currency:'Gemas'},
+    {...item,listingId:'17',price:1},{...item,listingId:'18',lastSeenAt:now-7200000},
+    {...item,listingId:'19',auction:true},{...item,listingId:'20',own:true}];
+  const offers=[item,...others,mon,bike];
+  const history=offers.flatMap(r=>sales(r===bike?{...r,itemName:'Bicicleta Comum #123'}:r,r.price*2));
+  const book={own:{rows:[{listingId:'17'}]}},full=M.index(offers,history,book,now);
+  for(const rows of [[],[mon],[item],[bike],[item,mon,bike]]){
+    const scoped=M.index(offers,history,book,now,rows);
+    assert.deepEqual(scoped,new Map(rows.map(r=>[M.group(r),full.get(M.group(r))])));
+    assert.deepEqual(F.choose(p,rows,{...env,groups:scoped}),F.choose(p,rows,{...env,groups:full}));
+  }
+  assert.equal(full.get(M.group(bike)).sales.length,8);
+  assert.deepEqual(full.get(M.group(item)).offers.map(r=>r.listingId),['12','14']);
+});

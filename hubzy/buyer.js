@@ -313,10 +313,14 @@ globalThis.RotomBuyer=(()=>{
   });
   // A running restock already holds this profile's purchase lock. Lend it
   // only between ticks, with no shelf or unconfirmed delivery in flight.
-  async function exclusive(account,work){
+  function canReserve(){
     const s=session;
-    if(reserved||!navigator.locks||s&&(s.p.mode!=='shop'||!s.locked||s.busy||s.shop||
-      s.stopping||s.paused||s.jobs.some(j=>j.pending)))return;
+    return !reserved&&!!navigator.locks&&(!s||s.p.mode==='shop'&&s.locked&&!s.busy&&!s.shop&&
+      !s.stopping&&!s.paused&&!s.jobs.some(j=>j.pending));
+  }
+  async function exclusive(account,work){
+    if(!canReserve())return;
+    const s=session;
     const safe=()=>!closing&&!disconnected&&navigator.onLine&&session===s&&!s?.stopping&&
       D.account()===account&&!document.querySelector('[data-rotom-status="pilot"]');
     if(!safe())return;
@@ -327,7 +331,7 @@ globalThis.RotomBuyer=(()=>{
         lock=>lock&&safe()?work(safe):undefined);
     }finally{reserved=false;}
   }
-  return {arm,stop,exclusive,preference,priority:account=>priority(account),prioritize(check){priority=check;},
+  return {arm,stop,exclusive,canReserve,preference,priority:account=>priority(account),prioritize(check){priority=check;},
     snapshot:()=>({session,last}),bind(draw,update){render=draw;progress=update;},
     onStatus(fn){badge=fn;}};
 })();

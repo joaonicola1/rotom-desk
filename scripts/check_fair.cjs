@@ -28,7 +28,7 @@ module.exports=async({page,run,until,click,open,shot,calls,row})=>{
         const items=document.createElement('button');
         items.className='cm-filtro';items.dataset.tipo='item';items.textContent='Items';poke.after(items);
         poke.onclick=()=>{items.classList.remove('on');poke.classList.add('on');};
-        items.onclick=()=>{
+        items.onclick=()=>setTimeout(()=>{
           poke.classList.remove('on');items.classList.add('on');
           list.className='cm-lista-itens';
           list.innerHTML='<button class="cmi-linha" data-item="49"><span class="cmi-nome"><b>Leaf Stone</b></span></button>';
@@ -81,7 +81,7 @@ module.exports=async({page,run,until,click,open,shot,calls,row})=>{
             };
           };
           if(window.lotMode)$('.cmi-nome b').textContent='Metal Stone';
-        };
+        },window.itemDelay||0);
       };
     });
   }
@@ -112,12 +112,19 @@ module.exports=async({page,run,until,click,open,shot,calls,row})=>{
   await run('ui("close").click()');
   await observe({...mon,currency:'Gemas'});await observe({...mon,price:1000001});await observe(mon,true);
   assert.deepEqual(await calls(),[]);
+  // Restock is busy just once. No second market page should be necessary.
+  await run(`const exclusive=RotomBuyer.exclusive;
+    RotomBuyer.exclusive=async()=>{RotomBuyer.exclusive=exclusive;};`);
   await observe(mon);
   await until(async()=>(await read())?.orders[0]?.status==='sent');
   assert.deepEqual(await calls(),['market','ficha','review','confirmed']);
+  await run('ui("toggle").click()');
+  await until(()=>run('ui("fr-stats")?.textContent.includes("Retomados para conferência 1")'));
+  assert.match(await run('ui("fr-stats").textContent'),/outra compra 1/);
   await page.reload();await open();await setup();
   await until(()=>run('ui("fair-real").textContent.includes("4.000.000 Coins")'));
   await observe(mon);assert.deepEqual(await calls(),[]);
+  await page.evaluate(()=>{window.itemDelay=250;});
   await observe({...item,retainedUntil:Date.now()+2100});
   await until(()=>run('ui("fr-live").textContent.includes("1 com margem na fila")'));
   assert.equal((await read()).orders.length,1);

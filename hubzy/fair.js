@@ -10,15 +10,47 @@ globalThis.RotomFairPanel=(()=>{
     let nick='',state,epoch=0,loading=false,working=false,stopping=false,offline=false,closed=false;
     let view,notice='',last=0,checked=0,attempting='',error=false;
     const queue=new Map(),tried=new Set(),plans=new Map(),occupied=new Set();
-    const stats={cap:0,liquidity:0,confidence:0,busy:0,other:0,prepared:0};
-    let prepMs=0,wakeTimer;
-    function schedule(){
-      clearTimeout(wakeTimer);
-      const now=Date.now(),next=Math.min(...[...queue.values()].map(r=>r.retainedUntil).filter(t=>t>now));
-      if(Number.isFinite(next))wakeTimer=setTimeout(()=>{void process();schedule();},next-now);
+    const stats={cap:0,liquidity:0,confidence:0,other:0,prepared:0,full:0,expired:0,
+      screen:0,priority:0,lock:0,resumed:0};
+    let prepMs=0,wakeTimer,watch,retry=80;
+    function cancelWake(){
+      clearTimeout(wakeTimer);wakeTimer=null;
+      watch?.disconnect();watch=null;
+    }
+    // One wake for the next hold or a short local retry. Never poll the RMT.
+    function schedule(delay=0){
+      cancelWake();
+      if(working||closed||!queue.size)return;
+      const now=Date.now();
+      let next=Infinity;
+      for(const r of queue.values())next=Math.min(next,r.retainedUntil>now?r.retainedUntil-now:delay,
+        r.lastSeenAt+F.age-now);
+      wakeTimer=setTimeout(process,Math.max(0,next));
+    }
+    function waiting(rows,reason){
+      for(const r of rows)if(queue.get(r.listingId)===r&&!occupied.has(r.listingId)){
+        occupied.add(r.listingId);stats[reason]++;
+      }
+    }
+    function resume(reason){
+      schedule(reason?retry:0);
+      retry=reason?Math.min(320,retry*2):80;
+      if(reason!=='screen'||!queue.size)return;
+      const modal=document.querySelector('#modal:not(.hidden)');
+      if(!modal)return;
+      watch=new MutationObserver(()=>{if(modal.classList.contains('hidden'))schedule();});
+      watch.observe(modal,{attributes:true,attributeFilter:['class']});
+    }
+    function obstacle(){
+      if(RotomBuyer.priority(nick))return 'priority';
+      if(!RotomBuyer.canReserve())return 'lock';
+      return D.free()?'':'screen';
     }
     function drop(id){queue.delete(id);plans.delete(id);occupied.delete(id);}
-    function clear(){clearTimeout(wakeTimer);queue.clear();plans.clear();occupied.clear();}
+    function expire(now){
+      for(const [id,r] of queue)if(now-r.lastSeenAt>=F.age){drop(id);stats.expired++;}
+    }
+    function clear(){cancelWake();retry=80;queue.clear();plans.clear();occupied.clear();}
     const account=()=>B.account();
     const locked=(n,fn)=>navigator.locks.request(F.key(n),fn);
     const read=async n=>(await db.get(F.key(n)))[F.key(n)];
@@ -86,31 +118,35 @@ globalThis.RotomFairPanel=(()=>{
       if(!active()||timing?.manual||timing?.currency!=='Coins'||!Array.isArray(rows)||status())return;
       const now=Date.now(),e=env(),held=[];
       last=now;
+      expire(now);
       for(const row of rows){
         if(!row||row.currency!=='Coins')continue;
         const r={...row,lastSeenAt:now};
+        const prior=queue.get(r.listingId);
+        const waited=prior&&occupied.has(r.listingId)&&F.same(prior,r);
         drop(r.listingId);
         if(state.kind!=='all'&&r.kind!==state.kind||tried.has(r.listingId))continue;
         checked++;
         if(r.price*r.quantity>state.cap){stats.cap++;continue;}
         const wake=Math.max(now,r.retainedUntil||0);
         if(!F.eligible(state,r,{...e,now:wake}))continue;
-        if(queue.size>=48){stats.busy++;continue;}
+        if(queue.size>=48){stats.full++;continue;}
         queue.set(r.listingId,r);
+        if(waited)occupied.add(r.listingId);
         if(wake>now)held.push(r);
       }
       view?.refresh();
       void process();
-      if(held.length){schedule();void prepare(held);}
+      if(held.length)void prepare(held);
     }
-    async function prices(n){
+    async function prices(n,rows){
       const [[offers,sales],data]=await Promise.all([readMarket(),db.get(M.key(n))]);
-      return M.index(offers,sales,data[M.key(n)],Date.now());
+      return M.index(offers,sales,data[M.key(n)],Date.now(),rows);
     }
     async function prepare(rows){
       const n=nick,g=epoch,start=performance.now();
       try{
-        const groups=await prices(n);
+        const groups=await prices(n,rows);
         if(!active()||g!==epoch||state.nick!==n||status())return;
         const context={...env(),groups};
         for(const r of rows){
@@ -124,26 +160,26 @@ globalThis.RotomFairPanel=(()=>{
       }catch{} // The release pass must still read and reprice independently.
     }
     async function process(){
-      if(!active()||!queue.size||status())return;
-      const now=Date.now(),batch=[],blocked=working||!D.free()||RotomBuyer.priority(nick);
-      for(const [id,r] of queue){
-        if(now-r.lastSeenAt>=120000){drop(id);continue;}
-        if(r.retainedUntil>now)continue;
-        if(blocked){
-          if(!occupied.has(id)){occupied.add(id);stats.busy++;}
-          continue;
-        }
-        batch.push(r);
-      }
+      if(working)return; // The owner drains any arrivals after re-reading the grant.
+      cancelWake();
+      if(!queue.size)return;
+      if(!active()||status()){clear();return;}
+      const now=Date.now();
+      expire(now);
+      const batch=[...queue.values()].filter(r=>!(r.retainedUntil>now));
+      if(!batch.length){schedule();return;}
+      let blocked=obstacle();
+      if(blocked){waiting(batch,blocked);resume(blocked);return;}
       batch.sort((a,b)=>(plans.get(b.listingId)?.profit||0)-(plans.get(a.listingId)?.profit||0));
-      if(!batch.length)return;
       const n=nick,g=epoch,grant=state;
       const current=()=>g===epoch&&n===account()&&!closed&&!stopping&&!error&&!status();
       working=true;
       try{
-        const groups=await prices(n);
-        if(!current()||!active()||!D.free()||RotomBuyer.priority(n))return;
+        const groups=await prices(n,batch);
+        if(!current()||!active())return;
         const live=batch.filter(r=>queue.get(r.listingId)===r);
+        blocked=obstacle();
+        if(blocked){waiting(live,blocked);return;}
         const ready=live.filter(r=>plans.get(r.listingId)?.ready);
         const context={...env(),groups};
         const h=(ready.length&&F.choose(grant,ready,context))||
@@ -155,11 +191,17 @@ globalThis.RotomFairPanel=(()=>{
           }
           return;
         }
-        drop(h.listingId);
+        const selected=live.find(r=>r.listingId===h.listingId);
         const record='feira-lab:global:v1:listing:'+h.listingId;
         const valid=()=>current()&&!RotomBuyer.priority(n)&&F.eligible(grant,h,env());
+        // exclusive() can decline without calling us. Keep only the exact
+        // observation queued until ownership, never retry a started checkout.
+        let started=false;
         await RotomBuyer.exclusive(n,async safe=>{
-          if(!safe()||!valid()||!D.free()){stats.busy++;return;}
+          if(queue.get(h.listingId)!==selected||!safe()||!valid()||!D.free())return;
+          started=true;
+          if(occupied.has(h.listingId))stats.resumed++;
+          drop(h.listingId);
           const op=D.operation(()=>safe()&&current());
           attempting=h.name;tried.add(h.listingId);notice='Conferindo '+h.name+' no RMT…';update();
           try{
@@ -205,15 +247,26 @@ globalThis.RotomFairPanel=(()=>{
             if(!restored&&g===epoch)notice+=' Confira os filtros do RMT.';
           }
         });
-      }catch{if(g===epoch)notice='Falha de leitura. Aguardando nova página.';}
+        if(!started&&queue.get(h.listingId)===selected){
+          blocked=obstacle()||'lock';
+          waiting([selected],blocked);
+        }
+      }catch{if(g===epoch){clear();notice='Falha de leitura. Aguardando nova página.';}}
       finally{
-        working=false;attempting='';
+        attempting='';
         if(g===epoch){
           try{
             const p=await read(n);
-            if(g===epoch)state=p?.nick===n?p:null;
+            if(g===epoch){
+              if(p?.token!==grant.token)clear();
+              state=p?.nick===n?p:null;
+            }
           }catch{if(g===epoch)error=true;}
         }
+        working=false;
+        if(!active()||status())clear();
+        else if(queue.size)resume(g===epoch?blocked:'');
+        else retry=80;
         update();
       }
     }
@@ -262,7 +315,8 @@ globalThis.RotomFairPanel=(()=>{
               ${small('Limite utilizado · '+coins(p.budget-F.available(p,n))+' de '+coins(p.budget))}
               ${small(scope(p))}${small(labels[p.kind]+' · sem reinvestir')}
               ${p.once?'':small('Lotes recusados antes do envio ficam fora das próximas buscas e não consomem o limite.')}
-              <div id="fr-live"></div><button class="fr-action" id="fr-stop">Desligar Feira real</button></article>`);
+              <div id="fr-live"></div><button class="fr-action" id="fr-stop">Desligar Feira real</button>
+              <details><summary>Triagem e esperas da sessão</summary><div id="fr-stats"></div></details></article>`);
             $('stop').onclick=e=>{if(e.isTrusted&&live())void change(n,p.token,null);};
           }
           root.insertAdjacentHTML('beforeend',small('Margem estimada mínima de 15% após a comissão e um dia de pensão para Pokémon. Revenda manual. Pode haver prejuízo.')+
@@ -302,9 +356,12 @@ globalThis.RotomFairPanel=(()=>{
           state?.pending?'Ordem interrompida. Compras bloqueadas. Confira o histórico do jogo.':notice;
         if($('live'))$('live').innerHTML=small(status()||(attempting?'Conferindo '+attempting:
           checked?checked+(checked===1?' oferta lida · ':' ofertas lidas · ')+time(last):'Aguardando novas ofertas em Coins.'))+
-          small('Pré-avaliações · '+stats.prepared+' · '+prepMs+' ms na última · '+[...plans.values()].filter(p=>p.ready).length+' com margem na fila')+
-          small('Triagem da sessão · acima do lote '+stats.cap+' · pouca liquidez '+stats.liquidity+
-            ' · baixa confiança '+stats.confidence+' · outros filtros '+stats.other+' · fila ocupada '+stats.busy);
+          small('Fila · '+queue.size+'/48 · '+[...plans.values()].filter(p=>p.ready).length+' com margem na fila')+
+          (stats.prepared?small('Pré-avaliações · '+stats.prepared+' · '+prepMs+' ms na última'):'');
+        if($('stats'))$('stats').innerHTML=small('Acima do lote '+stats.cap+' · pouca liquidez '+stats.liquidity+
+            ' · baixa confiança '+stats.confidence+' · outros filtros '+stats.other)+
+          small('Primeira espera por lote · tela '+stats.screen+' · PvP '+stats.priority+' · outra compra '+stats.lock)+
+          small('Retomados para conferência '+stats.resumed+' · fila cheia '+stats.full+' · expirados '+stats.expired);
       }
       view={refresh};refresh();
     }
@@ -328,7 +385,8 @@ globalThis.RotomFairPanel=(()=>{
     setInterval(()=>{
       if(closed)return;
       if(nick!==account()){void sync();return;}
-      if(!active()||status())clear();else void process();
+      if((!working&&!active())||status())clear();
+      else if(queue.size&&!working&&!wakeTimer)void process();
       view?.refresh();
     },1000);
     void sync();

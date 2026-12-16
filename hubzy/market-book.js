@@ -98,16 +98,31 @@ globalThis.RotomBook=(()=>{
     }
     return {at,own:{...own,rows},sales,ledger:[...ledger.values()].sort((a,b)=>b.at-a.at).slice(0,500)};
   }
-  const group=r=>[r.kind,r.currency,globalThis.RotomGuide.normalize(r.name||globalThis.RotomGuide.label(r))].join('|');
-  function index(offers,sales,book,now){
+  const label=r=>r.name||globalThis.RotomGuide.label(r);
+  const group=r=>[r.kind,r.currency,globalThis.RotomGuide.normalize(label(r))].join('|');
+  // Restrict work to the requested markets, never to just the requested IDs.
+  // Cache names only within this pass. Every release reads fresh quotes.
+  function matcher(targets){
+    const keys=new Set(targets.map(group)),names=new Map();
+    for(const r of targets)names.set(r.kind+'|'+r.currency,new Map());
+    return r=>{
+      const cache=names.get(r.kind+'|'+r.currency);
+      if(!cache)return false;
+      const name=label(r);
+      if(!cache.has(name))cache.set(name,keys.has(group(r)));
+      return cache.get(name);
+    };
+  }
+  function index(offers,sales,book,now,targets){
     const mine=new Set((book?.own?.rows||[]).map(r=>r.listingId));
+    const matches=targets&&matcher(targets);
     const byName=new Map();
     const bucket=r=>{
       const k=group(r);
       if(!byName.has(k))byName.set(k,{offers:[],sales:[]});
       return byName.get(k);
     };
-    for(const r of offers)if(!mine.has(r.listingId)&&!r.own&&!r.auction&&currency(r.currency)&&
+    for(const r of offers)if((!matches||matches(r))&&!mine.has(r.listingId)&&!r.own&&!r.auction&&currency(r.currency)&&
       ['aberto','desconhecido','retencao','retido'].includes(globalThis.RotomGuide.normalize(r.observedState))&&
       pos(r.lastSeenAt)&&r.lastSeenAt<=now&&now-r.lastSeenAt<7200000&&pos(r.lastPrice??r.price)&&r.listingId)
       bucket(r).offers.push(r);
@@ -117,7 +132,7 @@ globalThis.RotomBook=(()=>{
       const itemName=r.kind==='item'&&r.itemName?.replace(/\s+#\d+$/, '');
       const sale=itemName&&itemName!==r.itemName&&/\b(bicycle|house|bicicleta|casa)\b/i.test(itemName)?
         {...r,itemName}:r;
-      bucket(sale).sales.push(sale);
+      if(!matches||matches(sale))bucket(sale).sales.push(sale);
     }
     return byName;
   }

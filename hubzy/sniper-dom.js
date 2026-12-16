@@ -141,12 +141,16 @@ globalThis.RotomSniperDOM=(()=>{
           hit.currency!=='Coins'||!await open('community','#cm-lista'))return null;
       filters=RotomSniperFilters.capture(surface());
       if(!filters)return null;
-      for(const selector of ['.cm-filtro[data-tipo="item"]:not(.on)','#cm-limpar:not(.hidden)']){
-        if(!valid()||!owned()||busy())return null;
-        const el=controls(selector,surface());
-        if(el){el.click();await wait(180);}
-      }
-      const choice=await until(()=>owned()&&!busy()&&controls('#cm-lista.cm-lista-itens .cmi-linha[data-item="'+hit.itemId+'"]',surface()),3000);
+      // Filter changes can replace the list. Wait for the actual selected
+      // category and its controls instead of sleeping after each click.
+      const items=()=>owned()&&!busy()&&one('.cm-filtro.on[data-tipo="item"]',surface())&&
+        one('#cm-lista.cm-lista-itens:not(.cm-lista-leilao)',surface());
+      if(!valid()||!owned()||busy())return null;
+      controls('.cm-filtro[data-tipo="item"]:not(.on)',surface())?.click();
+      if(!await until(items,3000)||!valid()||!items())return null;
+      controls('#cm-limpar:not(.hidden)',surface())?.click();
+      const choice=await until(()=>items()&&!one('input#cm-busca',surface())?.value&&
+        controls('#cm-lista.cm-lista-itens .cmi-linha[data-item="'+hit.itemId+'"]',surface()),3000);
       if(!choice||text('.cmi-nome b',choice)!==hit.name||!valid())return null;
       if(!choice.classList.contains('on'))choice.click();
       const gold=await until(()=>owned()&&!busy()&&text('.cmi-painel.aberto .cmp-tit b',surface())===hit.name&&

@@ -130,6 +130,6 @@ globalThis.RotomFair=(()=>{
     return settle(held,'skipped',reason);
   }
   const finish=(held,sent,reason)=>settle(held,sent===true?'sent':'blocked',reason);
-  return {key,initial,available,eligible,choose,same,preview,refusal,debit,finish,skip,presets,margin};
+  return {key,initial,available,eligible,choose,same,preview,refusal,debit,finish,skip,presets,margin,age};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.RotomFair;
