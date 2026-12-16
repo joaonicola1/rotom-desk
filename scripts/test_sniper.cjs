@@ -106,13 +106,17 @@ $('[data-modal=community]').onclick=()=>{
     const bt=$('.cm-btn');
     bt.onclick=()=>{calls.push('review');show('#confirmar');if(variant==='drift')$('.dlg-custo-num').textContent='18.000.001';};
     setTimeout(()=>{
+      // An interrupted checkout may have closed this fixture or opened
+      // another lot before the original simulated countdown finished.
+      if(!bt.isConnected)return;
+      let live=bt;
       if(variant==='replace'){
         const card=bt.closest('.cm-card'),copy=card.cloneNode(true);
         copy.querySelector('.cm-ficha').onclick=$('.cm-ficha').onclick;
         copy.querySelector('.comprar').onclick=bt.onclick;
         card.replaceWith(copy);
+        live=copy.querySelector('.cm-btn');
       }
-      const live=$('.cm-btn');
       live.disabled=false;delete live.dataset.retidoAte;
       window.released=performance.now();
     },variant==='hold'?3000:620);
