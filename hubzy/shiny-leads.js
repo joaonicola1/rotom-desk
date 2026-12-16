@@ -22,6 +22,12 @@ globalThis.RotomShinyLeads=(()=>{
     return species?{player,species,selling:true}:null;
   }
 
+  function linkedSale(text,find){
+    const line=String(text??'').trim().replace(/\s+/g,' ');
+    const match=line.match(/^estou anunciando 1x de ✨\s*(.{1,75}?) Nv [\d.]+ por [\d.]+ (?:Coins|Gemas), confira meu anúncio!(?:\s*Ver anúncio\s*›)?$/u);
+    return match?find(match[1])?.name??null:null;
+  }
+
   function comparable(rows,species,currency,now){
     const prices=rows.filter(row=>row.kind==='pokemon'&&row.currency===currency&&
       row.at<=now&&row.at>=now-7*day&&row.pokemon?.shiny===true&&
@@ -56,14 +62,32 @@ globalThis.RotomShinyLeads=(()=>{
       const player=normalize(hit.player),now=Date.now();
       if(copied[player]>now-30*day)return;
       const previous=alerts.find(old=>normalize(old.player)===player);
-      if(previous&&(!hit.selling||previous.selling))return;
+      if(previous&&(!hit.selling||previous.listing?.isConnected||previous.selling&&!hit.listing))return;
       alerts=[{...hit,at:now},...alerts.filter(old=>old!==previous)].slice(0,30);
       onAlert?.(hit);
+    }
+
+    function observeListings(node){
+      const buttons=node.matches('button')?[node]:node.querySelectorAll('button');
+      for(const listing of buttons){
+        const species=linkedSale(listing.innerText||listing.textContent,find);
+        if(!species||!watched.includes(species))continue;
+        let row=listing.parentElement;
+        for(let depth=0;row&&depth<5;depth++,row=row.parentElement){
+          const line=(row.innerText||row.textContent).trim().replace(/\s+/g,' ');
+          if(line.length>260)break;
+          const match=line.match(/^\d{2}:\d{2}\s+(?:\[.*?\]\s*)?([\p{L}\p{N}_-]{1,32})\s*\[\d+\]\s*:/u);
+          if(!match)continue;
+          record({player:match[1],species,selling:true,listing});
+          break;
+        }
+      }
     }
 
     const response='button[title^="Responder a @"],button[aria-label^="Responder a @"]';
     function observe(node){
       if(!ready||!trainer||account()!==trainer||!watched.length||node.nodeType!==1)return;
+      observeListings(node);
       const selector='h1,h2,h3,h4,h5,h6,[role="heading"]';
       const headings=node.matches(selector)?[node]:[...node.querySelectorAll(selector)];
       for(const heading of headings)record(parse(heading.textContent,find));
@@ -76,7 +100,16 @@ globalThis.RotomShinyLeads=(()=>{
         for(let depth=0;message&&depth<4;depth++,message=message.parentElement){
           if(message.querySelectorAll(response).length!==1)break;
           const line=message.textContent;
-          if(line.length>180)break;
+          if(line.length>240)break;
+          const author=line.trim().match(/^\d{2}:\d{2}\s+(.+?)\s*\[\d+\]\s*:/u)?.[1];
+          if(author?.split(/\s+/).at(-1)===player){
+            const links=[...message.querySelectorAll('button')].filter(link=>linkedSale(link.textContent,find));
+            if(links.length===1){
+              const [listing]=links;
+              record({player,species:linkedSale(listing.textContent,find),selling:true,listing});
+              break;
+            }
+          }
           const hit=saleIntent(line,player,find);
           if(hit){record(hit);break;}
         }
@@ -116,6 +149,19 @@ globalThis.RotomShinyLeads=(()=>{
           button.textContent='Preparar proposta';
           card.append(document.createTextNode(hit.species+' shiny · '+hit.player+(hit.selling?' · Quer vender ':' ')),button);
           button.onclick=()=>void draft(card,hit,button);
+          if(hit.listing?.isConnected){
+            const openListing=document.createElement('button');
+            openListing.textContent='Abrir anúncio e localizar DM';
+            openListing.onclick=()=>{
+              if(account()!==trainer||!hit.listing.isConnected){
+                status.textContent='O anúncio saiu do chat.';
+                return;
+              }
+              hit.listing.click();
+              status.textContent='No anúncio, use DM e confira o vendedor '+hit.player+' antes de enviar.';
+            };
+            card.append(' ',openListing);
+          }
           list.append(card);
         }
       }
@@ -167,11 +213,12 @@ globalThis.RotomShinyLeads=(()=>{
         try{await save();status.textContent='Espécies salvas.';draw();}
         catch{status.textContent='Não foi possível salvar as espécies.';}
       };
-      get('refresh').onclick=draw;
-      draw();
+      const refresh=()=>{if(account()===trainer&&watched.length)observeListings(document.body);draw();};
+      get('refresh').onclick=refresh;
+      refresh();
     }
     return {mount};
   }
-  return {create,parse,saleIntent,comparable};
+  return {create,parse,saleIntent,linkedSale,comparable};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.RotomShinyLeads;

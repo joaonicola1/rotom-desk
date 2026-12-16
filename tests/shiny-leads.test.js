@@ -31,3 +31,12 @@ test('recognizes explicit shiny sale posts and checks who authored the message',
   assert.equal(saleIntent('17:20 birant [1234] : Alguém vende shiny Graveler?', 'birant',find),null);
   assert.equal(saleIntent('17:20 birant [1234] : Não quero vender shiny Graveler', 'birant',find),null);
 });
+
+test('uses only game-formatted links to shiny listings of watched species',()=>{
+  const {linkedSale}=require('../hubzy/shiny-leads');
+  const find=name=>name==='Croagunk'?{name}:null;
+  const announcement='estou anunciando 1x de ✨ Croagunk Nv 40 por 2.500 Gemas, confira meu anúncio! Ver anúncio ›';
+  assert.equal(linkedSale(announcement,find),'Croagunk');
+  assert.equal(linkedSale(announcement.replace('✨ ',''),find),null);
+  assert.equal(linkedSale(announcement.replace('Croagunk','Pikachu'),find),null);
+});
