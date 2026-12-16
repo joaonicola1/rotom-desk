@@ -20,3 +20,14 @@ test('requires three same-species shiny sales in the chosen currency and window'
   assert.deepEqual(comparable(rows,'Graveler','Gemas',now),{count:3,low:100,high:150,offer:85});
   assert.equal(comparable(rows.slice(0,2),'Graveler','Gemas',now).offer,null);
 });
+
+test('recognizes explicit shiny sale posts and checks who authored the message',()=>{
+  const {saleIntent}=require('../hubzy/shiny-leads');
+  const find=name=>name.toLowerCase()==='graveler'?{name:'Graveler'}:null;
+  const line='17:20 [ GUILD ] birant [1234] : Vendo Graveler shiny!';
+  assert.deepEqual(saleIntent(line,'birant',find),
+    {player:'birant',species:'Graveler',selling:true});
+  assert.equal(saleIntent(line,'outro',find),null);
+  assert.equal(saleIntent('17:20 birant [1234] : Alguém vende shiny Graveler?', 'birant',find),null);
+  assert.equal(saleIntent('17:20 birant [1234] : Não quero vender shiny Graveler', 'birant',find),null);
+});

@@ -122,7 +122,7 @@
       $('radar').classList.toggle('has-hit',hit);
       $('radar').title=hit?$('toast').textContent:'Radar de mercado';
       const warning=farm?.highlight?.();
-      $('pi-mini').textContent=hit?'Novo alerta':shinyAlert?'Captura shiny':buyer?.highlight?.()||sniper?.signal()||resale?.highlight()||sniper?.highlight()||warning||deals?.highlight()||cheaper||opportunity|| (upgrade&&/^\d+ op/.test(upgrade)?upgrade:activity||upgrade||(paused?'Radar pausado':n?n+(n===1?' alerta':' alertas'):'Início'));
+      $('pi-mini').textContent=hit?'Novo alerta':shinyAlert||buyer?.highlight?.()||sniper?.signal()||resale?.highlight()||sniper?.highlight()||warning||deals?.highlight()||cheaper||opportunity|| (upgrade&&/^\d+ op/.test(upgrade)?upgrade:activity||upgrade||(paused?'Radar pausado':n?n+(n===1?' alerta':' alertas'):'Início'));
       $('toggle').title=hit?$('toast').textContent:(activity?'Guia · '+activity+' · Abra Compras para parar':'Rotom Desk · Guia do treinador')+
         (upgrade?' · Upgrades · '+upgrade:'')+(watch?' · Sniper PvP · '+watch:'')+(opportunity?' · Itens · '+opportunity:'')+
         (cheaper?' · Meu mercado · '+cheaper:'')+(fair?.active()?' · Feira real · '+fair.summary():'')+
@@ -233,7 +233,7 @@
   const collector=globalThis.__FeiraLabGlobalCollector;
   const shinyLeads=buyer&&collector&&globalThis.RotomShinyLeads?.create({
     db,find,dex:data.dex,fmt,history:()=>collector.exportHistoryRows(),
-    onAlert:hit=>{shinyAlert='Captura shiny · '+hit.species;badge();}
+    onAlert:hit=>{shinyAlert=(hit.selling?'Shiny à venda · ':'Captura shiny · ')+hit.species;badge();}
   });
   const recentListings=()=>collector?.recentRows?.()??readListings();
   const recentMarket=()=>Promise.all([recentListings(),collector.exportHistoryRows()]);
