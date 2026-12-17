@@ -20,9 +20,14 @@
   const mapRoot=()=>document.querySelector('#modal:not(.hidden) #mapa-principal');
   const area=(name,level)=>{
     const expected=name+' — nível '+level;
-    return unique(all('#mapa-principal button.marcador,#mapa-principal button.ml-linha')
-      .filter(el=>usable(el)&&!el.matches('.travado,.travada,[data-travado="1"]')&&
-        [el.title,el.getAttribute('aria-label')].some(value=>value===expected||value===expected+' '+name)));
+    const slug=name.toLowerCase();
+    return unique(all('#mapa-mundi button.marcador,#ml-corpo button.ml-linha').filter(el=>{
+      if(!usable(el)||el.matches('.travado,.travada,[data-travado="1"]'))return false;
+      const names=[el.title,el.getAttribute('aria-label'),el.getAttribute('data-tooltip')];
+      if(names.some(value=>/precisa de nível/i.test(value||'')))return false;
+      return names.some(value=>value===expected||value?.startsWith(expected+' '))||
+        [slug,'kanto-'+slug].includes(el.dataset.slug)&&label(el)===String(level);
+    }));
   };
   const current=()=>route.find(([,name])=>visibleButtons().some(el=>
     [el.title,el.getAttribute('aria-label')].includes('Abrir a ficha de '+name+' na Pokedex')));
