@@ -122,6 +122,7 @@ globalThis.RotomBuyerPanel=(()=>{
         <div class="rd-info rd-real">Saldo do jogo · escolha a operação e confira antes de autorizar.</div>
         <div class="shortcuts rd-grid">
           <button class="shortcut" id="buy-shop">${icon(true)}<span>Reposição contínua<small>Loja · defina o mínimo e até quanto repor</small></span><b aria-hidden="true">›</b></button>
+          <button class="shortcut" id="buy-common">Reposição de Poké Ball comum<small>Ao chegar a 10, completar até 100 · até 5 Coins por bola</small></button>
           <button class="shortcut" id="buy-market">${icon(false)}<span>Comprar no RMT<small>Uma tentativa para um Pokémon ou item</small></span><b aria-hidden="true">›</b></button>
         </div>
         <div class="bar choice rd-info"><small>Treino · saldo virtual</small><button id="buy-sim" class="link">Simular reposição ›</button></div>
@@ -132,6 +133,7 @@ globalThis.RotomBuyerPanel=(()=>{
             <b aria-hidden="true">›</b></button>`).join(''):'<small>Você pode comprar por nome ou criar um alerta para reutilizar os filtros.</small>'}`;
       el('market').onclick=()=>setup({mode:'market'});
       el('shop').onclick=()=>setup({mode:'shop'});
+      el('common').onclick=()=>restock([{name:'Poké Ball',min:11,goal:100}]);
       el('sim').onclick=()=>openRadar('stock');
       el('radar').onclick=()=>openRadar('alerts');
       for(const {rule,i} of eligible.slice(0,3))if(el('rule-'+i))el('rule-'+i).onclick=()=>setup({mode:'market',rule});

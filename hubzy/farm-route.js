@@ -11,17 +11,21 @@
   const account=()=>D.account();
   const key=nick=>'rotom:farm-route:kanto:'+nick;
   const enabled=nick=>nick&&localStorage.getItem(key(nick))==='on';
-  const trainerLevel=()=>Number(document.querySelector('#tr-level, #tr-lv, #tr-nivel')
-    ?.textContent.match(/^(?:Nv\.?\s*)?([\d.]+)$/i)?.[1].replace(/\./g,''));
-  const area=(name,level)=>unique(all('button[title],button[aria-label]').filter(button=>
-    usable(button)&&[button.title,button.getAttribute('aria-label')]
-      .includes(name+' — nível '+level)));
-  const mapHeading=()=>unique(all('h1,h2,h3,[role="heading"]')
-    .filter(element=>D.visible(element)&&label(element)==='MAPA'));
-  const huntTitle=([level,name])=>'Abrir a ficha de '+name+' na Pokedex';
-  const current=()=>route.find(step=>visibleButtons().some(button=>
-    [button.title,button.getAttribute('aria-label')].includes(huntTitle(step))&&
-    label(button).startsWith(step[1]+' · nível '+step[0])));
+  const trainerLevel=()=>{
+    const level=RotomSniperDOM.trainer();
+    if(level>0)return level;
+    const header=document.querySelector('#tr-nick')?.parentElement?.innerText||'';
+    return Number(header.match(/\bNv\.?\s*([\d.]+)/i)?.[1].replace(/\./g,''));
+  };
+  const mapRoot=()=>document.querySelector('#modal:not(.hidden) #mapa-principal');
+  const area=(name,level)=>{
+    const expected=name+' — nível '+level;
+    return unique(all('#mapa-principal button.marcador,#mapa-principal button.ml-linha')
+      .filter(el=>usable(el)&&!el.matches('.travado,.travada,[data-travado="1"]')&&
+        [el.title,el.getAttribute('aria-label')].some(value=>value===expected||value===expected+' '+name)));
+  };
+  const current=()=>route.find(([,name])=>visibleButtons().some(el=>
+    [el.title,el.getAttribute('aria-label')].includes('Abrir a ficha de '+name+' na Pokedex')));
   const button=document.createElement('button');
   button.type='button';
   button.title='Kanto: Geodude 1, Diglett 10, Sandshrew 20, Graveler 40, Onix 60';
@@ -39,7 +43,8 @@
   async function tick(){
     const nick=account();
     const on=enabled(nick);
-    const map=unique(visibleButtons().filter(el=>[label(el),el.title,el.getAttribute('aria-label')].includes('Mapa')));
+    const map=D.controls('.menu-topo button[data-modal=mapa]')||
+      unique(visibleButtons().filter(el=>[label(el),el.title,el.getAttribute('aria-label')].includes('Mapa')));
     if(map&&button.previousElementSibling!==map){
       button.className=map.className;
       map.after(button);
@@ -53,23 +58,29 @@
     const started=lastInput;
     const safe=()=>account()===nick&&enabled(nick)&&!document.hidden&&
       !RotomSniperDOM.taken()&&lastInput===started;
-    if(!from||!target||target[0]<=from[0]||!safe()||!RotomSniperDOM.free()||mapHeading()||
-        Date.now()-lastInput<1500)return;
+    if(!target||!from){status='Aguardando nível e hunt atual reconhecidos';return;}
+    if(target[0]<=from[0]||!safe()||Date.now()-lastInput<1500)return;
+    if(!RotomSniperDOM.free()){status='Aguardando o fechamento da janela do jogo';return;}
     running=true;
     retryAt=Date.now()+60000;
     try{
       map.click();
       await new Promise(resolve=>setTimeout(resolve,350));
-      if(!safe()||!mapHeading())return;
+      if(!safe())return;
+      if(!mapRoot()){status='O mapa não abriu';return;}
+      const kanto=D.controls('#f-regiao button[data-regiao="kanto"]');
+      if(kanto&&kanto.getAttribute('aria-selected')!=='true'){
+        kanto.click();
+        await new Promise(resolve=>setTimeout(resolve,350));
+      }
+      if(!safe()||!mapRoot())return;
       const next=area(target[1],target[0]);
-      if(next&&current()===from){
+      if(next){
         next.click();
         status='Destino solicitado: '+target[1]+' Nv. '+target[0];
       }else{
         status='Aguardando destino desbloqueado no mapa: '+target[1];
-        const close=unique([...mapHeading().parentElement.querySelectorAll('button')]
-          .filter(el=>usable(el)&&label(el)==='×'));
-        close?.click();
+        D.controls('#modal-fechar')?.click();
       }
     }finally{running=false;}
   }
