@@ -71,9 +71,9 @@ globalThis.RotomShinyLeads=(()=>{
     return buttons.length===1?buttons[0]:null;
   }
 
-  function privateChat({player,species}){
+  function privateChat({player,species},expectedDraft=''){
     for(const input of document.querySelectorAll('input[placeholder],textarea[placeholder]')){
-      if(input.placeholder!=='Enviar mensagem…'||input.value||!visible(input))continue;
+      if(input.placeholder!=='Enviar mensagem…'||input.value!==expectedDraft||!visible(input))continue;
       const room=scope(input.parentElement,text=>text.includes('Chat de negociação')&&text.includes(species)&&
         text.match(/Vendedor:\s*([\p{L}\p{N}_-]+)(?=\s|$)/u)?.[1]===player);
       if(!room)continue;
@@ -122,16 +122,29 @@ globalThis.RotomShinyLeads=(()=>{
         dm.click();
         const chat=await waitFor(()=>privateChat(hit),active);
         if(!chat||!active())return;
-        // Persist the reservation before dispatch to prevent retries after an uncertain response.
-        copied[seller]=Date.now();
-        await save();
-        if(!active()||privateChat(hit)?.input!==chat.input)return;
         const proto=chat.input instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;
         const message=standardMessage(hit.species);
         Object.getOwnPropertyDescriptor(proto,'value').set.call(chat.input,message);
         chat.input.dispatchEvent(new Event('input',{bubbles:true}));
-        if(!active()||!chat.room.isConnected||!chat.send.isConnected||chat.send.disabled||chat.input.value!==message)return;
-        chat.send.click();
+        const sendReady=()=>{
+          const current=privateChat(hit,message);
+          return current?.input===chat.input&&!current.send.disabled&&
+            current.send.getAttribute('aria-disabled')!=='true'?current.send:null;
+        };
+        if(!await waitFor(sendReady,active)||!active())return;
+        // Reserve only once the game accepts the draft, before dispatching the click.
+        const reservation=Date.now();
+        copied[seller]=reservation;
+        await save();
+        const button=active()&&sendReady();
+        if(!button){
+          if(trainer===nick&&copied[seller]===reservation){
+            delete copied[seller];
+            await save();
+          }
+          return;
+        }
+        button.click();
       }catch{
         // An unverifiable conversation or a storage failure leaves the message unsent.
       }finally{sending=false;}
