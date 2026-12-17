@@ -7,7 +7,9 @@ globalThis.RotomCommonCatch=(()=>{
   const note=document.createElement('small');
   const reserve=10;
   let nick='', pending=null, nextAt=0, bodies;
-  const pokeBall=element=>/^Pok[eé] Ball\b/i.test(element.title);
+  const labels=element=>[element.title,element.getAttribute('aria-label'),element.textContent.trim()];
+  const pokeBall=element=>labels(element).some(text=>/^Pok[eé] Ball\b/i.test(text||''));
+  const report=message=>{if(note.textContent!==message)note.textContent=message;};
   const manual=()=>['#auto-ball-captura','#auto-ball-sem-parar']
     .every(selector=>document.querySelector(selector)?.checked===false);
   const count=()=>{
@@ -32,6 +34,8 @@ globalThis.RotomCommonCatch=(()=>{
     bodies=PilotCore.createQueue();
     note.textContent='Auto catch ligado. Reserva de 10 Poké Balls.';
     paint();
+    const scene=all('button').filter(el=>D.visible(el)&&!el.disabled&&labels(el).includes('LIGAR A CENA'));
+    if(scene.length===1&&RotomSniperDOM.free())scene[0].click();
   };
   function tick(){
     const panel=document.querySelector('#auto-ball-opts');
@@ -45,18 +49,23 @@ globalThis.RotomCommonCatch=(()=>{
       else return;
     }
     if(!Number.isSafeInteger(stock)||stock<=reserve)return stop('Reserva de Poké Balls atingida.');
-    if(now<nextAt||document.hidden||!RotomSniperDOM.free())return;
+    if(now<nextAt)return;
+    if(document.hidden)return report('Aguardando a conta ficar visível.');
+    if(!RotomSniperDOM.free())return report('Aguardando o fechamento da janela do jogo.');
     const chips=all('#caidos-bolas button.caidos-bola');
     const common=chips.filter(pokeBall);
-    if(common.length!==1||!D.visible(common[0])||common[0].disabled)return;
+    if(common.length!==1||!D.visible(common[0])||common[0].disabled){
+      return report('Aguardando a cena de combate e o seletor de Poké Ball.');
+    }
     const rows=all('#caidos-lista button.caido[data-slot]').filter(el=>D.visible(el)&&!el.disabled)
       .flatMap(el=>{
         const width=el.querySelector('.caido-tempo i')?.style.width;
         const percent=width?.endsWith('%')?Number.parseFloat(width):NaN;
-        return percent>=0&&percent<=101?[{el,slot:el.dataset.slot,remaining:percent*300}]:[];
+        return [{el,slot:el.dataset.slot,ending:el.classList.contains('acabando'),
+          remaining:percent>=0&&percent<=101?percent*300:null}];
       });
     const target=bodies.scan(rows,now,now);
-    if(!target)return;
+    if(!target)return report('Aguardando um alvo novo. Reserva de 10 Poké Balls.');
     const chip=common[0];
     if(!chip.classList.contains('on')){
       nextAt=now+1300;chip.click();return;
@@ -65,6 +74,7 @@ globalThis.RotomCommonCatch=(()=>{
     target.entry.sent=true;
     pending={stock,at:now};
     nextAt=now+1300;
+    report('Lançamento solicitado. Conferindo o débito da Poké Ball.');
     target.row.el.click();
   }
   document.addEventListener('click',event=>{
