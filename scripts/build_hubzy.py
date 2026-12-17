@@ -9,7 +9,7 @@ root = Path(__file__).resolve().parents[1]
 subprocess.run([sys.executable, str(root / 'scripts/build_store.py')],check=True)
 manifest = json.loads((root/'extension/manifest.json').read_text(encoding='utf8'))
 base = manifest['version']
-version = '3.9.9'
+version = '3.10.0'
 manifest.update(version=version,description='Rotom Desk para Hubzy. Piloto de Top Catch e compras com saldo do jogo exigem ativação manual separada.')
 js = manifest['content_scripts'][-1]['js']
 priority = 'hubzy/market-priority.js'
@@ -26,7 +26,7 @@ sniper += ['hubzy/upgrade-intel.js','hubzy/upgrade-board.js']
 trade = ['hubzy/market-book.js', 'hubzy/market-read.js', 'hubzy/resale.js', 'hubzy/trade.js',
          'hubzy/gems.js', 'hubzy/gems-panel.js', 'hubzy/high-value.js', 'hubzy/high-value-panel.js', 'hubzy/shiny-leads.js']
 farm = ['hubzy/farm-core.js', 'hubzy/progress-core.js', 'hubzy/progress-read.js',
-        'hubzy/progress-panel.js', 'hubzy/farm-panel.js', 'hubzy/account-core.js', 'hubzy/account-panel.js']
+        'hubzy/progress-panel.js', 'hubzy/farm-panel.js', 'hubzy/farm-route.js', 'hubzy/account-core.js', 'hubzy/account-panel.js']
 competition = ['hubzy/competition-core.js', 'hubzy/competition-read.js', 'hubzy/competition-panel.js']
 collection = ['hubzy/collection-core.js', 'hubzy/collection-read.js', 'hubzy/collection-panel.js']
 strategy = ['hubzy/strategy-core.js', 'hubzy/strategy-panel.js']
