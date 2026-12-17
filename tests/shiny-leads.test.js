@@ -52,3 +52,12 @@ test('standard DM asks about the linked shiny without making a price offer',()=>
   const {standardMessage}=require('../hubzy/shiny-leads');
   assert.equal(standardMessage('Ivysaur'),'Oi! Vi seu anúncio do Ivysaur shiny. Você aceita propostas pelo RMT?');
 });
+
+test('recognizes the seller when the online indicator touches the nickname',()=>{
+  const {matchesNegotiation}=require('../hubzy/shiny-leads');
+  const hit={player:'o_Turra',species:'Charmander'};
+  const header='Chat de negociação Charmander · Nv 54 Vendedor: o_Turra· online';
+  assert.equal(matchesNegotiation(header,hit),true);
+  assert.equal(matchesNegotiation(header.replace('o_Turra','o_Turra2'),hit),false);
+  assert.equal(matchesNegotiation(header.replace('Charmander','Charmeleon'),hit),false);
+});

@@ -71,29 +71,42 @@ globalThis.RotomShinyLeads=(()=>{
     return buttons.length===1?buttons[0]:null;
   }
 
+  function matchesNegotiation(text,{player,species}){
+    const seller=text.match(/Vendedor:\s*([\p{L}\p{N}_-]+)/u)?.[1];
+    return seller===player&&text.includes('Chat de negociação')&&
+      text.includes(species+' · Nv');
+  }
+
   function privateChat({player,species},expectedDraft=''){
+    const chats=[];
     for(const input of document.querySelectorAll('input[placeholder],textarea[placeholder]')){
-      if(input.placeholder!=='Enviar mensagem…'||input.value!==expectedDraft||!visible(input))continue;
-      const room=scope(input.parentElement,text=>text.includes('Chat de negociação')&&text.includes(species)&&
-        text.match(/Vendedor:\s*([\p{L}\p{N}_-]+)(?=\s|$)/u)?.[1]===player);
+      if(!/^Enviar mensagem(?:…|\.\.\.)$/.test(input.placeholder)||
+          input.value!==expectedDraft||!visible(input))continue;
+      const room=scope(input.parentElement,text=>matchesNegotiation(text,{player,species}));
       if(!room)continue;
-      const buttons=[...room.querySelectorAll('button')].filter(button=>visible(button)&&label(button)==='Enviar');
-      if(buttons.length===1)return {room,input,send:buttons[0]};
+      const buttons=[...room.querySelectorAll('button')].filter(button=>visible(button)&&
+        [label(button),button.getAttribute('aria-label'),button.title].includes('Enviar'));
+      if(buttons.length===1)chats.push({room,input,send:buttons[0]});
     }
-    return null;
+    return chats.length===1?chats[0]:null;
   }
 
   function create({db,find,dex,history,fmt,onAlert}){
     const account=RotomBuyDOM.account;
     let trainer='', watched=[], copied={}, alerts=[], root, ready=false, revision=0;
     let automatic=false, sending=false, lastAttempt=0;
-    let attempted=new WeakSet();
+    let attempted=new WeakSet(), dmStatus='';
+    function report(hit,message){
+      dmStatus=hit.species+' · '+hit.player+' · '+message;
+      const status=root?.querySelector('#sh-dm-status');
+      if(status)status.textContent=dmStatus;
+    }
     const key=name=>'rotom:shiny-leads:v1:'+encodeURIComponent(name);
     async function sync(){
       const name=account();
       if(name===trainer&&ready)return;
       const version=++revision;
-      trainer=name;ready=false;automatic=false;watched=[];copied={};alerts=[];attempted=new WeakSet();
+      trainer=name;ready=false;automatic=false;watched=[];copied={};alerts=[];attempted=new WeakSet();dmStatus='';
       if(name){
         const saved=(await db.get(key(name)))[key(name)];
         if(version!==revision||account()!==name)return;
@@ -109,19 +122,25 @@ globalThis.RotomShinyLeads=(()=>{
       const nick=trainer, seller=normalize(hit.player);
       const active=()=>automatic&&trainer===nick&&account()===nick&&
         document.visibilityState==='visible'&&!RotomSniperDOM.taken();
-      if(attempted.has(hit.listing)||sending||!active()||!hit.listing?.isConnected||copied[seller]||Date.now()-lastAttempt<60000||
-          document.activeElement?.matches('input,textarea,[contenteditable="true"]')||
-          [...document.querySelectorAll('[role="dialog"],dialog[open]')].some(visible))return;
+      if(attempted.has(hit.listing)||!automatic||trainer!==nick||account()!==nick||
+          !hit.listing?.isConnected||copied[seller])return;
+      if(sending||Date.now()-lastAttempt<60000)return;
+      if(!active())return report(hit,'Jogo em segundo plano ou pausado');
+      if(document.activeElement?.matches('input,textarea,[contenteditable="true"]')||
+          [...document.querySelectorAll('[role="dialog"],dialog[open]')].some(visible)){
+        return report(hit,'Há um campo de texto em uso ou uma janela aberta');
+      }
+      report(hit,'Abrindo o anúncio');
       attempted.add(hit.listing);
       sending=true;lastAttempt=Date.now();
       try{
-        if(listingDm(hit)||privateChat(hit))return;
+        if(listingDm(hit)||privateChat(hit))return report(hit,'Anúncio ou negociação já aberta');
         hit.listing.click();
         const dm=await waitFor(()=>listingDm(hit),active);
-        if(!dm||!active())return;
+        if(!dm||!active())return report(hit,'Botão de DM não confirmado no anúncio');
         dm.click();
         const chat=await waitFor(()=>privateChat(hit),active);
-        if(!chat||!active())return;
+        if(!chat||!active())return report(hit,'Não consegui validar o vendedor e o campo da conversa');
         const proto=chat.input instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;
         const message=standardMessage(hit.species);
         Object.getOwnPropertyDescriptor(proto,'value').set.call(chat.input,message);
@@ -131,7 +150,7 @@ globalThis.RotomShinyLeads=(()=>{
           return current?.input===chat.input&&!current.send.disabled&&
             current.send.getAttribute('aria-disabled')!=='true'?current.send:null;
         };
-        if(!await waitFor(sendReady,active)||!active())return;
+        if(!await waitFor(sendReady,active)||!active())return report(hit,'O jogo não habilitou Enviar para o rascunho');
         // Reserve only once the game accepts the draft, before dispatching the click.
         const reservation=Date.now();
         copied[seller]=reservation;
@@ -145,8 +164,9 @@ globalThis.RotomShinyLeads=(()=>{
           return;
         }
         button.click();
+        report(hit,'Clique em Enviar efetuado. Confira a mensagem na conversa.');
       }catch{
-        // An unverifiable conversation or a storage failure leaves the message unsent.
+        report(hit,'Falha ao preparar ou registrar o envio');
       }finally{sending=false;}
     }
 
@@ -253,10 +273,11 @@ globalThis.RotomShinyLeads=(()=>{
         '<datalist id="sh-dex"></datalist><button id="sh-save">Salvar espécies</button> '+
         '<label><input type="checkbox" id="sh-auto"> Enviar DM padrão para novos anúncios da lista</label>'+
         '<small>Oi! Vi seu anúncio do [Pokémon] shiny. Você aceita propostas pelo RMT?</small>'+
-        '<button id="sh-refresh">Atualizar capturas</button><p id="sh-status" role="status"></p>'+
+        '<button id="sh-refresh">Atualizar capturas</button><p id="sh-status" role="status"></p><p id="sh-dm-status" role="status"></p>'+
         '<div id="sh-list"></div>';
       const get=id=>container.querySelector('#sh-'+id);
       const watch=get('watch'),status=get('status'),list=get('list');
+      get('dm-status').textContent=dmStatus;
       watch.value=watched.join(', ');
       const auto=get('auto');
       auto.checked=automatic;
@@ -362,6 +383,6 @@ globalThis.RotomShinyLeads=(()=>{
     }
     return {mount};
   }
-  return {create,parse,saleIntent,linkedSale,listingAuthor,comparable,standardMessage};
+  return {create,parse,saleIntent,linkedSale,listingAuthor,comparable,standardMessage,matchesNegotiation};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.RotomShinyLeads;
