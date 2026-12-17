@@ -283,6 +283,7 @@ globalThis.RotomPilot=(()=>{
       }catch{stop('Leitura inesperada. Piloto interrompido.');}
     }
     function launch(e){
+      if(globalThis.RotomCommonCatch?.active)return stop('Desligue o auto catch de Poké Ball antes de iniciar o Top Catch.');
       if(!e.isTrusted||busy||state||!navigator.locks)return;
       busy=true;
       navigator.locks.request('rotom-top-catch',{ifAvailable:true},lock=>{
@@ -316,7 +317,7 @@ globalThis.RotomPilot=(()=>{
     }
     document.addEventListener('click',e=>{
       if(!(state||busy)||!e.isTrusted)return;
-      if(e.target.closest?.('#caidos button,#auto-ball-opts button,#auto-ball-sem-parar,#auto-ball-captura,#mapa-mundi button.marcador,#ml-corpo button.ml-linha'))
+      if(e.target.closest?.('#rotom-common-catch,#caidos button,#auto-ball-opts button,#auto-ball-sem-parar,#auto-ball-captura,#mapa-mundi button.marcador,#ml-corpo button.ml-linha'))
         stop('Controle de captura acionado. Piloto desligado.');
       else if(map&&e.target.closest?.('#modal,.menu-topo,[data-modal]'))map=null;
     },true);
