@@ -166,7 +166,7 @@ globalThis.RotomBuyerPanel=(()=>{
               `<option ${n===name?'selected':''}>${esc(n)}</option>`).join('')}</select></label>
             ${field('min-'+i,'Mínimo',min)}${field('goal-'+i,'Completar até',goal)}</div>
           </div>`).join('')}</div>
-        <small>Usa Coins de ${esc(account)} sem limite de gasto. Continua após recarregar o jogo, até você desligar.</small>
+        <small>Usa Coins de ${esc(account)} continuamente. A Poké Ball comum tem teto de 5 Coins por unidade. Continua após recarregar o jogo, até você desligar.</small>
         <div id="buy-warning" role="alert"></div>
         <button class="primary action" id="buy-start">Ativar reposição</button>`;
       const read=()=>rows.map(({category:i})=>({name:el('item-'+i).value,category:i,

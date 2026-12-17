@@ -62,9 +62,10 @@ globalThis.RotomBuyCore=(()=>{
   // The game accepts up to 9,999 units per order. A confirmed partial
   // batch can finish the same cycle even if stock has crossed the minimum.
   const batch=(item,stock)=>Math.min(item.goal-stock,9999);
+  const shopPriceCeiling=item=>item.category===0&&/^pok[eé] ball$/i.test(item.name)?5:Infinity;
   function refill(item,row,balance,filling=false){
     if(!validItem(item)||row?.kind!=='shop'||row.name!==item.name||row.currency!=='Coins'||
-       !valid(row.stock)||!positive(row.price)||!valid(balance)||row.stock>=item.goal||
+       !valid(row.stock)||!positive(row.price)||row.price>shopPriceCeiling(item)||!valid(balance)||row.stock>=item.goal||
        (!filling&&row.stock>=item.min))return null;
     const units=batch(item,row.stock),total=units*row.price;
     if(!positive(total)||total>balance)return null;
@@ -96,6 +97,6 @@ globalThis.RotomBuyCore=(()=>{
     if(p.mode==='shop')return true;
     return p.mode==='market'&&view.visible&&Number.isFinite(p.start)&&view.now>=p.start&&view.now-p.start<ttl;
   }
-  return {amount,estimate,validate,plan,batch,refill,restore,resumeJobs,allowed,ttl};
+  return {amount,estimate,validate,plan,batch,refill,shopPriceCeiling,restore,resumeJobs,allowed,ttl};
 })();
 if(typeof module!=='undefined')module.exports=globalThis.RotomBuyCore;

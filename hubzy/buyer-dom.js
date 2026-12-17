@@ -200,6 +200,7 @@ globalThis.RotomBuyDOM=(()=>{
     if(stock==null||supply.row.stock!==stock)return {message:'Aguardando atualização do estoque.'};
     const funds=balance('Coins');
     if(funds==null)return {message:'Aguardando o saldo.'};
+    if(supply.row.price>C.shopPriceCeiling(item))return {message:'Preço acima do teto de 5 Coins por Poké Ball.'};
     const plan=C.refill(item,supply.row,funds,filling);
     if(plan)return {candidate:{...supply,plan}};
     if(C.batch(item,stock)*supply.row.price>funds)
