@@ -839,11 +839,10 @@
   function watchMarketRoot() {
     if (rootObserver || !document.body) return;
     rootObserver = new MutationObserver(() => {
-      const list = visibleMarketList();
-      if (list && list !== watchedList) {
-        attachListObserver();
-        scheduleScan(80);
-      }
+      // Chat and combat mutate the page continuously. Once attached, the
+      // list observer handles market updates without checking page layout.
+      if (watchedList?.isConnected) return;
+      if (document.getElementById('cm-lista')) scheduleScan(80);
     });
     rootObserver.observe(document.body, { childList: true, subtree: true });
   }
